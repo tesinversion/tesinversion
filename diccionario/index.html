@@ -4579,6 +4579,7 @@ function renderFormulaCard(term) {
 
   html += '<div class="formula-card-actions">';
   if (term.id === "roic") html += '<a class="formula-action-btn" style="text-decoration:none" href="/calculadoras/roic/">Calcular ROIC →</a>';
+  if (["beneficio-neto","margenneto","pyg"].includes(term.id)) html += '<a class="formula-action-btn" style="text-decoration:none" href="/calculadoras/beneficio-neto/">Calcular beneficio neto →</a>';
   if (term.id === "deudaneta") html += '<a class="formula-action-btn" style="text-decoration:none" href="/calculadoras/posicion-financiera/">Calcular posición financiera →</a>';
   if (["ebitda","ebit","margenoperativo"].includes(term.id)) html += '<a class="formula-action-btn" style="text-decoration:none" href="/calculadoras/ebitda/">Calcular EBITDA y márgenes →</a>';
   html += '<button class="formula-action-btn" type="button" onclick="goToTerm(\'' + escapeHTML(term.id) + '\')">Ver término</button>';
@@ -7236,6 +7237,7 @@ html += '</div>';
   }
 
   if (t.id === 'roic') html += '<a class="ai-tool-link" href="/calculadoras/roic/">Calcular ROIC →</a>';
+  if (['beneficio-neto','margenneto','pyg'].includes(t.id)) html += '<a class="ai-tool-link" href="/calculadoras/beneficio-neto/">Calcular beneficio neto →</a>';
   if (t.id === 'deudaneta') html += '<a class="ai-tool-link" href="/calculadoras/posicion-financiera/">Calcular posición financiera →</a>';
   if (['ebitda','ebit','margenoperativo'].includes(t.id)) html += '<a class="ai-tool-link" href="/calculadoras/ebitda/">Calcular EBITDA y márgenes →</a>';
   const guide = window.SEO_PAGES && window.SEO_PAGES[t.id];
