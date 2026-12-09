@@ -194,3 +194,20 @@ body .ai-site-nav a.ai-newsletter{min-height:40px}
  .ai-home .demo-main .value{font-size:42px}
  .ai-home .search form{min-width:0}
 }
+
+/* Cabecera móvil compacta: cinco destinos en una fila, sin scroll horizontal. */
+body .ai-site-nav .ai-newsletter-short{display:none}
+@media(max-width:680px){
+ body .ai-site-inner{padding:10px 16px 7px;gap:7px}
+ body .ai-site-nav{width:100%;max-width:100%;min-width:0;flex-wrap:nowrap;justify-content:space-between;column-gap:2px;row-gap:0;padding-top:4px}
+ body .ai-site-nav a,body .ai-site-nav a:last-child{flex:0 0 auto;min-height:44px;padding:5px 2px;font-size:12px;line-height:1.2;border-radius:0}
+ body .ai-site-nav a.ai-newsletter{padding:6px 7px;min-height:36px;border-radius:100px;line-height:1.2;font-size:12px}
+ body .ai-site-nav .ai-newsletter-arrow{display:none}
+}
+@media(max-width:355px){
+ body .ai-site-inner{padding-left:12px;padding-right:12px}
+ body .ai-site-nav a,body .ai-site-nav a:last-child{font-size:11.5px}
+ body .ai-site-nav a.ai-newsletter{font-size:11.5px;padding-inline:6px}
+ body .ai-site-nav .ai-newsletter-long{display:none}
+ body .ai-site-nav .ai-newsletter-short{display:inline}
+}
