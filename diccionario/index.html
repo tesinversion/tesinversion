@@ -12,7 +12,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-VCZWBBCFV7"></script>
+<script>if(location.hostname==='tesinversion.com'||location.hostname==='www.tesinversion.com'){const s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id=G-VCZWBBCFV7';document.head.append(s)}</script>
 <script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
@@ -4608,6 +4608,7 @@ function renderFormulaCard(term) {
   html += '</div>';
 
   html += '<div class="formula-card-actions">';
+  if (term.id === "roic") html += '<a class="formula-action-btn" style="text-decoration:none" href="/calculadoras/roic/">Calcular ROIC →</a>';
   html += '<button class="formula-action-btn" type="button" onclick="goToTerm(\'' + escapeHTML(term.id) + '\')">Ver término</button>';
   html += '<button class="formula-action-btn" type="button" onclick="copyFormula(\'' + escapeHTML(term.id) + '\', event)">Copiar fórmula</button>';
   html += '</div>';
