@@ -3266,12 +3266,13 @@ body{
 <link rel="stylesheet" href="/assets/dictionary-refinement.css">
 <link rel="stylesheet" href="/assets/ecosistema.css">
 <link rel="stylesheet" href="/assets/diccionario-oscuro.css"></head>
-<body class="ai-dictionary"><header class="ai-site-header"><div class="ai-site-inner"><a class="ai-brand" href="/" aria-label="Arquitectura de la Inversión, inicio"><img src="/assets/logo-ai.png" alt="" width="38" height="38"><span>Arquitectura de la Inversión<small>Por Mariana</small></span></a><nav class="ai-site-nav" aria-label="Navegación principal"><a href="/">Inicio</a><a href="/diccionario/" aria-current="page">Diccionario</a><a href="/calculadoras/">Calculadoras</a><a href="/#articulos">Artículos</a><a href="https://tesinversion.substack.com/subscribe" class="ai-newsletter">Newsletter ↗</a></nav></div></header>
+<body class="ai-dictionary"><a class="ai-skip-link" href="#contenido-principal">Saltar al contenido</a><header class="ai-site-header"><div class="ai-site-inner"><a class="ai-brand" href="/" aria-label="Arquitectura de la Inversión, inicio"><img src="/assets/logo-ai.png" alt="" width="38" height="38"><span>Arquitectura de la Inversión<small>Por Mariana</small></span></a><nav class="ai-site-nav" aria-label="Navegación principal"><a href="/">Inicio</a><a href="/diccionario/" aria-current="page">Diccionario</a><a href="/calculadoras/">Calculadoras</a><a href="/#articulos">Artículos</a><a href="https://tesinversion.substack.com/subscribe" class="ai-newsletter">Newsletter ↗</a></nav></div></header>
 
+<main id="contenido-principal" tabindex="-1" class="ai-dictionary-main">
 <!-- COVER -->
 <div id="cover">
   
-  <div class="cover-title">Diccionario del Inversor</div>
+  <h1 class="cover-title">Diccionario del Inversor</h1>
   <div class="cover-sub">Conceptos, fórmulas y ejemplos para entender mejor los mercados financieros</div>
   <p class="cover-desc">Una guía interactiva con conceptos clave de inversión, estados financieros, valoración y mercado bursátil, explicados de manera sencilla, con ejemplos y fórmulas para entender mejor cualquier análisis financiero.</p>
   <div class="cover-pill">
@@ -3292,9 +3293,9 @@ body{
 <h1 class="welcome-title">Bienvenido al<br><em class="welcome-title-nowrap">Diccionario del Inversor</em></h1>    <div class="welcome-divider"></div>
     <div class="welcome-body">
       <p>Si alguna vez empezaste a leer un análisis financiero y a mitad del camino te perdiste por no entender los términos, este recurso es para ti.</p>
-      <p>Este diccionario nació pensando en <strong>las barreras de entrada en la inversión, no tanto por la complejidad del tema, porque realmente es sencillo, sino pensando en todo el lenguaje técnico </strong> que lo rodea y eso termina alejando a mucha gente de aprender de verdad. Aquí vas a encontrar más de 100 términos que se repiten una y otra vez en cualquier análisis de empresas, informes financieros y conversaciones sobre mercados, explicados de la manera más sencilla y clara posible.</p>
+      <p>Este diccionario nació pensando en <strong>las barreras de entrada en la inversión, no tanto por la complejidad del tema, porque realmente es sencillo, sino pensando en todo el lenguaje técnico </strong> que lo rodea y eso termina alejando a mucha gente de aprender de verdad. Aquí vas a encontrar términos que se repiten en cualquier análisis de empresas, informes financieros y conversaciones sobre mercados, explicados de la manera más sencilla y clara posible.</p>
       <div class="welcome-highlight">
-        <p>Cada término incluye su significado en inglés porque así es como se suele encontrar en la mayoría de las fuentes de información, también hay "alias" que son otra manera con los que también se conoce, las fórmulas de cálculo cuando aplica, y <strong>ejemplos reales</strong> para ilustrarlo de una mejor manera.</p>
+        <p>Cada término incluye su significado en inglés porque así es como se suele encontrar en la mayoría de las fuentes de información, también hay "alias" que son otra manera con los que también se conoce, las fórmulas de cálculo cuando aplica, y <strong>ejemplos</strong> para ilustrarlo de una mejor manera.</p>
       </div>
       <p>El contenido está organizado en <strong id="welcomeCategoriesCount">11 categorías</strong> y reúne <strong id="welcomeTermsCount">169 términos</strong>, desde conceptos básicos del mercado hasta herramientas más avanzadas como opciones, REITs o valoración por DCF. Puedes navegar por categorías o usar el <strong>buscador inteligente</strong> para encontrar cualquier término en segundos. La idea es que puedas usar este recurso como una guía de apoyo cada vez que te topes con una palabra que no entiendas.</p>
     </div>
@@ -3318,7 +3319,7 @@ body{
     <div class="header-inner">
       
       <div class="search-wrap">
-        <span class="s-icon">🔍</span>
+        <span class="s-icon" aria-hidden="true">🔍</span>
         <input class="search-input" type="search" id="searchInput" role="combobox" aria-label="Buscar un concepto financiero" placeholder="Busca un término: ROIC, ETF, FCF..." autocomplete="off" aria-autocomplete="list" aria-expanded="false" aria-controls="autocomplete">
         <button class="s-clear" id="searchClear" onclick="clearSearch()" type="button" aria-label="Limpiar búsqueda">✕</button>
         <div class="autocomplete" id="autocomplete"></div>
@@ -3349,15 +3350,16 @@ body{
       <div class="sb-title">Categorías</div>
       <div id="sidebarCats"></div>
     </aside>
-    <main class="content">
+    <div class="content" role="region" aria-label="Contenido del diccionario">
       
       <div id="mainContent">
         <!-- dynamic content here -->
       </div>
-    </main>
+    </div>
   </div>
 </div>
 
+</main>
 <footer class="ai-dictionary-footer"><div class="ai-footer-inner"><div><strong>Arquitectura de la Inversión · © 2026</strong><p>Contenido educativo e informativo. No constituye recomendación de compra, venta ni asesoramiento financiero. Invertir implica riesgos, incluida la posible pérdida de capital.</p></div><nav aria-label="Enlaces del pie de página"><a href="/">Inicio</a><a href="https://tesinversion.substack.com/archive">Artículos ↗</a><a href="https://tesinversion.substack.com/subscribe">Newsletter ↗</a><a href="https://x.com/tesinversion">X ↗</a><a href="mailto:info@tesinversion.com">Contacto</a></nav></div></footer>
 <script src="/assets/terminos.js"></script>
 <script src="/assets/paginas-seo.js"></script>
@@ -4188,7 +4190,7 @@ function showCover() {
   document.getElementById('welcome').style.display = 'none';
   document.getElementById('app').style.display = 'none';
 
-  injectCoverSubscribeBox();
+  // La newsletter ya está disponible en el encabezado y el pie de página.
 
   window.scrollTo(0, 0);
   updateBackToTopVisibility();
@@ -7805,5 +7807,5 @@ if (shouldOpenTermDirectly() || shouldOpenAppRouteDirectly()) {
 }
 
 </script>
-</body>
+<script src="/assets/ux-diccionario.js" defer></script></body>
 </html>

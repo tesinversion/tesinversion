@@ -122,3 +122,75 @@ body.ai-catalog .ai-site-nav a[aria-current]{box-shadow:0 2px 0 var(--ai-calc)}
 @media(max-width:900px){.ai-catalog-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.ai-catalog-main{padding:30px 17px}.ai-catalog-grid,.ai-home .ai-home-tool-grid{grid-template-columns:minmax(0,1fr)}.ai-catalog-card{padding:18px}.ai-catalog-footer{padding:20px 17px}.ai-home .ai-home-tool{padding:14px}}
 @media(prefers-reduced-motion:reduce){.ai-catalog-card{transition:none}}
+
+/* F06.3: navegación móvil, foco y controles. Conserva la paleta aprobada. */
+.ai-skip-link{position:absolute;top:8px;left:8px;z-index:10000;transform:translateY(-160%);background:#fff;color:#1B2B6B!important;border:2px solid #1B2B6B;border-radius:8px;padding:12px 16px;font-size:14px;font-weight:650;text-decoration:none}
+.ai-skip-link:focus{transform:none}
+body :is(a,button,input,select,summary,[tabindex="0"]):focus-visible{outline:3px solid #B18548;outline-offset:3px}
+#contenido-principal:focus,#tus-datos:focus,#resultados:focus{outline:none}
+html.ai-embedded .ai-skip-link{display:none}
+body .ai-site-nav a,body .ai-site-nav a:last-child{display:inline-flex;align-items:center;justify-content:center;min-height:36px;box-sizing:border-box;line-height:1.35}
+body .ai-site-nav a.ai-newsletter{min-height:40px}
+.ai-calculator .ai-calc-breadcrumb{color:inherit;text-decoration:underline;text-underline-offset:3px}
+.ai-calculator .workspace,.ai-calculator .below{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.ai-calculator .workspace>*,.ai-calculator .below>*,.ai-calculator .context>*,.ai-calculator .fields>*,.ai-calculator .periodrow>*,.ai-calculator .op-fields>*,.ai-calculator .metrics>*{min-width:0}
+.ai-calculator .panel{min-width:0}
+.ai-calculator .result{position:static;overflow:visible}
+.ai-calculator .inputwrap,.ai-calculator select,.ai-calculator .periodrow input,.ai-calculator .balance-line input{border-color:#9EAAC0}
+.ai-calculator .field label,.ai-calculator .context label,.ai-calculator .balance-line label{font-size:13px;line-height:1.45}
+.ai-calculator .field small,.ai-calculator .balance-line small{font-size:12px;line-height:1.55}
+.ai-calculator .inputwrap input,.ai-calculator select,.ai-calculator .periodrow input,.ai-calculator .balance-line input{min-height:44px;font-size:16px}
+.ai-calculator .tabs button,.ai-calculator .actions button,.ai-calculator .linkbtn{min-height:44px}
+.ai-calculator .linkbtn{padding:7px 5px}
+.ai-calculator .result .big{font-size:clamp(34px,5.5vw,66px);letter-spacing:-.04em;line-height:1.1;overflow-wrap:anywhere}
+.ai-calculator .result .metrics strong{overflow-wrap:anywhere}
+.ai-calculator .result .cash-compare .compare-row strong{white-space:normal;overflow-wrap:anywhere;text-align:right;min-width:0}
+.ai-calculator .result .ai-metric-note p{font-size:13px}
+.ai-calculator .ai-related-concepts{display:block;max-width:none;margin:28px 0 0;padding:20px 0 4px;align-items:initial}
+.ai-calculator .ai-related-links a,.ai-calculator .ai-related-links a:last-child{min-height:36px;font-size:12px;color:var(--ai-dictionary-dark);text-decoration:none}
+.ai-calculator .ai-related-all,.ai-calculator .ai-back-catalog,.ai-calculator .ai-back-catalog:last-child{color:var(--ai-dictionary-dark);font-size:12px;text-decoration:underline;text-underline-offset:3px}
+.ai-calculator .ai-back-catalog{padding:9px 0}
+.ai-calculator .ai-calculator-footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;max-width:1180px;padding:20px 26px 28px;border-top:1px solid var(--ai-border);font-size:12px;color:var(--ai-muted);line-height:1.6}
+.ai-calculator .ai-calculator-footer p{margin:0;max-width:850px}
+.ai-calculator .ai-calculator-footer a{color:var(--ai-dictionary-dark)}
+.ai-mobile-result,.ai-mobile-edit{display:none}
+.ai-home .demo-foot{flex-wrap:wrap}
+.ai-home .hero-demo,.ai-home .card-content,.ai-home .search input{min-width:0}
+.ai-home .search input{font-size:16px}
+.ai-home .card-content a,.ai-home .search button,.ai-guide .actions a,.ai-guide aside a{min-height:44px;display:inline-flex;align-items:center}
+.ai-guide .actions{flex-wrap:wrap}
+.ai-guide .actions a{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.ai-catalog-card{overflow-wrap:anywhere}
+@media(max-width:850px){
+ body .ai-site-inner{flex-wrap:wrap}
+ body .ai-site-nav{justify-content:flex-start}
+}
+@media(max-width:720px){
+ .ai-calculator .workspace,.ai-calculator .below{grid-template-columns:minmax(0,1fr)}
+ .ai-mobile-result,.ai-mobile-edit{display:inline-flex;justify-content:center;align-items:center;min-height:44px;gap:8px;text-decoration:none;color:#1B2B6B;font-size:13px;font-weight:650}
+ .ai-mobile-result{border:1px solid #B8DCD2;background:#E9F5F2;border-radius:12px}
+ .ai-mobile-edit{margin-top:14px}
+ .ai-calculator .ai-related-links a,.ai-calculator .ai-related-links a:last-child{min-height:44px}
+ .ai-calculator .ai-calculator-footer{padding:18px 16px 25px}
+}
+@media(max-width:680px){
+ body .ai-site-inner{padding:10px 16px;gap:8px}
+ body .ai-site-nav{display:flex;flex-wrap:wrap;justify-content:flex-start;column-gap:8px;row-gap:2px;padding-top:5px}
+ body .ai-site-nav a,body .ai-site-nav a:last-child{padding:6px 5px;font-size:12px;min-height:44px}
+ body .ai-site-nav a.ai-newsletter{padding:7px 10px;font-size:12px;min-height:44px}
+ body .ai-site-nav a[aria-current]{box-shadow:inset 0 -2px 0 var(--ai-dictionary)}
+ .ai-home .hero h1{font-size:clamp(32px,9.7vw,43px)}
+ .ai-home .demo-foot .ai-demo-link{white-space:normal}
+ .ai-home .card-art{min-width:0}
+}
+@media(max-width:400px){
+ .ai-calculator .context,.ai-calculator .fields{grid-template-columns:minmax(0,1fr)}
+ .ai-calculator .panel,.ai-calculator .below .panel{padding:16px}
+ .ai-calculator .balance-line,.ai-calculator .cash-optional .balance-line{grid-template-columns:minmax(0,1fr) minmax(88px,108px)}
+ .ai-calculator .metrics strong{font-size:clamp(18px,5vw,24px)}
+ .ai-home .card{grid-template-columns:1fr}
+ .ai-home .card-art{height:130px;min-height:130px}
+ .ai-home .book-demo{max-width:220px}
+ .ai-home .demo-main .value{font-size:42px}
+ .ai-home .search form{min-width:0}
+}
