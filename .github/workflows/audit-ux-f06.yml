@@ -1,0 +1,33 @@
+name: UX F06.3 (solo rama de prueba)
+on:
+  push:
+    branches:
+      - test/home-calculadoras-f06-20261209
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    if: github.ref == 'refs/heads/test/home-calculadoras-f06-20261209'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Instalar herramientas de prueba
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.51.1 axe-core@4.10.3
+          npx playwright install --with-deps chromium
+      - name: Servidor local y auditoría
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/ux-http.log 2>&1 &
+          node scripts/audit-ux.cjs
+      - name: Guardar informe y capturas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ux-audit
+          path: ux-audit/
+          retention-days: 3
