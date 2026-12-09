@@ -41,3 +41,9 @@ html.ai-embedded .ai-calculator .ai-site-header{display:none}html.ai-embedded .a
 @media(max-width:720px){.ai-calculator .panel{border-radius:18px}.ai-calculator .result{min-width:0}}
 
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important}}
+
+/* Nota editorial común de las calculadoras: se muestra después del resultado. */
+.ai-calculator .result .ai-metric-note{display:block;margin-top:20px;padding:15px 16px;border:1px solid #E6D7BF;border-left:3px solid #B18548;border-radius:12px;background:#FAF6EF;color:#344054;box-shadow:none;text-align:left}
+.ai-calculator .result .ai-metric-note h3{margin:0 0 8px;color:#79572A;font-size:13px;font-weight:700;letter-spacing:0;line-height:1.4}
+.ai-calculator .result .ai-metric-note p{margin:0;color:#344054;font-size:12px;line-height:1.65;overflow-wrap:anywhere}
+.ai-calculator .result .ai-metric-note p+p{margin-top:8px}
