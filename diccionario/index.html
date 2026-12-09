@@ -4579,6 +4579,7 @@ function renderFormulaCard(term) {
 
   html += '<div class="formula-card-actions">';
   if (term.id === "roic") html += '<a class="formula-action-btn" style="text-decoration:none" href="/calculadoras/roic/">Calcular ROIC →</a>';
+  if (["ebitda","ebit","margenoperativo"].includes(term.id)) html += '<a class="formula-action-btn" style="text-decoration:none" href="/calculadoras/ebitda/">Calcular EBITDA y márgenes →</a>';
   html += '<button class="formula-action-btn" type="button" onclick="goToTerm(\'' + escapeHTML(term.id) + '\')">Ver término</button>';
   html += '<button class="formula-action-btn" type="button" onclick="copyFormula(\'' + escapeHTML(term.id) + '\', event)">Copiar fórmula</button>';
   html += '</div>';
@@ -7234,6 +7235,7 @@ html += '</div>';
   }
 
   if (t.id === 'roic') html += '<a class="ai-tool-link" href="/calculadoras/roic/">Calcular ROIC →</a>';
+  if (['ebitda','ebit','margenoperativo'].includes(t.id)) html += '<a class="ai-tool-link" href="/calculadoras/ebitda/">Calcular EBITDA y márgenes →</a>';
   const guide = window.SEO_PAGES && window.SEO_PAGES[t.id];
   if (guide) {
     html += '<a class="tc-guide-link" href="/' + escapeHTML(guide.slug) + '/">Leer la guía completa de ' + escapeHTML(t.es) + ' →</a>';
