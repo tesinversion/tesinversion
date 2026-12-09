@@ -4579,6 +4579,7 @@ function renderFormulaCard(term) {
 
   html += '<div class="formula-card-actions">';
   if (term.id === "roic") html += '<a class="formula-action-btn" style="text-decoration:none" href="/calculadoras/roic/">Calcular ROIC →</a>';
+  if (term.id === "workingcapital") html += '<a class="formula-action-btn" style="text-decoration:none" href="/calculadoras/working-capital/">Calcular Working Capital →</a>';
   if (term.id === "cagr") html += '<a class="formula-action-btn" style="text-decoration:none" href="/calculadoras/cagr/">Calcular CAGR →</a>';
   if (["beneficio-neto","margenneto","pyg"].includes(term.id)) html += '<a class="formula-action-btn" style="text-decoration:none" href="/calculadoras/beneficio-neto/">Calcular beneficio neto →</a>';
   if (term.id === "deudaneta") html += '<a class="formula-action-btn" style="text-decoration:none" href="/calculadoras/posicion-financiera/">Calcular posición financiera →</a>';
@@ -7240,6 +7241,7 @@ html += '</div>';
   }
 
   if (t.id === 'roic') html += '<a class="ai-tool-link" href="/calculadoras/roic/">Calcular ROIC →</a>';
+  if (t.id === 'workingcapital') html += '<a class="ai-tool-link" href="/calculadoras/working-capital/">Calcular Working Capital →</a>';
   if (t.id === 'cagr') html += '<a class="ai-tool-link" href="/calculadoras/cagr/">Calcular CAGR →</a>';
   if (['beneficio-neto','margenneto','pyg'].includes(t.id)) html += '<a class="ai-tool-link" href="/calculadoras/beneficio-neto/">Calcular beneficio neto →</a>';
   if (t.id === 'deudaneta') html += '<a class="ai-tool-link" href="/calculadoras/posicion-financiera/">Calcular posición financiera →</a>';
