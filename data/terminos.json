@@ -2369,5 +2369,36 @@
     "formula": "LTV/CAC = Valor de vida del cliente / Costo de adquisición del cliente",
     "definition": "La economía por unidad, o Unit Economics, consiste en analizar los ingresos y costos asociados a la unidad básica de un negocio para determinar si cada nuevo cliente, pedido o suscripción genera valor económico. La unidad analizada depende del modelo de negocio: en Netflix, la unidad puede ser un suscriptor; en Uber, un usuario o un viaje; en Amazon, un pedido; y en un SaaS, un cliente. El objetivo es responder una pregunta fundamental: si la empresa gana dinero cada vez que incorpora un nuevo cliente o pierde dinero con cada uno de ellos. Las dos métricas más utilizadas son CAC, que mide el costo de adquirir un cliente, y LTV, que mide el beneficio económico total que generará ese cliente durante toda su relación con la empresa. La relación entre ambas suele expresarse mediante el ratio LTV/CAC. \n\n En términos generales, más de 3x suele considerarse saludable, cerca de 1x indica que la empresa apenas recupera lo que gasta para captar clientes, y menos de 1x significa que pierde dinero con cada cliente adquirido. Las unit economics permiten distinguir entre una empresa que está invirtiendo para crecer y una empresa cuyo modelo de negocio tiene problemas estructurales.",
     "example": "Imagina una empresa SaaS que gasta $100 en marketing y ventas para adquirir un nuevo cliente. Si ese cliente genera $300 de valor económico neto durante toda su relación con la empresa, el LTV/CAC sería 3x. Eso significa que por cada dólar invertido en adquirir clientes, la empresa espera recuperar tres dólares de valor. Pero si el LTV fuera solo $80 y el CAC $100, la empresa estaría perdiendo dinero con cada nuevo cliente adquirido. Este ejemplo muestra por qué no basta con crecer rápido: el crecimiento solo crea valor si cada nueva unidad del negocio tiene una economía atractiva."
+  },
+  {
+    "id": "operating-leases",
+    "es": "Arrendamientos operativos",
+    "en": "Operating Leases",
+    "aliases": [
+      "Operating lease",
+      "Operating lease liabilities",
+      "Current operating lease liabilities",
+      "Non-current operating lease liabilities",
+      "Alquiler operativo"
+    ],
+    "cat": "capital",
+    "formula": null,
+    "definition": "Son contratos que permiten a una empresa utilizar un activo, como un local comercial, una oficina o un vehículo, a cambio de pagos durante un plazo determinado. Bajo US GAAP (ASC 842), los arrendamientos operativos y financieros se distinguen por su clasificación contable. Por lo general, el arrendatario reconoce un activo por derecho de uso y un pasivo por arrendamiento operativo, aunque el gasto se presenta normalmente como un único costo de arrendamiento. El pasivo representa el valor presente de los pagos pendientes incluidos en su medición. Para analizar la posición financiera puedes comparar la deuda neta con y sin este pasivo, sin duplicarlo. Bajo IFRS 16, el arrendatario utiliza generalmente un modelo único de contabilización, por lo que la separación no siempre aparece en el balance.",
+    "example": "Una cadena de tiendas tiene pasivos por arrendamientos operativos de 20 millones a corto plazo y 80 millones a largo plazo. Si quieres incorporar esos compromisos a la deuda en un análisis de valoración, puedes añadir 100 millones, siempre que no estén ya incluidos. Usa los saldos del balance, no el gasto anual de alquiler ni los pagos futuros sin descontar."
+  },
+  {
+    "id": "finance-leases",
+    "es": "Arrendamientos financieros",
+    "en": "Finance Leases",
+    "aliases": [
+      "Finance lease",
+      "Financial leases",
+      "Capital leases",
+      "Finance lease liabilities"
+    ],
+    "cat": "capital",
+    "formula": null,
+    "definition": "Un arrendamiento financiero permite utilizar un activo mediante pagos que, económicamente, se parecen a financiar su adquisición. Bajo US GAAP (ASC 842), se clasifica como financiero cuando cumple alguno de los criterios de la norma, por ejemplo, cuando transfiere la propiedad o cubre una parte importante de la vida económica del activo. El arrendatario reconoce un activo por derecho de uso y un pasivo, y normalmente presenta por separado la amortización y los intereses. En nuestras calculadoras, el pasivo por arrendamientos financieros forma parte de la deuda financiera, sin duplicar importes ya incluidos en ella. Bajo IFRS 16, el arrendatario utiliza generalmente un modelo único para los arrendamientos reconocidos en balance.",
+    "example": "Una empresa financia una máquina mediante un arrendamiento y presenta 5 millones de pasivo corriente y 15 millones de pasivo no corriente. Su deuda financiera incluye esos 20 millones si todavía no aparecen dentro de la partida de deuda reportada."
   }
 ]

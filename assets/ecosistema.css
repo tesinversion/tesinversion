@@ -70,3 +70,55 @@ html.ai-embedded .ai-calculator .ai-site-header{display:none}html.ai-embedded .a
 .ai-calculator .ai-aux-value{display:block;font-variant-numeric:tabular-nums;margin-top:5px;color:#344054}
 .ai-calculator .ai-equation-key{font-size:12px;color:#58667A;border-top:1px solid #E2E7ED;padding-top:12px;margin:12px 0 0}
 @media(max-width:480px){.ai-calculator .ai-formula-primary,.ai-calculator .ai-formula-alternative{padding:13px}.ai-calculator .ai-formula-primary .ai-equation-value{font-size:15px}}
+
+/* Navegación de herramientas y conceptos relacionados. */
+.ai-calculator .ai-related-concepts{border-top:1px solid var(--ai-border);padding:20px 0 4px;margin-top:28px;min-width:0;font-family:var(--ai-font)}
+.ai-calculator .ai-related-heading{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.ai-calculator .ai-related-heading h2{font-size:14px;color:var(--ai-navy);margin:0}
+.ai-calculator .ai-related-concepts p{font-size:12px;color:var(--ai-muted);margin:6px 0 12px}
+.ai-calculator .ai-related-links{display:flex;flex-wrap:wrap;gap:7px 9px}
+.ai-calculator .ai-related-links a{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--ai-border);border-radius:8px;padding:6px 10px;color:var(--ai-dictionary-dark);background:#fff;text-decoration:none;font-size:12px;line-height:1.45}
+.ai-calculator .ai-related-links a span{font-size:10px;color:var(--ai-muted)}
+.ai-calculator .ai-related-links a:hover{background:var(--ai-dictionary-soft);border-color:#B6CBE8}
+.ai-calculator .ai-related-all,.ai-calculator .ai-back-catalog{font-size:12px;color:var(--ai-dictionary-dark);text-decoration:none}
+.ai-calculator .ai-back-catalog{display:inline-block;margin-top:17px}
+.ai-calculator .ai-related-all:hover,.ai-calculator .ai-back-catalog:hover{text-decoration:underline}
+.ai-calculator .ai-related-concepts a:focus-visible,.ai-catalog a:focus-visible,.ai-home .ai-home-tool:focus-visible{outline:2px solid var(--ai-editorial);outline-offset:3px}
+.ai-home .ai-home-tool-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ai-home .ai-home-tool{display:flex;align-items:center;gap:14px;border:1px solid var(--ai-border);background:#fff;border-radius:14px;padding:17px 18px;text-decoration:none;color:var(--ai-navy);min-width:0}
+.ai-home .ai-home-tool:hover{border-color:#86BCAF;background:#F7FCFA}
+.ai-home .ai-home-tool-number{font-size:12px;font-weight:650;color:var(--ai-calc-dark);background:var(--ai-calc-soft);border-radius:9px;padding:9px;flex:none}
+.ai-home .ai-home-tool h3{font-size:16px;margin:0 0 5px;line-height:1.25}
+.ai-home .ai-home-tool p{font-size:12px;color:var(--ai-muted);margin:0;line-height:1.5}
+.ai-home .ai-home-tool-arrow{margin-left:auto;color:var(--ai-calc-dark);flex:none}
+.ai-home .ai-demo-link{display:inline-block;background:var(--ai-calc-soft);border-radius:8px;padding:9px 12px;text-decoration:none;color:var(--ai-calc-dark);font-size:12px;font-weight:650;white-space:nowrap}
+body.ai-catalog{margin:0;font:15px/1.6 var(--ai-font);background:var(--ai-bg);color:var(--ai-ink);min-height:100vh}
+.ai-catalog *{box-sizing:border-box}
+body.ai-catalog .ai-site-nav a[aria-current]{box-shadow:0 2px 0 var(--ai-calc)}
+.ai-catalog-main{max-width:1180px;margin:auto;padding:46px 30px 40px}
+.ai-catalog-intro{max-width:760px;margin-bottom:30px}
+.ai-catalog-eyebrow{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--ai-calc-dark);font-weight:650;margin:0 0 12px}
+.ai-catalog-intro h1{font-size:clamp(34px,5vw,52px);font-weight:680;letter-spacing:-.045em;line-height:1.13;color:var(--ai-navy);margin:0 0 13px}
+.ai-catalog-intro>p:not(.ai-catalog-eyebrow){font-size:16px;line-height:1.65;color:var(--ai-muted);margin:0 0 17px;max-width:680px}
+.ai-catalog-count{font-size:12px;color:var(--ai-calc-dark);font-weight:600}
+.ai-catalog-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:17px}
+.ai-catalog-card{display:flex;flex-direction:column;min-width:0;padding:22px;border:1px solid var(--ai-border);border-radius:18px;background:#fff;text-decoration:none;color:var(--ai-ink);box-shadow:var(--ai-shadow);transition:border-color .15s}
+.ai-catalog-card:hover{border-color:#86BCAF}
+.ai-catalog-card-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:17px}
+.ai-catalog-icon{display:flex;align-items:center;justify-content:center;width:56px;height:56px;flex:none;background:var(--ai-calc-soft);border-radius:13px}
+.ai-catalog-card-top>span{font-size:11px;color:var(--ai-calc-dark);text-align:right;line-height:1.4}
+.ai-catalog-card h2{font-size:21px;line-height:1.25;letter-spacing:-.025em;color:var(--ai-navy);margin:0 0 10px}
+.ai-catalog-card p{font-size:13px;line-height:1.65;color:var(--ai-muted);margin:0 0 20px}
+.ai-catalog-card-bottom{margin-top:auto;border-top:1px solid var(--ai-border);padding-top:14px;display:flex;flex-direction:column;gap:9px}
+.ai-catalog-card-bottom span{font-size:11px;color:var(--ai-muted)}
+.ai-catalog-card-bottom strong{font-size:13px;color:var(--ai-calc-dark)}
+.ai-catalog-help{margin-top:30px;border-top:1px solid var(--ai-border);padding-top:22px;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.ai-catalog-help h2{font-size:17px;color:var(--ai-navy);margin:0 0 5px}
+.ai-catalog-help p{font-size:13px;color:var(--ai-muted);margin:0}
+.ai-catalog-help a,.ai-catalog-footer a{color:var(--ai-dictionary-dark);font-size:13px;text-decoration:none;font-weight:600}
+.ai-catalog-help a:hover,.ai-catalog-footer a:hover{text-decoration:underline}
+.ai-catalog-footer{max-width:1180px;padding:20px 30px 30px;margin:auto;border-top:1px solid var(--ai-border);display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;font-size:12px;color:var(--ai-muted)}
+.ai-catalog-footer p{margin:4px 0 0}
+@media(max-width:900px){.ai-catalog-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.ai-catalog-main{padding:30px 17px}.ai-catalog-grid,.ai-home .ai-home-tool-grid{grid-template-columns:minmax(0,1fr)}.ai-catalog-card{padding:18px}.ai-catalog-footer{padding:20px 17px}.ai-home .ai-home-tool{padding:14px}}
+@media(prefers-reduced-motion:reduce){.ai-catalog-card{transition:none}}
