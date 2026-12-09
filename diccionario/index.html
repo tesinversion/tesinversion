@@ -3282,11 +3282,7 @@ body{
   <div class="cover-cats" id="coverCats"></div>
   <button class="cover-btn" onclick="showApp()">Ir al diccionario →</button>
   <button type="button" class="cover-intro-link" onclick="showWelcome()">¿Primera vez aquí? Conoce el recurso</button>
-  <div class="cover-footer">
-  © 2026 · Arquitectura de la Inversión · 
-  <a href="https://tesinversion.substack.com/" target="_blank" rel="noopener noreferrer">tesinversion.substack.com</a>
-  · Documento educativo, no constituye asesoramiento financiero
-</div>
+  
 </div>
 
 <!-- WELCOME PAGE -->
@@ -3318,11 +3314,7 @@ body{
   <a href="https://tesinversion.substack.com/subscribe" target="_blank" rel="noopener noreferrer">Suscríbete gratis →</a>
 </div>
     
- <div class="welcome-page-footer">
-  © 2026 · Arquitectura de la Inversión · 
-  <a href="https://tesinversion.substack.com/" target="_blank" rel="noopener noreferrer">tesinversion.substack.com</a>
-  · Documento educativo, no constituye asesoramiento financiero
-</div>
+ 
   </div>
 </div>
 
@@ -3379,6 +3371,7 @@ body{
   </div>
 </div>
 
+<footer class="ai-dictionary-footer"><div class="ai-footer-inner"><div><strong>Arquitectura de la Inversión · © 2026</strong><p>Contenido educativo e informativo. No constituye recomendación de compra, venta ni asesoramiento financiero. Invertir implica riesgos, incluida la posible pérdida de capital.</p></div><nav aria-label="Enlaces del pie de página"><a href="/">Inicio</a><a href="https://tesinversion.substack.com/archive">Artículos ↗</a><a href="https://tesinversion.substack.com/subscribe">Newsletter ↗</a><a href="https://x.com/tesinversion">X ↗</a><a href="mailto:info@tesinversion.com">Contacto</a></nav></div></footer>
 <script src="/assets/terminos.js"></script>
 <script src="/assets/paginas-seo.js"></script>
 <script>
@@ -3414,7 +3407,7 @@ const TERMS = window.DICTIONARY_TERMS;
 
 // Fórmulas unificadas en data/terminos.json; no duplicar actualizaciones aquí.
 
-const CATS = {"mercado": {"label": "Conceptos del Mercado", "color": "#2563EB", "bg": "#EFF6FF", "icon": "📈"}, "estados": {"label": "Estados Financieros", "color": "#D97706", "bg": "#FFFBEB", "icon": "📊"}, "resultados": {"label": "Resultados y Márgenes", "color": "#059669", "bg": "#ECFDF5", "icon": "💹"}, "rentabilidad": {"label": "Métricas de Rentabilidad", "color": "#7C3AED", "bg": "#F5F3FF", "icon": "🎯"}, "capital": {"label": "Estructura de Capital", "color": "#0891B2", "bg": "#ECFEFF", "icon": "🏦"}, "valoracion": {"label": "Valoración", "color": "#DC2626", "bg": "#FEF2F2", "icon": "⚖️"}, "corporativas": {"label": "Acciones Corporativas", "color": "#EA580C", "bg": "#FFF7ED", "icon": "🏢"}, "ventaja": {"label": "Ventaja Competitiva", "color": "#0D9488", "bg": "#F0FDFA", "icon": "🏰"}, "macro": {"label": "Macro y Mercados", "color": "#4F46E5", "bg": "#EEF2FF", "icon": "🌎"}, "instrumentos": {"label": "Instrumentos Financieros", "color": "#BE185D", "bg": "#FDF2F8", "icon": "🔧"}, "vehiculos": {"label": "Vehículos de Inversión", "color": "#15803D", "bg": "#F0FDF4", "icon": "🏛️"}};
+const CATS = {"mercado":{"label":"Conceptos del Mercado","color":"#B2C8EB","bg":"#213454","icon":"📈"},"estados":{"label":"Estados Financieros","color":"#F4C76A","bg":"#342E27","icon":"📊"},"resultados":{"label":"Resultados y Márgenes","color":"#B4D4C8","bg":"#233B37","icon":"💹"},"rentabilidad":{"label":"Métricas de Rentabilidad","color":"#D1C9E3","bg":"#32334A","icon":"🎯"},"capital":{"label":"Estructura de Capital","color":"#B2C8EB","bg":"#213454","icon":"🏦"},"valoracion":{"label":"Valoración","color":"#F4C76A","bg":"#342E27","icon":"⚖️"},"corporativas":{"label":"Acciones Corporativas","color":"#D7C5A6","bg":"#352F29","icon":"🏢"},"ventaja":{"label":"Ventaja Competitiva","color":"#B4D4C8","bg":"#233B37","icon":"🏰"},"macro":{"label":"Macro y Mercados","color":"#B2C8EB","bg":"#213454","icon":"🌎"},"instrumentos":{"label":"Instrumentos Financieros","color":"#D1C9E3","bg":"#32334A","icon":"🔧"},"vehiculos":{"label":"Vehículos de Inversión","color":"#B4D4C8","bg":"#233B37","icon":"🏛️"}};
 let currentView = 'index';
 let currentCat = null;
 let acIdx = -1;
@@ -3794,18 +3787,8 @@ function updateDynamicCopy() {
   );
 }
 
-function getFooterHTML() {
-  return (
-    '<div class="page-footer">' +
-      '<div class="page-footer-title">Sigue aprendiendo a analizar empresas</div>' +
-      '<p class="page-footer-text">En Arquitectura de la Inversión publico contenido educativo sobre análisis fundamental, estados financieros y valoración explicadas de manera sencilla.</p>' +
-      '<div class="page-footer-actions">' +
-        '<a class="page-footer-btn page-footer-btn-primary" href="https://tesinversion.substack.com/archive" target="_blank" rel="noopener noreferrer">Ver artículos gratis →</a>' +
-      '</div>' +
-      '<div class="page-footer-disclaimer">© 2026 · Arquitectura de la Inversión · Documento educativo. No constituye asesoramiento financiero, recomendación de compra o venta, ni análisis personalizado.</div>' +
-    '</div>'
-  );
-}
+// El pie es estático y único, fuera de las pantallas dinámicas.
+function getFooterHTML() { return ''; }
 // ── BACK TO TOP BUTTON ──
 function createBackToTopButton() {
   if (document.getElementById('backToTop')) return;
