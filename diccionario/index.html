@@ -3264,8 +3264,8 @@ body{
 ::-webkit-scrollbar-thumb{background:rgba(0,0,0,.12);border-radius:10px}
 </style>
 <link rel="stylesheet" href="/assets/dictionary-refinement.css">
-</head>
-<body>
+<link rel="stylesheet" href="/assets/ecosistema.css"></head>
+<body class="ai-dictionary"><header class="ai-site-header"><div class="ai-site-inner"><a class="ai-brand" href="/" aria-label="Arquitectura de la Inversión, inicio"><img src="/assets/logo-ai.png" alt="" width="38" height="38"><span>Arquitectura de la Inversión<small>Educación financiera</small></span></a><nav class="ai-site-nav" aria-label="Navegación principal"><a href="/">Inicio</a><a href="/diccionario/" aria-current="page">Diccionario</a><a href="/#calculadoras">Calculadoras</a><a href="/#articulos">Artículos</a><a href="https://tesinversion.substack.com/subscribe" class="ai-newsletter">Newsletter ↗</a></nav></div></header>
 
 <!-- COVER -->
 <div id="cover">
@@ -3332,7 +3332,7 @@ body{
     <div class="header-inner">
       <a class="h-logo-wrap" href="/" title="Volver a Arquitectura de la Inversión">
        <img src="/assets/logo-ai.png" class="h-logo" alt="Logo Arquitectura de la Inversión" width="34" height="34" loading="lazy" decoding="async">        
-	<div class="h-brand">Diccionario del Inversor</div>
+	<div class="h-brand">Explorar diccionario</div>
       </a>
       <div class="search-wrap">
         <span class="s-icon">🔍</span>
@@ -3354,7 +3354,7 @@ body{
 
   <div class="mobile-cat-nav" id="mobileCatNav">
     <div class="mobile-cat-inner">
-  <label class="mobile-cat-label" for="mobileCatSelect">Menú</label>
+  <label class="mobile-cat-label" for="mobileCatSelect">Diccionario</label>
 <select class="mobile-cat-select" id="mobileCatSelect" aria-label="Abrir menú de secciones">
   <!-- dynamic options here -->
 </select>
@@ -6812,6 +6812,8 @@ setActiveBtn('index');
   document.getElementById('btnAll').classList.remove('active');
   const content = document.getElementById('mainContent');
   let html = '<div class="view-header"><h1>Diccionario del Inversor</h1><p>Encuentra el concepto que buscas. ' + TERMS.length + ' términos organizados en ' + Object.keys(CATS).length + ' categorías, con ejemplos y fórmulas cuando corresponden.</p></div>';
+  const formulaCount = TERMS.filter(t => t.formula).length;
+  html += '<div class="ai-dictionary-stats" aria-label="Contenido del diccionario"><div><strong>' + TERMS.length + '</strong><small>Conceptos</small></div><div><strong>' + Object.keys(CATS).length + '</strong><small>Categorías</small></div><div><strong>' + formulaCount + '</strong><small>Con fórmula</small><span class="ai-stat-bar" aria-hidden="true"><i style="width:' + (TERMS.length ? Math.round(formulaCount / TERMS.length * 100) : 0) + '%"></i></span></div></div>';
   html += '<div class="index-grid">';
   Object.entries(CATS).forEach(([key, c]) => {
     const catTerms = TERMS.filter(t => t.cat === key);
@@ -7263,6 +7265,7 @@ html += '</div>';
     html += '<div class="tc-example"><div class="tc-example-label">💡 Ejemplo</div><div class="tc-example-text tc-rich-text">' + formatRichText(t.example, 'example') + '</div></div>';
   }
 
+  if (t.id === 'roic') html += '<a class="ai-tool-link" href="/calculadoras/roic/">Calcular ROIC →</a>';
   const guide = window.SEO_PAGES && window.SEO_PAGES[t.id];
   if (guide) {
     html += '<a class="tc-guide-link" href="/' + escapeHTML(guide.slug) + '/">Leer la guía completa de ' + escapeHTML(t.es) + ' →</a>';

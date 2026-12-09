@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <!-- GA4: misma propiedad que el diccionario principal -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-VCZWBBCFV7"></script>
+  <script>if(location.hostname==='tesinversion.com'||location.hostname==='www.tesinversion.com'){const s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id=G-VCZWBBCFV7';document.head.append(s)}</script>
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
@@ -65,12 +65,9 @@
     footer{max-width:820px;margin:auto;padding:0 24px 38px;color:#6b7384;font-size:12px;text-align:center}
     @media(max-width:600px){.nav-inner{align-items:flex-start;flex-direction:column;gap:8px}.hero{padding:45px 22px 65px}main{padding:0 16px 35px}article{border-radius:16px}}
   </style>
-</head>
-<body>
-  <header class="nav"><div class="nav-inner">
-    <a class="brand" href="/">Arquitectura <span>de la Inversión</span></a>
-    <a href="/diccionario/">← Volver al diccionario completo</a>
-  </div></header>
+<link rel="stylesheet" href="/assets/ecosistema.css"></head>
+<body class="ai-guide">
+  <header class="ai-site-header"><div class="ai-site-inner"><a class="ai-brand" href="/" aria-label="Arquitectura de la Inversión, inicio"><img src="/assets/logo-ai.png" alt="" width="38" height="38"><span>Arquitectura de la Inversión<small>Educación financiera</small></span></a><nav class="ai-site-nav" aria-label="Navegación principal"><a href="/">Inicio</a><a href="/diccionario/" aria-current="page">Diccionario</a><a href="/#calculadoras">Calculadoras</a><a href="/#articulos">Artículos</a><a href="https://tesinversion.substack.com/subscribe" class="ai-newsletter">Newsletter ↗</a></nav></div></header>
   <div class="hero"><div class="hero-inner">
     <div class="eyebrow">Diccionario del Inversor · Valoracion</div>
     <h1>Margen de seguridad: qué es y cómo se calcula</h1>
@@ -80,7 +77,7 @@
     <article>
       <section aria-labelledby="definicion"><h2 id="definicion">¿Qué es Margen de seguridad?</h2><p>El margen de seguridad es la diferencia entre el valor que tú estimas que tiene una empresa y el precio al que se puede comprar en el mercado. Es un concepto clave en la inversión, porque reconoce algo fundamental: nunca vas a tener la certeza absoluta sobre el futuro. Siempre puede haber errores en tu análisis o eventos inesperados. El margen de seguridad actúa como un colchón que te protege frente a esos errores. Cuanto mayor sea la diferencia entre el valor estimado y el precio, mayor será tu protección. Invertir sin margen de seguridad implica asumir que tu análisis es perfecto, lo cual rara vez ocurre.</p></section>
       <section aria-labelledby="calculo"><h2 id="calculo">Fórmula de Margen de seguridad</h2><div class="formula">Margen de seguridad (%) = [(Valor intrínseco − Precio) / Valor intrínseco] × 100</div></section>
-      <section aria-labelledby="ejemplo"><h2 id="ejemplo">Un ejemplo sencillo</h2><p>Si estimas que una empresa vale $100 y puedes comprarla a $65, tienes un margen de seguridad del 35%. Ese descuento te protege en caso de que tu estimación no sea totalmente correcta o el negocio enfrente problemas inesperados.</p></section>
+      <section aria-labelledby="ejemplo"><h2 id="ejemplo">Un ejemplo sencillo</h2><p>Si estimas que una empresa vale $100 y puedes comprarla a $65, tienes un margen de seguridad del 35%. Ese descuento te protege en caso de que tu estimación no sea totalmente correcta o el negocio enfrente problemas inesperados.</p><figure class="ai-guide-figure"><div class="ai-fig-label">Precio frente al valor estimado</div><div class="ai-fig-bar" aria-hidden="true"><span class="ai-blue" style="width:65%"></span><span class="ai-pale" style="width:35%"></span></div><div class="ai-fig-legend"><span><i class=""></i>Precio <b>$65</b></span><span><i class="pale"></i>Diferencia <b>$35</b></span></div><div class="ai-fig-steps"><div class="ai-fig-step">Valor estimado<strong>$100</strong></div><span class="ai-fig-operator" aria-hidden="true">−</span><div class="ai-fig-step">Precio<strong>$65</strong></div><span class="ai-fig-operator" aria-hidden="true">=</span><div class="ai-fig-step ai-fig-out">Diferencia<strong>$35</strong></div></div><figcaption>La diferencia equivale al 35% del valor estimado de $100.</figcaption></figure></section>
       <section aria-labelledby="interpretacion"><h2 id="interpretacion">¿Cómo interpretarlo?</h2><p>Un descuento frente al valor intrínseco estimado no elimina el riesgo de que el negocio se deteriore o de que la valoración sea incorrecta.</p><div class="actions"><a class="primary" href="/diccionario/#term=margenseguridad">Abrir Margen de seguridad en el diccionario →</a><a href="/diccionario/">Ver diccionario completo</a></div></section>
     </article>
     <aside>
