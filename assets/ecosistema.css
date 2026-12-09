@@ -47,3 +47,26 @@ html.ai-embedded .ai-calculator .ai-site-header{display:none}html.ai-embedded .a
 .ai-calculator .result .ai-metric-note h3{margin:0 0 8px;color:#79572A;font-size:13px;font-weight:700;letter-spacing:0;line-height:1.4}
 .ai-calculator .result .ai-metric-note p{margin:0;color:#344054;font-size:12px;line-height:1.65;overflow-wrap:anywhere}
 .ai-calculator .result .ai-metric-note p+p{margin-top:8px}
+
+/* Jerarquía de fórmulas reutilizable en las calculadoras. */
+.ai-calculator .ai-formula-panel h2{margin-bottom:16px}
+.ai-calculator .ai-formula-primary,.ai-calculator .ai-formula-alternative{min-width:0;border-radius:14px;padding:16px 17px;overflow-wrap:anywhere}
+.ai-calculator .ai-formula-primary{background:#E9F5F2;border:1px solid #B8DCD2;border-left:4px solid #288C80}
+.ai-calculator .ai-formula-alternative{background:#F4F6FA;border:1px solid #DCE3ED;margin-top:12px}
+.ai-calculator .ai-formula-kicker{font-size:10px;letter-spacing:.075em;text-transform:uppercase;font-weight:700;color:#58667A;margin-bottom:7px}
+.ai-calculator .ai-formula-primary .ai-formula-kicker{color:#216B63}
+.ai-calculator .ai-formula-primary h3,.ai-calculator .ai-formula-alternative h3{font-size:15px;color:#1B2B6B;margin:0 0 9px;font-weight:650;line-height:1.4}
+.ai-calculator .ai-formula-primary .ai-equation{font-size:clamp(17px,2vw,21px);line-height:1.4;color:#1B2B6B;font-weight:650}
+.ai-calculator .ai-formula-alternative .ai-equation{font-size:15px;line-height:1.5;color:#1B2B6B;font-weight:600}
+.ai-calculator .ai-equation-value{font-size:14px;font-variant-numeric:tabular-nums;color:#344054;margin-top:10px;line-height:1.5}
+.ai-calculator .ai-formula-primary .ai-equation-value{font-size:17px;font-weight:650;color:#216B63}
+.ai-calculator .ai-equation-caption{font-size:12px;color:#46566E;margin:6px 0 0;line-height:1.5}
+.ai-calculator .ai-equation-caption:empty,.ai-calculator .ai-equation-value:empty,.ai-calculator .ai-aux-value:empty{display:none}
+.ai-calculator .ai-formula-aux{margin-top:22px}
+.ai-calculator .ai-formula-aux h3{font-size:13px;color:#58667A;margin:0 0 3px;font-weight:650}
+.ai-calculator .ai-aux-row{padding:12px 0;border-bottom:1px solid #E2E7ED;line-height:1.5;color:#46566E;font-size:12px;overflow-wrap:anywhere}
+.ai-calculator .ai-aux-row:last-child{border-bottom:0}
+.ai-calculator .ai-aux-row strong{display:block;font-weight:650;font-size:13px;color:#344054;margin-bottom:4px}
+.ai-calculator .ai-aux-value{display:block;font-variant-numeric:tabular-nums;margin-top:5px;color:#344054}
+.ai-calculator .ai-equation-key{font-size:12px;color:#58667A;border-top:1px solid #E2E7ED;padding-top:12px;margin:12px 0 0}
+@media(max-width:480px){.ai-calculator .ai-formula-primary,.ai-calculator .ai-formula-alternative{padding:13px}.ai-calculator .ai-formula-primary .ai-equation-value{font-size:15px}}
