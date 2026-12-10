@@ -27,6 +27,11 @@ jobs:
         run: node scripts/test-calculators.cjs
       - name: Pruebas de selección SEC (sin red)
         run: node scripts/test-sec-facts.cjs
+      - name: Servicio SEC y control de cupo (sin red)
+        run: |
+          node scripts/test-sec-service.cjs
+          node --check lib/sec-endpoint.mjs
+          node scripts/test-sec-endpoint.mjs
       - name: Instalar herramientas de prueba
         run: |
           npm install --no-save --ignore-scripts playwright@1.51.1 axe-core@4.10.3

@@ -1,0 +1,26 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {searchCatalog,createService}=require('../lib/sec-service.cjs');
+const {createGate}=require('../lib/sec-gate.cjs');
+const accession='0000320193-25-000079',end='2025-09-27';
+const catalog={0:{ticker:'AAPL',title:'Apple Inc.',cik_str:320193},1:{ticker:'MSFT',title:'Microsoft Corp',cik_str:789019}};
+let calls=[];
+const sub={cik:320193,name:'Apple Inc.',filings:{recent:{form:['10-K'],accessionNumber:[accession],reportDate:[end],filingDate:['2025-10-31'],primaryDocument:['aapl-20250927.htm']}}};
+const facts={cik:320193,entityName:'Apple Inc.',facts:{'us-gaap':{OperatingIncomeLoss:{units:{USD:[{accn:accession,form:'10-K',start:'2024-09-29',end,val:133050e6}]}}}}};
+const client={tickers:async()=>{calls.push('tickers');return catalog;},submissions:async()=>{calls.push('submissions');return sub;},facts:async()=>{calls.push('facts');return facts;}};
+(async()=>{
+ let n=0;const test=async(name,fn)=>{await fn();n++;console.log('PASS '+name)};
+ const run=createService(client);
+ await test('Nombre y ticker',async()=>{assert.equal((await run({action:'search',q:'apple'})).companies[0].ticker,'AAPL');assert.equal(searchCatalog(catalog,'MSFT')[0].cik,'0000789019');});
+ await test('Búsqueda sin coincidencia',()=>assert.equal(searchCatalog(catalog,'xyz').length,0));
+ await test('No consulta si entrada inválida',async()=>{calls=[];await assert.rejects(run({action:'search',q:''}));await assert.rejects(run({action:'reports',cik:'https://x.com'}));await assert.rejects(run({action:'import',cik:'320193',accession,calculator:'other'}));await assert.rejects(run({action:'search',q:'Apple',url:'https://x.com'}));assert.equal(calls.length,0);});
+ await test('Informes identificados',async()=>{assert.equal((await run({action:'reports',cik:'320193'})).reports[0].accession,accession);});
+ await test('Importación entrega solo campos de calculadora',async()=>{calls=[];const result=await run({action:'import',cik:'320193',accession,calculator:'ebitda'});assert.equal(result.fields.ebit.value,133050);assert.equal(result.fields.da.value,null);assert.equal(Object.keys(result.fields).sort().join(','),'da,ebit,revenue');assert.equal(calls.join(','),'submissions,facts');});
+ await test('Informe ajeno no descarga facts',async()=>{calls=[];await assert.rejects(run({action:'import',cik:'320193',accession:'0000320193-24-000001',calculator:'roic'}));assert.equal(calls.join(','),'submissions');});
+ await test('Identidad inconsistente',async()=>{await assert.rejects(run({action:'reports',cik:'789019'}));});
+ await test('Control global no configurado',()=>assert.throws(()=>createGate({url:'https://example.org',key:'x'.repeat(32)})));
+ await test('Reserva aceptada',async()=>{const reserve=createGate({url:'https://test.supabase.co',key:'x'.repeat(32),fetcher:async()=>({ok:true,json:async()=>true})});await reserve();});
+ await test('Reserva rechazada falla cerrada',async()=>{const reserve=createGate({url:'https://test.supabase.co',key:'x'.repeat(32),fetcher:async()=>({ok:true,json:async()=>false})});await assert.rejects(reserve());});
+ await test('Error control global falla cerrada',async()=>{const reserve=createGate({url:'https://test.supabase.co',key:'x'.repeat(32),fetcher:async()=>({ok:false})});await assert.rejects(reserve());});
+ console.log('SEC SERVICE '+n+' pruebas superadas');
+})().catch(e=>{console.error(e);process.exitCode=1});
