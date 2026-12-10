@@ -31,7 +31,9 @@ for(const width of widths){
     if(width===390||width===1440){const name=route.replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'inicio';await page.screenshot({path:output+'/'+name+'-'+view+'-'+width+'.png',fullPage:true,timeout:20000});}
    };
    await audit('initial');
+   const logo=await page.locator('.ai-brand img').evaluate(async img=>{try{await img.decode();return img.naturalWidth>0&&img.src.includes('/assets/optimized/');}catch{return false;}});if(!logo)report.issues.push({route,width,error:'Logo optimizado no cargado'});
    if(route==='/diccionario/'){
+    const portraits=await page.evaluate(async()=>{const urls=Object.values(INVESTOR_PROFILE_IMAGES);return Promise.all(urls.map(async src=>{const im=await loadImage(src);return !!im&&im.naturalWidth>0;}));});if(portraits.length!==6||portraits.some(x=>!x))report.issues.push({route,width,error:'Fotografía no cargada'});
     await page.evaluate(()=>showApp());await page.waitForTimeout(100);await audit('indice');
     await page.evaluate(()=>showFormulas());await page.waitForTimeout(100);await audit('formulas');
     await page.evaluate(()=>showQuiz());await page.waitForTimeout(100);await audit('test');

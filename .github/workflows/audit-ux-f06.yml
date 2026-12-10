@@ -3,12 +3,13 @@ on:
   push:
     branches:
       - test/home-calculadoras-f06-20261209
+      - test/f06-integracion-imagenes-20261210
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   browser:
-    if: github.ref == 'refs/heads/test/home-calculadoras-f06-20261209'
+    if: startsWith(github.ref, 'refs/heads/test/')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -16,6 +17,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Verificar matriz común
+        run: node scripts/sync-layout.cjs --check
       - name: Regresión del diccionario (sin dependencias)
         run: node scripts/test-dictionary.cjs
       - name: Instalar herramientas de prueba

@@ -217,3 +217,14 @@ body.ai-home .eyebrow,body.ai-home .footer strong{color:#58667A}
 
 /* Newsletter: conservar texto claro sobre el fondo azul. */
 body.ai-home #newsletter .eyebrow{color:#E0E8F5}
+
+/* Matriz común: pie estático, adaptado a la paleta de cada página. */
+body .ai-site-footer{box-sizing:border-box;width:100%;max-width:none;margin:0;padding:24px 26px 30px;border-top:1px solid var(--ai-border);background:var(--ai-bg);color:var(--ai-muted);font:12px/1.6 var(--ai-font);text-align:left}
+body .ai-site-footer-inner{max-width:1120px;margin:auto;display:flex;align-items:flex-start;justify-content:space-between;gap:24px}
+body .ai-site-footer-copy{max-width:680px}
+body .ai-site-footer-copy strong{color:var(--ai-ink)}
+body .ai-site-footer-copy p{color:var(--ai-muted);margin:6px 0 0;font:inherit}
+body .ai-site-footer nav{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:flex-end;margin:0;padding:0;min-width:0}
+body .ai-site-footer nav a{display:inline-flex;align-items:center;min-height:44px;color:var(--ai-dictionary-dark);font:600 12px/1.4 var(--ai-font);text-decoration:none}
+body .ai-site-footer nav a:hover{text-decoration:underline}
+@media(max-width:680px){body .ai-site-footer{padding:20px 16px 24px}body .ai-site-footer-inner{flex-direction:column;gap:8px}body .ai-site-footer nav{justify-content:flex-start}}
