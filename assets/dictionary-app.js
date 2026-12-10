@@ -4213,8 +4213,8 @@ function scoreTermSearch(t, query) {
 
   let score = 0;
 
-  if (esText === normalizedQuery) score += 120;
-  if (enText === normalizedQuery) score += 100;
+  if (esText === normalizedQuery) score += 1000;
+  if (enText === normalizedQuery) score += 900;
   if (aliasText.includes(normalizedQuery)) score += 80;
 
   words.forEach(word => {

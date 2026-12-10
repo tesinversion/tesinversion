@@ -9,13 +9,15 @@ permissions:
 jobs:
   browser:
     if: github.ref == 'refs/heads/test/home-calculadoras-f06-20261209'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Regresión del diccionario (sin dependencias)
+        run: node scripts/test-dictionary.cjs
       - name: Instalar herramientas de prueba
         run: |
           npm install --no-save --ignore-scripts playwright@1.51.1 axe-core@4.10.3
