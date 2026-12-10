@@ -7,42 +7,48 @@
  const mode=panel.dataset.calculator,fields=mode==='roic'?['ebit','tax','equity','short','long','leaseShort','leaseLong','invest','cash']:['revenue','ebit','da'];
  const labels={ebit:'EBIT',tax:'Tasa impositiva operativa',equity:'Patrimonio',short:'Deuda corriente',long:'Deuda no corriente',leaseShort:'Arrendamientos operativos corrientes',leaseLong:'Arrendamientos operativos no corrientes',invest:'Inversiones a corto plazo',cash:'Efectivo',revenue:'Ingresos',da:'Depreciación y amortización'};
  const number=new Intl.NumberFormat('es-ES',{maximumFractionDigits:6});
- let snapshot=null,active=null,chosen=null,loading=false;
+ let snapshot=null,active=null,chosen=null,loading=false,previous=null;
+ const contextKeys=['company','period','year','currency','scale'];
+ const countFields=entry=>fields.filter(k=>entry.fields[k].state==='imported'&&Number.isFinite(entry.fields[k].value)).length;
  const normalize=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
  function create(tag,str,cls){const el=document.createElement(tag);if(str!==undefined)el.textContent=str;if(cls)el.className=cls;return el;}
  function notify(text){$('secStatus').textContent=text;}
- function clearSource(text){active=null;$('secFields').replaceChildren();$('secApplied').textContent=text||'No hay una importación SEC activa.';}
+ function clearSource(text){active=null;previous=null;$('secUndo').hidden=true;$('secJump').hidden=true;$('secSummary').hidden=true;clearMarkers();$('secFields').replaceChildren();$('secApplied').textContent=text||'No hay una importación SEC activa.';}
+ function clearMarkers(){for(const k of fields){const input=$(k);if(!input)continue;input.removeAttribute('data-sec-state');input.removeAttribute('placeholder');const marker=$('sec-marker-'+k);if(marker)marker.remove();}}
+ function markerFor(k,state,detail){const input=$(k);if(!input)return;input.dataset.secState=state;input.placeholder=state==='review'?'Completar manualmente':'';let marker=$('sec-marker-'+k);if(!marker){marker=create('small',undefined,'ai-sec-marker');marker.id='sec-marker-'+k;const row=input.closest('.field,.balance-line')||input.parentElement;row.append(marker);}marker.textContent=detail;marker.dataset.state=state;}
+ function refreshSummary(){if(!active)return;const missing=fields.filter(k=>$(k).value.trim()==='');const count=fields.length-missing.length;$('secApplied').textContent=count+' de '+fields.length+' campos completos. '+(missing.length?'Pendientes: '+missing.map(k=>labels[k]).join(', ')+'. Completa los campos requeridos para calcular.':'Revisa las cifras y el resultado.');$('secSummary').textContent=$('secApplied').textContent;$('secSummary').hidden=false;}
  function renderFields(){
   $('secFields').replaceChildren();if(!active)return;
   for(const k of fields){
    const field=active.fields[k],input=$(k),current=input.value.trim(),row=create('li',undefined,'ai-sec-field');
    row.append(create('strong',labels[k]));
-   const state=current===''?'Pendiente de completar':field.state==='imported'&&Number(current)===field.original?'Importado de SEC':'Editado manualmente';
+   const matches=field.state==='imported'&&Number(current)===field.original&&current!=='';const state=current===''?'Pendiente de completar':matches?(field.origin==='filing_review'?'Verificado en 10-K':'Importado de SEC'):'Editado manualmente';markerFor(k,current===''?'review':matches?'imported':'manual',state);
    row.append(create('span',state,'ai-sec-state'));
    if(field.state==='imported'){
     const source=create('small','Original: '+number.format(field.original)+' · '+field.tag);row.append(source);
     const restore=create('button','Restaurar original','secondary ai-sec-restore');restore.type='button';restore.dataset.field=k;restore.disabled=current!==''&&Number(current)===field.original;
     restore.addEventListener('click',()=>{input.value=String(field.original);calc();renderFields();});row.append(restore);
-   }else if(field.reason)row.append(create('small',field.reason));
+   if(field.reason)row.append(create('small',field.reason));}else if(field.reason){row.append(create('small',field.reason));if(field.suggestion){const b=create('button','Usar aproximación: '+number.format(field.suggestion.value),'secondary');b.type='button';b.addEventListener('click',()=>{input.value=String(field.suggestion.value);calc();renderFields();});row.append(create('small',field.suggestion.description),b);}}
    $('secFields').append(row);
   }
+  refreshSummary();
  }
  function selectMatches(){
   if(!snapshot)return;const q=normalize($('secQuery').value);
   const matches=snapshot.companies.filter(c=>q&&(normalize(c.ticker).includes(q)||normalize(c[mode].company).includes(q)));
   const sel=$('secCompany');sel.replaceChildren(create('option','Selecciona una empresa'));sel.firstChild.value='';
   for(const c of matches){const o=create('option',c.ticker+' · '+c[mode].company);o.value=c.ticker;sel.append(o);}
-  chosen=null;$('secApply').disabled=true;$('secReport').textContent='';
+  chosen=null;$('secPreview').replaceChildren();$('secApply').disabled=true;$('secReport').textContent='';
   if(matches.length===1){sel.value=matches[0].ticker;selectCompany();}
   else notify(matches.length?matches.length+' coincidencias. Selecciona la empresa.':q?'No está disponible en este piloto. Puedes introducir los datos manualmente.':'Escribe un nombre o ticker.');
  }
  function selectCompany(){
   chosen=snapshot?.companies.find(c=>c.ticker===$('secCompany').value)||null;
   $('secApply').disabled=!chosen;$('secReport').replaceChildren();
-  if(!chosen)return;
+  if(!chosen){$('secPreview').replaceChildren();return;}
   const r=chosen[mode].report,link=create('a','Ver informe 10-K original');link.href=r.url;link.target='_blank';link.rel='noopener noreferrer';
   $('secReport').append(create('span','Cierre fiscal: '+r.end+' · USD millones. '),link);
-  notify('Revisa la empresa y el informe. Aplicar sustituirá las cifras actuales; los campos pendientes quedarán vacíos.');
+  const n=countFields(chosen[mode]);notify('Se encontraron '+n+' de '+fields.length+' campos. Aplicar sustituirá las cifras actuales; los campos pendientes quedarán vacíos.');$('secPreview').replaceChildren();for(const k of fields){const v=chosen[mode].fields[k];$('secPreview').append(create('li',labels[k]+': '+(v.state==='imported'?number.format(v.value):'Pendiente de revisión')));}
  }
  async function load(){
   if(snapshot||loading)return;loading=true;
@@ -57,13 +63,18 @@
  $('secQuery').addEventListener('input',selectMatches);$('secCompany').addEventListener('change',selectCompany);
  $('secApply').addEventListener('click',()=>{
   if(!chosen)return;const entry=chosen[mode];if(!fields.every(k=>$(k)&&Object.hasOwn(entry.fields,k)))return;
+  if(!countFields(entry)){notify('No se encontraron cifras compatibles. Se conservan tus datos actuales.');return;}
+  previous={values:Object.fromEntries([...contextKeys,...fields].map(k=>[k,$(k).value])),source:active,tag:document.querySelector('.tag')?.textContent};
+  $('secUndo').hidden=false;
   // Explicit apply replaces all numerical fields, never leaves mixed sample values.
   $('company').value=entry.company;$('period').value='FY';$('year').value=entry.report.end.slice(0,4);$('currency').value='USD';$('scale').value=mode==='roic'?'m':'millones';
   for(const k of fields)$(k).value=entry.fields[k].state==='imported'?String(entry.fields[k].value):'';
-  active=entry;calc();renderFields();$('secApplied').textContent='Datos de '+chosen.ticker+' · cierre '+entry.report.end+'. Puedes corregir cualquier campo.';
+  active=entry;calc();renderFields();
   const tag=document.querySelector('.tag');if(tag)tag.textContent='Datos SEC · editables';
-  notify('Aplicado. Revisa las partidas pendientes y completa manualmente lo necesario.');
+  notify('Datos aplicados. Los campos originales de la calculadora están debajo.');$('secJump').hidden=false; $('secJump').focus();
  });
+ $('secJump').addEventListener('click',()=>{const k=fields.find(k=>$(k).value.trim()==='')||fields[0];$(k).scrollIntoView({block:'center'});$(k).focus({preventScroll:true});});
+ $('secUndo').addEventListener('click',()=>{if(!previous)return;const old=previous;clearSource('Importación deshecha.');for(const [k,v] of Object.entries(old.values))$(k).value=v;active=old.source;const tag=document.querySelector('.tag');if(tag&&old.tag)tag.textContent=old.tag;calc();renderFields();notify('Cifras anteriores restauradas.');});
  document.addEventListener('input',e=>{
   if(!active)return;
   if(['company','year','period','currency','scale'].includes(e.target.id)){clearSource('Cambió el contexto: las cifras son manuales. Verifica empresa, período y unidades.');const tag=document.querySelector('.tag');if(tag)tag.textContent='Datos manuales · revisar';}

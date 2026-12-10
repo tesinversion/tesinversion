@@ -211,22 +211,43 @@
             "accession": "0000950170-25-100235"
           },
           "short": {
-            "state": "review",
-            "value": null,
-            "reason": "Verificar deuda corriente total, incluidos vencimientos y papel comercial sin duplicaciones.",
-            "candidates": []
+            "state": "imported",
+            "origin": "filing_review",
+            "value": 6171,
+            "original": 6171,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/789019/000095017025100235/msft-20250630.htm",
+            "tag": "Balance + notas de deuda y arrendamientos",
+            "end": "2025-06-30",
+            "accession": "0000950170-25-100235",
+            "reason": "0 deuda a corto plazo + 2.999 vencimientos de deuda a largo plazo + 3.172 arrendamientos financieros corrientes."
           },
           "long": {
-            "state": "review",
-            "value": null,
-            "reason": "Verificar deuda financiera no corriente y arrendamientos financieros sin duplicaciones.",
-            "candidates": []
+            "state": "imported",
+            "origin": "filing_review",
+            "value": 83152,
+            "original": 83152,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/789019/000095017025100235/msft-20250630.htm",
+            "tag": "Balance + nota de arrendamientos",
+            "end": "2025-06-30",
+            "accession": "0000950170-25-100235",
+            "reason": "40.152 deuda a largo plazo + 43.000 arrendamientos financieros no corrientes."
           },
           "leaseShort": {
-            "state": "review",
-            "value": null,
-            "reason": "No se encontró una partida compatible en USD en este 10-K.",
-            "candidates": []
+            "state": "imported",
+            "origin": "filing_review",
+            "value": 5424,
+            "original": 5424,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/789019/000095017025100235/msft-20250630.htm",
+            "tag": "Nota de arrendamientos operativos",
+            "end": "2025-06-30",
+            "accession": "0000950170-25-100235",
+            "reason": "Pasivos corrientes de arrendamiento operativo incluidos en otros pasivos corrientes."
           },
           "leaseLong": {
             "state": "imported",
@@ -315,8 +336,13 @@
           "da": {
             "state": "review",
             "value": null,
-            "reason": "No se encontró una partida compatible en USD en este 10-K.",
-            "candidates": []
+            "reason": "El flujo de caja agrupa depreciación, amortización y otros (34.153). Las notas informan depreciación de 22.000 y amortización de intangibles de 6.000 millones, cifras redondeadas. Revisa el informe antes de elegir el importe.",
+            "candidates": [],
+            "suggestion": {
+              "value": 28000,
+              "description": "22.000 depreciación + 6.000 amortización de intangibles; aproximación a partir de cifras redondeadas de las notas. No incluye automáticamente otras amortizaciones.",
+              "source": "https://www.sec.gov/Archives/edgar/data/789019/000095017025100235/msft-20250630.htm"
+            }
           }
         }
       }
@@ -486,5 +512,6 @@
         }
       }
     }
-  ]
+  ],
+  "supplementsReviewed": "2026-12-10"
 }

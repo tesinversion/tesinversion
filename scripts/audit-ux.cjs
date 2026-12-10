@@ -59,14 +59,19 @@ for(const width of widths){
      const original=await page.locator('#ebit').inputValue();await page.locator('#secTab').click();
      await page.locator('#secQuery').fill('Microsoft');await page.locator('#secApply').waitFor({state:'visible'});await page.waitForFunction(()=>!document.getElementById('secApply').disabled);
      const previewPreserved=(await page.locator('#ebit').inputValue())===original;
+     const previewShown=(await page.locator('#secPreview').innerText()).includes('EBIT');
      await page.locator('#secApply').click();const applied=(await page.locator('#ebit').inputValue())==='128528';
-     const missing=await page.locator(route.includes('roic')?'#short':'#da').inputValue()==='';
+     const missing=await page.locator(route.includes('roic')?'#tax':'#da').inputValue()==='';
      await page.locator('#ebit').fill('123');const manual=await page.locator('#secFields').innerText();
      await page.locator('[data-field="ebit"]').click();const restored=(await page.locator('#ebit').inputValue())==='128528';
+     const summaryShown=(await page.locator('#secSummary').innerText()).includes('Pendientes');
+     const populated=route.includes('roic')?(await page.locator('#short').inputValue())==='6171'&&(await page.locator('#leaseShort').inputValue())==='5424':(await page.locator('#revenue').inputValue())==='281724';
      await audit('sec');
+     await page.locator('#secUndo').click();const undone=(await page.locator('#ebit').inputValue())===original;
+     await page.locator('#secApply').click();
      await page.locator('#year').fill('2024');const invalidated=(await page.locator('#secFields li').count())===0;
      await page.locator('#reset').click();await page.locator('#manualTab').click();
-     const check={route,width,previewPreserved,applied,missing,manual:manual.includes('Editado manualmente'),restored,invalidated};
+     const check={route,width,previewPreserved,previewShown,applied,missing,summaryShown,populated,undone,manual:manual.includes('Editado manualmente'),restored,invalidated};
      report.functional.push(check);if(Object.entries(check).filter(([k])=>!['route','width'].includes(k)).some(([,v])=>!v))report.issues.push(check);
     }
 
