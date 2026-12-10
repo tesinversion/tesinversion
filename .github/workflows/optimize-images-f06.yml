@@ -1,0 +1,26 @@
+name: Fase 3 · candidatos de imágenes
+on:
+  push:
+    branches:
+      - test/f06-image-optimization-20261210
+permissions:
+  contents: read
+jobs:
+  optimize:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Instalar Pillow
+        run: python -m pip install Pillow==11.3.0
+      - name: Generar candidatos y medir
+        run: python scripts/optimize-images.py
+      - name: Guardar imágenes y mediciones
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-audit
+          path: image-audit/
+          retention-days: 7
