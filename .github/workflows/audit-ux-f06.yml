@@ -25,6 +25,8 @@ jobs:
         run: node scripts/test-dictionary.cjs
       - name: Regresión financiera de calculadoras
         run: node scripts/test-calculators.cjs
+      - name: Pruebas de selección SEC (sin red)
+        run: node scripts/test-sec-facts.cjs
       - name: Instalar herramientas de prueba
         run: |
           npm install --no-save --ignore-scripts playwright@1.51.1 axe-core@4.10.3
