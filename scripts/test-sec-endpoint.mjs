@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import handler from '../lib/sec-endpoint.mjs';
+import handler from '../netlify/functions/sec.mjs';
 const token='a'.repeat(40);
-const req=(query='',auth='',method='GET')=>new Request('https://example.test/api/sec-pilot'+query,{method,headers:auth?{authorization:auth}:{}});
+const req=(query='',auth='',method='GET')=>new Request('https://deploy-preview-7--fabulous-tulumba-30323b.netlify.app/api/sec-pilot'+query,{method,headers:auth?{authorization:auth}:{}});
 delete process.env.SEC_PILOT_ENABLED;
 delete process.env.SEC_SUPABASE_URL;
 delete process.env.SEC_SUPABASE_SECRET_KEY;
@@ -9,6 +9,7 @@ process.env.SEC_PILOT_TOKEN=token;
 let called=0;globalThis.fetch=async()=>{called++;throw Error('unexpected network');};
 assert.equal((await handler(req('?action=search&q=AAPL','Bearer '+token))).status,503);
 process.env.SEC_PILOT_ENABLED='true';
+assert.equal((await handler(new Request('https://tesinversion.com/api/sec-pilot?action=search&q=AAPL',{headers:{authorization:'Bearer '+token}}))).status,503);
 assert.equal((await handler(req('?action=search&q=AAPL'))).status,401);
 assert.equal((await handler(req('?action=search&q=AAPL','Bearer wrong'))).status,401);
 assert.equal((await handler(req('','Bearer '+token,'POST'))).status,405);
@@ -16,4 +17,4 @@ assert.equal((await handler(req('?action=search&action=reports','Bearer '+token)
 assert.equal((await handler(req('?q='+'x'.repeat(600),'Bearer '+token))).status,400);
 assert.equal((await handler(req('?action=search&q=AAPL','Bearer '+token))).status,503);
 assert.equal(called,0);
-console.log('SEC ENDPOINT 8 comprobaciones de bloqueo sin red superadas');
+console.log('SEC ENDPOINT 9 comprobaciones de bloqueo sin red superadas');
