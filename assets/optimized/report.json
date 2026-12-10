@@ -1,0 +1,135 @@
+{
+  "files": [
+    {
+      "source": "john-bogle.png",
+      "candidate": "john-bogle.webp",
+      "original_bytes": 938773,
+      "optimized_bytes": 67880,
+      "original_dimensions": [
+        1600,
+        912
+      ],
+      "optimized_dimensions": [
+        1228,
+        700
+      ],
+      "psnr_db": 39.32,
+      "original_sha256": "2a8197d7017c5c4380aef6d44e2bb64665990158b09c62c5f8e4bfa197fdb9ee"
+    },
+    {
+      "source": "warren-buffett.png",
+      "candidate": "warren-buffett.webp",
+      "original_bytes": 804126,
+      "optimized_bytes": 46478,
+      "original_dimensions": [
+        1600,
+        912
+      ],
+      "optimized_dimensions": [
+        1228,
+        700
+      ],
+      "psnr_db": 42.45,
+      "original_sha256": "a3c3fc5c49e88d93ac7f3ce667418e9801002214101a21509805987e9b077926"
+    },
+    {
+      "source": "michael-burry.png",
+      "candidate": "michael-burry.webp",
+      "original_bytes": 748798,
+      "optimized_bytes": 42072,
+      "original_dimensions": [
+        1600,
+        912
+      ],
+      "optimized_dimensions": [
+        1228,
+        700
+      ],
+      "psnr_db": 42.73,
+      "original_sha256": "2c5e207aac5cbf6a4ce89895d02b7ab7c0f6814b28f35f36e5299d06d30637c3"
+    },
+    {
+      "source": "peter-lynch.png",
+      "candidate": "peter-lynch.webp",
+      "original_bytes": 446117,
+      "optimized_bytes": 28614,
+      "original_dimensions": [
+        1600,
+        912
+      ],
+      "optimized_dimensions": [
+        1228,
+        700
+      ],
+      "psnr_db": 44.05,
+      "original_sha256": "461bbc21d667c0232f4925b3602f84b6b40ce7238c7ff3c25ea7764af1846be5"
+    },
+    {
+      "source": "benjamin-graham.png",
+      "candidate": "benjamin-graham.webp",
+      "original_bytes": 364087,
+      "optimized_bytes": 25984,
+      "original_dimensions": [
+        1600,
+        912
+      ],
+      "optimized_dimensions": [
+        1228,
+        700
+      ],
+      "psnr_db": 47.69,
+      "original_sha256": "8b1ca1c72753a2699922b70d46828469fb35ec6430b2873eea2c93491d6ae3f9"
+    },
+    {
+      "source": "john-rockefeller.png",
+      "candidate": "john-rockefeller.webp",
+      "original_bytes": 274808,
+      "optimized_bytes": 21422,
+      "original_dimensions": [
+        1600,
+        912
+      ],
+      "optimized_dimensions": [
+        1228,
+        700
+      ],
+      "psnr_db": 46.97,
+      "original_sha256": "9c00f453bca0a125e6e5bd7135a7790c59dba0a0cde9b0d3e8b61a738c78138a"
+    },
+    {
+      "source": "logo-ai.png",
+      "candidate": "logo-ai.png",
+      "original_bytes": 144250,
+      "optimized_bytes": 27365,
+      "original_dimensions": [
+        400,
+        400
+      ],
+      "optimized_dimensions": [
+        152,
+        152
+      ],
+      "psnr_db": null,
+      "original_sha256": "f2679179be8617136106e9076e52f3c51ef60f2910960019bd1ab9afd5bc0acb"
+    },
+    {
+      "source": "favicon.png",
+      "candidate": "favicon.png",
+      "original_bytes": 144250,
+      "optimized_bytes": 7735,
+      "original_dimensions": [
+        400,
+        400
+      ],
+      "optimized_dimensions": [
+        64,
+        64
+      ],
+      "psnr_db": null,
+      "original_sha256": "f2679179be8617136106e9076e52f3c51ef60f2910960019bd1ab9afd5bc0acb"
+    }
+  ],
+  "original_bytes": 3865209,
+  "optimized_bytes": 267550,
+  "reduction_pct": 93.08
+}

@@ -2226,12 +2226,12 @@ const INVESTOR_PROFILES = {
 };
 
 const INVESTOR_PROFILE_IMAGES = {
-  calidad: 'assets/warren-buffett.png',
-  crecimiento: 'assets/peter-lynch.png',
-  contrarian: 'assets/michael-burry.png',
-  valor: 'assets/benjamin-graham.png',
-  indexado: 'assets/john-bogle.png',
-  dividendos: 'assets/john-rockefeller.png'
+  calidad: '/assets/optimized/warren-buffett.webp',
+  crecimiento: '/assets/optimized/peter-lynch.webp',
+  contrarian: '/assets/optimized/michael-burry.webp',
+  valor: '/assets/optimized/benjamin-graham.webp',
+  indexado: '/assets/optimized/john-bogle.webp',
+  dividendos: '/assets/optimized/john-rockefeller.webp'
 };
 
 function loadImage(src) {
