@@ -214,3 +214,6 @@ body .ai-site-nav .ai-newsletter-short{display:none}
 
 /* Fase 2: contraste AA de textos secundarios en Inicio. */
 body.ai-home .eyebrow,body.ai-home .footer strong{color:#58667A}
+
+/* Newsletter: conservar texto claro sobre el fondo azul. */
+body.ai-home #newsletter .eyebrow{color:#E0E8F5}
