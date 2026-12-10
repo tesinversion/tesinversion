@@ -13,12 +13,12 @@
  const normalize=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
  function create(tag,str,cls){const el=document.createElement(tag);if(str!==undefined)el.textContent=str;if(cls)el.className=cls;return el;}
  function notify(text){$('secStatus').textContent=text;}
- function clearSource(text){active=null;previous=null;$('secUndo').hidden=true;$('secJump').hidden=true;$('secSummary').hidden=true;clearMarkers();$('secFields').replaceChildren();$('secApplied').textContent=text||'No hay una importación SEC activa.';}
+ function clearSource(text){active=null;previous=null;$('secUndo').hidden=true;$('secJump').hidden=true;$('secSummary').hidden=true;clearMarkers();$('secFields').replaceChildren();$('secSources').hidden=true;$('secSources').open=false;if(text)notify(text);}
  function clearMarkers(){for(const k of fields){const input=$(k);if(!input)continue;input.removeAttribute('data-sec-state');input.removeAttribute('placeholder');const marker=$('sec-marker-'+k);if(marker)marker.remove();}}
  function markerFor(k,state,detail){const input=$(k);if(!input)return;input.dataset.secState=state;input.placeholder=state==='review'?'Completar manualmente':'';let marker=$('sec-marker-'+k);if(!marker){marker=create('small',undefined,'ai-sec-marker');marker.id='sec-marker-'+k;const row=input.closest('.field,.balance-line')||input.parentElement;row.append(marker);}marker.textContent=detail;marker.dataset.state=state;}
- function refreshSummary(){if(!active)return;const missing=fields.filter(k=>$(k).value.trim()==='');const count=fields.length-missing.length;$('secApplied').textContent=count+' de '+fields.length+' campos completos. '+(missing.length?'Pendientes: '+missing.map(k=>labels[k]).join(', ')+'. Completa los campos requeridos para calcular.':'Revisa las cifras y el resultado.');$('secSummary').textContent=$('secApplied').textContent;$('secSummary').hidden=false;}
+ function refreshSummary(){if(!active)return;const missing=fields.filter(k=>$(k).value.trim()==='');const count=fields.length-missing.length;$('secSummary').textContent=count+' de '+fields.length+' campos completos. '+(missing.length?'Pendientes: '+missing.map(k=>labels[k]).join(', ')+'.':'');$('secSummary').hidden=false;}
  function renderFields(){
-  $('secFields').replaceChildren();if(!active)return;
+  $('secFields').replaceChildren();$('secSources').hidden=!active;if(!active)return;
   for(const k of fields){
    const field=active.fields[k],input=$(k),current=input.value.trim(),row=create('li',undefined,'ai-sec-field');
    row.append(create('strong',labels[k]));
@@ -38,17 +38,17 @@
   const matches=snapshot.companies.filter(c=>q&&(normalize(c.ticker).includes(q)||normalize(c[mode].company).includes(q)));
   const sel=$('secCompany');sel.replaceChildren(create('option','Selecciona una empresa'));sel.firstChild.value='';
   for(const c of matches){const o=create('option',c.ticker+' · '+c[mode].company);o.value=c.ticker;sel.append(o);}
-  chosen=null;$('secPreview').replaceChildren();$('secApply').disabled=true;$('secReport').textContent='';
+  chosen=null;$('secApply').disabled=true;$('secReport').textContent='';
   if(matches.length===1){sel.value=matches[0].ticker;selectCompany();}
   else notify(matches.length?matches.length+' coincidencias. Selecciona la empresa.':q?'No está disponible en este piloto. Puedes introducir los datos manualmente.':'Escribe un nombre o ticker.');
  }
  function selectCompany(){
   chosen=snapshot?.companies.find(c=>c.ticker===$('secCompany').value)||null;
   $('secApply').disabled=!chosen;$('secReport').replaceChildren();
-  if(!chosen){$('secPreview').replaceChildren();return;}
+  if(!chosen)return;
   const r=chosen[mode].report,link=create('a','Ver informe 10-K original');link.href=r.url;link.target='_blank';link.rel='noopener noreferrer';
   $('secReport').append(create('span','Cierre fiscal: '+r.end+' · USD millones. '),link);
-  const n=countFields(chosen[mode]);notify('Se encontraron '+n+' de '+fields.length+' campos. Aplicar sustituirá las cifras actuales; los campos pendientes quedarán vacíos.');$('secPreview').replaceChildren();for(const k of fields){const v=chosen[mode].fields[k];$('secPreview').append(create('li',labels[k]+': '+(v.state==='imported'?number.format(v.value):'Pendiente de revisión')));}
+  notify('');
  }
  async function load(){
   if(snapshot||loading)return;loading=true;
@@ -69,9 +69,9 @@
   // Explicit apply replaces all numerical fields, never leaves mixed sample values.
   $('company').value=entry.company;$('period').value='FY';$('year').value=entry.report.end.slice(0,4);$('currency').value='USD';$('scale').value=mode==='roic'?'m':'millones';
   for(const k of fields)$(k).value=entry.fields[k].state==='imported'?String(entry.fields[k].value):'';
-  active=entry;calc();renderFields();
+  active=entry;$('secSources').open=false;calc();renderFields();
   const tag=document.querySelector('.tag');if(tag)tag.textContent='Datos SEC · editables';
-  notify('Datos aplicados. Los campos originales de la calculadora están debajo.');$('secJump').hidden=false; $('secJump').focus();
+  notify('');$('secJump').hidden=false; $('secJump').focus();
  });
  $('secJump').addEventListener('click',()=>{const k=fields.find(k=>$(k).value.trim()==='')||fields[0];$(k).scrollIntoView({block:'center'});$(k).focus({preventScroll:true});});
  $('secUndo').addEventListener('click',()=>{if(!previous)return;const old=previous;clearSource('Importación deshecha.');for(const [k,v] of Object.entries(old.values))$(k).value=v;active=old.source;const tag=document.querySelector('.tag');if(tag&&old.tag)tag.textContent=old.tag;calc();renderFields();notify('Cifras anteriores restauradas.');});
