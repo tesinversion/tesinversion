@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const axe=require.resolve('axe-core/axe.min.js');
 const root='http://127.0.0.1:8765';
-const routes=['/','/diccionario/','/calculadoras/','/calculadoras/roic/','/calculadoras/ebitda/','/calculadoras/posicion-financiera/','/calculadoras/beneficio-neto/','/calculadoras/cagr/','/calculadoras/working-capital/','/roic/','/wacc/','/dcf/','/flujo-de-caja-libre/','/margen-de-seguridad/'];
+const routes=['/','/diccionario/','/calculadoras/','/calculadoras/roic/','/calculadoras/ebitda/','/calculadoras/posicion-financiera/','/calculadoras/beneficio-neto/','/calculadoras/cagr/','/calculadoras/working-capital/','/roic/','/wacc/','/dcf/','/flujo-de-caja-libre/','/margen-de-seguridad/','/contacto/','/cuenta/'];
 const widths=[320,390,768,1440],report={views:[],functional:[],issues:[]};
 const output='ux-audit';fs.mkdirSync(output,{recursive:true});
 (async()=>{

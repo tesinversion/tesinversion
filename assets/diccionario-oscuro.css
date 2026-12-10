@@ -95,3 +95,6 @@ body.ai-dictionary{--navy:var(--ai-editorial-dark);--gold:var(--ai-editorial);--
 .ai-dictionary .ai-site-nav a.ai-newsletter{color:#07152F}
 .ai-dictionary :is(a,button,input,select,summary):focus-visible{outline:3px solid #F4C76A;outline-offset:3px}
 @media(max-width:680px){.ai-dictionary #app .nav-btn,.ai-dictionary .tc-actions button,.ai-dictionary .formula-action-btn,.ai-dictionary .tc-related-btn,.ai-dictionary .idx-link{min-height:44px}.ai-dictionary .tc-actions{max-width:100%;flex-wrap:wrap}.ai-dictionary .cover-btn{max-width:100%;white-space:normal}}
+
+/* Fase 2: conservar el resaltado de foco sin apagar textos de otras fórmulas. */
+.ai-dictionary .formulas-list:has(.term-card-in-focus) .formula-card:not(.term-card-in-focus),.ai-dictionary .formulas-list:has(.term-card-in-focus) .formula-card:not(.term-card-in-focus):hover{opacity:1;filter:none}
