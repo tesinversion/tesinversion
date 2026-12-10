@@ -55,6 +55,21 @@ for(const width of widths){
     const mobileJump=width<=720?await page.locator('.ai-mobile-result').isVisible():true;
     const resultItem={route,width,initial,invalidPreserved,clear,reset,mobileJump};
     report.functional.push(resultItem);if(!invalidPreserved||!clear||!reset||!mobileJump)report.issues.push(resultItem);
+    if(route==='/calculadoras/roic/'||route==='/calculadoras/ebitda/'){
+     const original=await page.locator('#ebit').inputValue();await page.locator('#secTab').click();
+     await page.locator('#secQuery').fill('Microsoft');await page.locator('#secApply').waitFor({state:'visible'});await page.waitForFunction(()=>!document.getElementById('secApply').disabled);
+     const previewPreserved=(await page.locator('#ebit').inputValue())===original;
+     await page.locator('#secApply').click();const applied=(await page.locator('#ebit').inputValue())==='128528';
+     const missing=await page.locator(route.includes('roic')?'#short':'#da').inputValue()==='';
+     await page.locator('#ebit').fill('123');const manual=await page.locator('#secFields').innerText();
+     await page.locator('[data-field="ebit"]').click();const restored=(await page.locator('#ebit').inputValue())==='128528';
+     await audit('sec');
+     await page.locator('#year').fill('2024');const invalidated=(await page.locator('#secFields li').count())===0;
+     await page.locator('#reset').click();await page.locator('#manualTab').click();
+     const check={route,width,previewPreserved,applied,missing,manual:manual.includes('Editado manualmente'),restored,invalidated};
+     report.functional.push(check);if(Object.entries(check).filter(([k])=>!['route','width'].includes(k)).some(([,v])=>!v))report.issues.push(check);
+    }
+
    }
   }catch(e){report.issues.push({route,width,error:String(e),errors});}
   await page.close();
