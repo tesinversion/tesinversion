@@ -19,6 +19,8 @@ jobs:
           node-version: '22'
       - name: Verificar matriz común
         run: node scripts/sync-layout.cjs --check
+      - name: Verificar regeneración de guías y catálogo
+        run: python3 scripts/generar_paginas.py --check
       - name: Regresión del diccionario (sin dependencias)
         run: node scripts/test-dictionary.cjs
       - name: Instalar herramientas de prueba

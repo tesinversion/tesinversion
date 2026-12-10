@@ -10,6 +10,8 @@ function renderHeader(p){
  return header.replace('{{TOP}}',top).replace('{{NAV}}',nav);
 }
 function renderFooter(p){return footer.replace('{{NOTE}}',p.embedded?'<p>Los cálculos y los archivos CSV se procesan en tu navegador.</p>':'');}
+const guides=JSON.parse(read('data/paginas-seo.json'));
+for(const guide of guides){const p=guide.slug+'/index.html';if(!cfg.pages.some(x=>x.path===p))cfg.pages.push({path:p,active:'/diccionario/',current:'page',embedded:false});}
 const check=process.argv.includes('--check');let changed=0;
 assert.equal(new Set(cfg.pages.map(p=>p.path)).size,cfg.pages.length,'Duplicate page');
 for(const p of cfg.pages){
