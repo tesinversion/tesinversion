@@ -18,9 +18,10 @@ const client={tickers:async()=>{calls.push('tickers');return catalog;},submissio
  await test('Importación entrega solo campos de calculadora',async()=>{calls=[];const result=await run({action:'import',cik:'320193',accession,calculator:'ebitda'});assert.equal(result.fields.ebit.value,133050);assert.equal(result.fields.da.value,null);assert.equal(Object.keys(result.fields).sort().join(','),'da,ebit,revenue');assert.equal(calls.join(','),'submissions,facts');});
  await test('Informe ajeno no descarga facts',async()=>{calls=[];await assert.rejects(run({action:'import',cik:'320193',accession:'0000320193-24-000001',calculator:'roic'}));assert.equal(calls.join(','),'submissions');});
  await test('Identidad inconsistente',async()=>{await assert.rejects(run({action:'reports',cik:'789019'}));});
- await test('Control global no configurado',()=>assert.throws(()=>createGate({url:'https://example.org',key:'x'.repeat(32)})));
- await test('Reserva aceptada',async()=>{const reserve=createGate({url:'https://test.supabase.co',key:'x'.repeat(32),fetcher:async()=>({ok:true,json:async()=>true})});await reserve();});
- await test('Reserva rechazada falla cerrada',async()=>{const reserve=createGate({url:'https://test.supabase.co',key:'x'.repeat(32),fetcher:async()=>({ok:true,json:async()=>false})});await assert.rejects(reserve());});
- await test('Error control global falla cerrada',async()=>{const reserve=createGate({url:'https://test.supabase.co',key:'x'.repeat(32),fetcher:async()=>({ok:false})});await assert.rejects(reserve());});
+ await test('Control global no configurado',()=>assert.throws(()=>createGate({url:'https://example.org',key:'sb_secret_'+'x'.repeat(32)})));
+ await test('Reserva aceptada con nueva clave, sin Bearer',async()=>{const key='sb_secret_'+'x'.repeat(32);const reserve=createGate({url:'https://test.supabase.co',key,fetcher:async(url,opts)=>{assert.equal(url,'https://test.supabase.co/rest/v1/rpc/sec_reserve_request');assert.equal(opts.headers.apikey,key);assert.equal(opts.headers.Authorization,undefined);return {ok:true,json:async()=>true};}});await reserve();});
+ await test('Rechaza clave pública o JWT antiguo',()=>{for(const key of ['sb_publishable_'+'x'.repeat(32),'eyJ'+'x'.repeat(100)])assert.throws(()=>createGate({url:'https://test.supabase.co',key}));});
+ await test('Reserva rechazada falla cerrada',async()=>{const reserve=createGate({url:'https://test.supabase.co',key:'sb_secret_'+'x'.repeat(32),fetcher:async()=>({ok:true,json:async()=>false})});await assert.rejects(reserve());});
+ await test('Error control global falla cerrada',async()=>{const reserve=createGate({url:'https://test.supabase.co',key:'sb_secret_'+'x'.repeat(32),fetcher:async()=>({ok:false})});await assert.rejects(reserve());});
  console.log('SEC SERVICE '+n+' pruebas superadas');
 })().catch(e=>{console.error(e);process.exitCode=1});

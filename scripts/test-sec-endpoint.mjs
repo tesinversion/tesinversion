@@ -4,7 +4,7 @@ const token='a'.repeat(40);
 const req=(query='',auth='',method='GET')=>new Request('https://example.test/api/sec-pilot'+query,{method,headers:auth?{authorization:auth}:{}});
 delete process.env.SEC_PILOT_ENABLED;
 delete process.env.SEC_SUPABASE_URL;
-delete process.env.SEC_SUPABASE_SERVICE_KEY;
+delete process.env.SEC_SUPABASE_SECRET_KEY;
 process.env.SEC_PILOT_TOKEN=token;
 let called=0;globalThis.fetch=async()=>{called++;throw Error('unexpected network');};
 assert.equal((await handler(req('?action=search&q=AAPL','Bearer '+token))).status,503);
