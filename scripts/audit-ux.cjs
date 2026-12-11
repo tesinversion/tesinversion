@@ -67,7 +67,7 @@ for(const width of widths){
      await page.locator('#ebit').fill('123');await page.locator('#secSources summary').click();const manual=await page.locator('#secFields').innerText();
      await page.locator('[data-field="ebit"]').click();const restored=(await page.locator('#ebit').inputValue())==='128528';
      const summaryShown=(await page.locator('#secSummary').innerText()).includes('Pendientes');
-     const populated=route.includes('roic')?(await page.locator('#short').inputValue())==='6171'&&(await page.locator('#leaseShort').inputValue())==='5424':(await page.locator('#revenue').inputValue())==='281724';
+     const populated=route.includes('roic')?(await page.locator('#short').inputValue())==='2999'&&(await page.locator('#long').inputValue())==='40152'&&(await page.locator('#invest').inputValue())===''&&(await page.locator('#leaseShort').count())===0:(await page.locator('#revenue').inputValue())==='281724';
      await audit('sec');
      await page.locator('#secUndo').click();const undone=(await page.locator('#ebit').inputValue())===original;
      await page.locator('#secApply').click();
