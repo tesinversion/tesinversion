@@ -32,6 +32,23 @@ for(const width of widths){
    };
    await audit('initial');
    if(route==='/'){
+    const hero=page.locator('section.hero');
+    const heroData=await hero.evaluate(e=>({
+     oneTitle:e.querySelectorAll('h1').length===1,
+     labelled:e.getAttribute('aria-labelledby')===e.querySelector('h1').id,
+     graphic:!!e.querySelector('.visual-flow[role="img"][aria-label]'),
+     assumption:e.querySelector('.board-note')?.textContent.includes('20%')===true,
+     illustrative:e.querySelector('.board-tag').textContent.includes('ilustrativo'),
+     layout:e.scrollWidth<=e.clientWidth+2,
+     links:[...e.querySelectorAll('a')].every(a=>a.getBoundingClientRect().height>=44)
+    }));
+    const explore=hero.locator('a[href="#explorar"]');await explore.click();
+    const resourceJump=await page.evaluate(()=>location.hash==='#explorar'&&!!document.getElementById('explorar'));
+    const subscribe=(await hero.locator('.buttons a.outline').getAttribute('href'))==='https://tesinversion.substack.com/subscribe';
+    const calc=(await hero.locator('.board-link').getAttribute('href'))==='/calculadoras/';
+    const heroCheck={route,width,block:'H02',...heroData,resourceJump,subscribe,calc};
+    report.functional.push(heroCheck);if(Object.entries(heroCheck).filter(([k])=>!['route','width','block'].includes(k)).some(([,v])=>!v))report.issues.push(heroCheck);
+
     const toggle=page.locator('.ai-menu-toggle'),nav=page.locator('.ai-site-nav');
     const mobile=width<=1050;const visible=await toggle.isVisible();
     const initialNav=await nav.isVisible();let linksVisible=true,closed=true,active=false;
