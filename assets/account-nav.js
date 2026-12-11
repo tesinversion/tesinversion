@@ -24,6 +24,15 @@ function getClient(){
 window.AIAccountSession={getClient};
 function hasStored(){try{return !!localStorage.getItem(key)}catch{return false}}
 async function check(){const current=++epoch;let valid=false;try{if(hasStored()||pending){const client=await getClient();const {data,error}=await client.auth.getSession();if(!error&&data.session){const u=await client.auth.getUser();valid=!u.error&&!!u.data.user?.email_confirmed_at&&!u.data.user.is_anonymous;}}}catch{}if(current===epoch){active=valid;render();}}
+// A failed calculator gate must never leave the preview with an empty main area.
+document.addEventListener('DOMContentLoaded',()=>{
+ const gate=document.getElementById('ai-calc-gate');
+ if(!gate||!gate.hidden||!document.documentElement.classList.contains('ai-calc-gate-preview')||document.documentElement.classList.contains('ai-calc-gate-open'))return;
+ const message=gate.querySelector('[data-gate-message]'),retry=gate.querySelector('button');
+ if(!message||!retry)return;
+ gate.hidden=false;message.textContent='No pudimos comprobar tu sesión. Inténtalo de nuevo.';retry.hidden=false;
+ retry.addEventListener('click',()=>location.reload(),{once:true});
+});
 const header=document.querySelector('.ai-site-header .ai-site-inner');
 if(!header)return;
 const nav=document.createElement('div');nav.className='ai-account-nav';
