@@ -4,8 +4,8 @@
  if(!['localhost','127.0.0.1','deploy-preview-7--fabulous-tulumba-30323b.netlify.app','test-f06-integracion-imagenes-20261210--fabulous-tulumba-30323b.netlify.app'].includes(host))return;
  const $=id=>document.getElementById(id),tab=$('secTab'),panel=$('secBox');
  if(!tab||!panel)return;
- const mode=panel.dataset.calculator,fields=mode==='roic'?['ebit','tax','equity','short','long','leaseShort','leaseLong','invest','cash']:['revenue','ebit','da'];
- const labels={ebit:'EBIT',tax:'Tasa impositiva operativa',equity:'Patrimonio',short:'Deuda corriente',long:'Deuda no corriente',leaseShort:'Arrendamientos operativos corrientes',leaseLong:'Arrendamientos operativos no corrientes',invest:'Inversiones a corto plazo',cash:'Efectivo',revenue:'Ingresos',da:'Depreciación y amortización'};
+ const mode=panel.dataset.calculator,fields=mode==='roic'?['ebit','tax','equity','short','long','invest']:['revenue','ebit','da'];
+ const labels={ebit:'EBIT',tax:'Tasa impositiva efectiva',equity:'Patrimonio',short:'Deuda corriente',long:'Deuda no corriente',leaseShort:'Arrendamientos operativos corrientes',leaseLong:'Arrendamientos operativos no corrientes',invest:'Valores negociables CP',cash:'Efectivo',revenue:'Ingresos',da:'Depreciación y amortización'};
  const number=new Intl.NumberFormat('es-ES',{maximumFractionDigits:6});
  let snapshot=null,active=null,chosen=null,loading=false,previous=null;
  const contextKeys=['company','period','year','currency','scale'];
@@ -52,7 +52,18 @@
  }
  async function load(){
   if(snapshot||loading)return;loading=true;
-  try{const r=await fetch('/data/sec-pilot-snapshot.json',{cache:'no-store'});if(!r.ok)throw Error();snapshot=await r.json();selectMatches();}
+  try{const r=await fetch('/data/sec-pilot-snapshot.json',{cache:'no-store'});if(!r.ok)throw Error();snapshot=await r.json();
+  // Adaptar únicamente el piloto ROIC de FY2025. Conservar snapshot original para los demás módulos.
+  if(mode==='roic')for(const company of snapshot.companies){
+   const entry=company.roic, f=entry.fields;
+   if(f.tax?.state==='review')f.tax={...f.tax,reason:'Introduce la tasa efectiva publicada para este ejercicio.'};
+   if(company.ticker==='MSFT'&&entry.report.end==='2025-06-30'&&f.short.value===6171&&f.long.value===83152){
+    f.short={...f.short,value:2999,original:2999,tag:'10-K balance y nota 11 (deuda)',reason:'Deuda CP 0 + vencimientos de deuda LP 2.999; sin arrendamientos.'};
+    f.long={...f.long,value:40152,original:40152,tag:'10-K balance y nota 11 (deuda)',reason:'Deuda LP reportada; sin arrendamientos.'};
+   }else for(const k of ['short','long'])f[k]={state:'review',value:null,reason:'Confirmar deuda financiera y excluir todos los arrendamientos en las notas.'};
+   if(f.invest.tag!=='MarketableSecuritiesCurrent')f.invest={state:'review',value:null,reason:'Verificar exclusivamente valores negociables CP; la partida amplia de inversiones puede contener derivados u otros activos.'};
+  }
+  selectMatches();}
   catch{notify('No se pudo cargar el piloto. Manual y CSV siguen disponibles.');}
   finally{loading=false;}
  }
