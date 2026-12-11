@@ -11,8 +11,29 @@ const allowed=location.hostname===HOST && location.protocol==='https:';
 const STORAGE_KEY='ai-session-preview-v1';
 const SDK='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js';
 function loadSDK(){return new Promise((resolve,reject)=>{const script=document.createElement('script');let done=false;const finish=(ok)=>{if(done)return;done=true;clearTimeout(timer);if(!ok){script.remove();reject(new Error('SDK unavailable'));}else resolve();};const timer=setTimeout(()=>finish(false),20000);script.src=SDK;script.crossOrigin='anonymous';script.referrerPolicy='no-referrer';script.onload=()=>finish(typeof window.supabase?.createClient==='function');script.onerror=()=>finish(false);document.head.append(script);});}
-function displayUser(user,message){if(!user?.id||!user.email_confirmed_at||user.is_anonymous)throw new Error('unconfirmed account');signedIn=true;email=user.email||'';$('verified-user').textContent='Cuenta de prueba: '+email;$('session-status').textContent=message;$('logout-error').textContent='';show('success');}
-function clearUI(){signedIn=false;email='';$('email').value='';$('otp').value='';$('test-consent').checked=false;$('verified-user').textContent='';$('session-status').textContent='';show('access');loadCaptcha();sync();}
+function displayUser(user,message){if(!user?.id||!user.email_confirmed_at||user.is_anonymous)throw new Error('unconfirmed account');signedIn=true;email=user.email||'';$('verified-user').textContent='Cuenta de prueba: '+email;$('session-status').textContent=message;$('logout-error').textContent='';show('success');preferenceSync();}
+let preferencesEpoch=0, preferenceBusy=false;
+function preferencesReset(){preferencesEpoch++;preferenceBusy=false;const form=$('preferences-form');if(!form)return;form.hidden=true;form.reset();$('preferences-status').textContent='';$('preferences-load').disabled=false;$('preferences-save').disabled=true;}
+async function preferencesCall(payload){
+ const initial=await client.auth.getSession();if(initial.error||!initial.data.session)throw new Error('session');
+ const response=await fetch(API+'/functions/v1/consent-preview',{method:'POST',headers:{apikey:PUBLIC_KEY,Authorization:'Bearer '+initial.data.session.access_token,'Content-Type':'application/json'},body:JSON.stringify(payload),cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(20000)});
+ const data=await response.json();if(!response.ok||data.simulation!==true)throw new Error('request');
+ return data;
+}
+function preferenceSync(){if(!$('preferences-form'))return;$('preferences-save').disabled=preferenceBusy||!signedIn||!$('pref-privacy').checked||!$('pref-terms').checked;$('preferences-load').disabled=preferenceBusy||!signedIn;}
+async function preferencesRun(save){
+ if(!signedIn||busy||preferenceBusy)return;
+ const epoch=preferencesEpoch;preferenceBusy=true;preferenceSync();
+ $('preferences-status').textContent=save?'Guardando preferencias de prueba…':'Consultando preferencias de prueba…';
+ try{
+  const data=await preferencesCall(save?{action:'save',privacy:$('pref-privacy').checked,terms:$('pref-terms').checked,newsletter:$('pref-newsletter').checked}:{action:'read'});
+  if(epoch!==preferencesEpoch||!signedIn)return;
+  $('pref-privacy').checked=data.privacy===true;$('pref-terms').checked=data.terms===true;$('pref-newsletter').checked=data.newsletter===true;$('preferences-form').hidden=false;
+  $('preferences-status').textContent=data.recorded_at?'Preferencias de prueba '+(save?'guardadas':'recuperadas')+' · '+new Date(data.recorded_at).toLocaleString('es-CR'):'Todavía no hay preferencias de prueba guardadas.';
+ }catch{if(epoch===preferencesEpoch)$('preferences-status').textContent='No se pudieron comprobar las preferencias. Inténtalo de nuevo.';}
+ finally{if(epoch===preferencesEpoch){preferenceBusy=false;preferenceSync();}}
+}
+function clearUI(){preferencesReset();signedIn=false;email='';$('email').value='';$('otp').value='';$('test-consent').checked=false;$('verified-user').textContent='';$('session-status').textContent='';show('access');loadCaptcha();sync();}
 function show(section){for(const id of ['access','verify','success'])$(id).hidden=id!==section;$(section).querySelector('h1').focus();}
 function setChallenge(message, retry=false){$('challenge-status').textContent=message;$('retry').hidden=!retry;}
 function sync(){const remain=Math.max(0,Math.ceil((nextSend-Date.now())/1000));$('send').disabled=!allowed||!client||busy||signedIn||!captcha||!$('test-consent').checked||!$('email').validity.valid||remain>0;$('send').textContent=remain?'Solicitar otro código en '+remain+' s':'Enviar código';if(timer)clearTimeout(timer);if(remain)timer=setTimeout(sync,1000);}
@@ -73,13 +94,13 @@ $('verify-form').addEventListener('submit',async e=>{
 });
 $('back').addEventListener('click',()=>{if(busy)return;$('otp').value='';$('verify-error').textContent='';show('access');render();});
 $('logout').addEventListener('click',async()=>{
- if(busy||!signedIn||!client)return;busy=true;$('logout').disabled=true;$('refresh').disabled=true;$('logout-error').textContent='';
+ if(busy||preferenceBusy||!signedIn||!client)return;busy=true;$('logout').disabled=true;$('refresh').disabled=true;$('logout-error').textContent='';
  try{const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;clearUI();}
  catch{$('logout-error').textContent='No se pudo confirmar el cierre de sesión. Inténtalo nuevamente.';}
  finally{busy=false;$('logout').disabled=false;$('refresh').disabled=false;sync();}
 });
 $('refresh').addEventListener('click',async()=>{
- if(busy||!signedIn||!client)return;busy=true;$('logout').disabled=true;$('refresh').disabled=true;$('logout-error').textContent='';
+ if(busy||preferenceBusy||!signedIn||!client)return;busy=true;$('logout').disabled=true;$('refresh').disabled=true;$('logout-error').textContent='';
  try{const {data,error}=await client.auth.refreshSession();if(error||!data.session)throw error||new Error('no session');const check=await client.auth.getUser();if(check.error)throw check.error;displayUser(check.data.user,'Renovación confirmada por Supabase.');}
  catch{ $('logout-error').textContent='No se pudo renovar la sesión. Cierra sesión y vuelve a acceder.';}
  finally{busy=false;$('logout').disabled=false;$('refresh').disabled=false;}
@@ -94,6 +115,12 @@ try{
  if(initial.data.session){const check=await client.auth.getUser();if(check.error)throw check.error;displayUser(check.data.user,'Sesión recuperada y confirmada por Supabase.');}
  else{show('access');sync();loadCaptcha();}
  client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'&&signedIn&&!busy)clearUI();});
+ if($('preferences-form')){
+  $('preferences-load').addEventListener('click',()=>preferencesRun(false));
+  $('preferences-form').addEventListener('change',preferenceSync);
+  $('preferences-form').addEventListener('submit',e=>{e.preventDefault();if(!$('preferences-save').disabled)preferencesRun(true);});
+  preferenceSync();
+ }
  $('boot-status').hidden=true;
 }catch{
  $('boot-status').textContent=allowed?'No se pudo iniciar o comprobar la sesión. Recarga la página y revisa tu conexión y almacenamiento del navegador.':'Prueba disponible únicamente en el entorno de desarrollo autorizado.';
