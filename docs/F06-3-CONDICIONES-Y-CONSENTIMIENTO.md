@@ -1,4 +1,7 @@
-# Condiciones de uso — borrador v0.1 (no vigente, no publicar)
+# Condiciones de uso — borrador v0.2 (no vigente, no publicar)
+
+## Titular y alcance
+Servicio gratuito operado por persona física en Costa Rica. Contacto: info@tesinversion.com. La identificación legal se completará en el documento final tras confirmar domicilio y autorizar su publicación. No se incluyen datos personales de la titular en este repositorio.
 
 ## Uso de las herramientas
 Arquitectura de la Inversión ofrece contenido educativo y herramientas de análisis financiero. Las calculadoras permiten introducir cifras y supuestos para estimar métricas de empresas. Los resultados dependen de los datos y supuestos utilizados y pueden contener errores o limitaciones. Comprueba los resultados y las fuentes.
@@ -16,7 +19,7 @@ No interfieras con el funcionamiento del servicio, no accedas a cuentas ajenas n
 La política de privacidad describe el tratamiento de datos. La suscripción al newsletter es voluntaria e independiente del registro. Crear una cuenta no activa envíos comerciales. Contacto: info@tesinversion.com.
 
 ## Pendientes antes de publicar
-Identidad y dirección del responsable, normativa aplicable, proceso de reclamación, propiedad intelectual, licencias de datos, plazos de conservación, transferencias internacionales y revisión jurídica local. Este borrador no tiene vigencia.
+Confirmar domicilio e identificación legal exigible, normativa aplicable, proceso de reclamación, propiedad intelectual, licencias de datos, plazos de conservación, transferencias internacionales y revisión jurídica local. Este borrador no tiene vigencia.
 
 # Criterios técnicos
 - Aviso de privacidad y condiciones aprobados y visibles antes de solicitar OTP; bloquear registro definitivo si no hay versión vigente.
