@@ -31,6 +31,18 @@ for(const width of widths){
     if(width===390||width===1440){const name=route.replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'inicio';await page.screenshot({path:output+'/'+name+'-'+view+'-'+width+'.png',fullPage:true,timeout:20000});}
    };
    await audit('initial');
+   if(route==='/'){
+    const toggle=page.locator('.ai-menu-toggle'),nav=page.locator('.ai-site-nav');
+    const mobile=width<=1050;const visible=await toggle.isVisible();
+    const initialNav=await nav.isVisible();let linksVisible=true,closed=true,active=false;
+    if(mobile){await toggle.click();linksVisible=await nav.isVisible()&&await nav.locator('a[href="/escaner/"]').isVisible();await audit('menu-open');await page.keyboard.press('Escape');closed=!(await nav.isVisible())&&(await toggle.getAttribute('aria-expanded'))==='false';await toggle.click();}
+    await nav.locator('a[href="/#articulos"]').click();
+    await page.waitForFunction(()=>location.hash==='#articulos'&&document.querySelector('.ai-site-nav a[href="/#articulos"]').getAttribute('aria-current')==='location');
+    active=(await nav.locator('a[href="/"]').getAttribute('aria-current'))===null;
+    const result={route,width,headerMobile:mobile,visible:visible===mobile,initialNav:initialNav===!mobile,linksVisible,closed,active,closedAfterLink:!mobile||!(await nav.isVisible())};
+    report.functional.push(result);if(Object.entries(result).filter(([k])=>!['route','width','headerMobile'].includes(k)).some(([,v])=>!v))report.issues.push(result);
+   }
+
    const logo=await page.locator('.ai-brand img').evaluate(async img=>{try{await img.decode();return img.naturalWidth>0&&img.src.includes('/assets/optimized/');}catch{return false;}});if(!logo)report.issues.push({route,width,error:'Logo optimizado no cargado'});
    if(route==='/diccionario/'){
     const portraits=await page.evaluate(async()=>{const urls=Object.values(INVESTOR_PROFILE_IMAGES);return Promise.all(urls.map(async src=>{const im=await loadImage(src);return !!im&&im.naturalWidth>0;}));});if(portraits.length!==6||portraits.some(x=>!x))report.issues.push({route,width,error:'Fotografía no cargada'});

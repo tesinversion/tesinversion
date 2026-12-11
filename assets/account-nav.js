@@ -1,3 +1,45 @@
+/* H01 — shared responsive navigation. Independent of authentication. */
+(()=>{
+'use strict';
+const header=document.querySelector('.ai-site-header .ai-site-inner');
+const nav=header?.querySelector('.ai-site-nav');
+if(!nav||header.querySelector('.ai-menu-toggle'))return;
+const mobile=window.matchMedia('(max-width: 1050px)');
+nav.id=nav.id||'ai-main-navigation';
+const button=document.createElement('button');
+button.type='button';button.className='ai-menu-toggle';
+button.setAttribute('aria-controls',nav.id);
+button.setAttribute('aria-expanded','false');
+button.setAttribute('aria-label','Abrir menú de navegación');
+button.innerHTML='<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path class="ai-menu-lines" d="M4 7h16M4 12h16M4 17h16"/><path class="ai-menu-cross" d="m6 6 12 12M18 6 6 18"/></svg>';
+header.insertBefore(button,nav);
+header.classList.add('ai-menu-ready');
+function setOpen(open,focus=false){
+ const state=mobile.matches&&open;
+ if(!state&&mobile.matches&&(focus||nav.contains(document.activeElement)))button.focus();
+ header.classList.toggle('ai-menu-open',state);
+ button.setAttribute('aria-expanded',String(state));
+ button.setAttribute('aria-label',state?'Cerrar menú de navegación':'Abrir menú de navegación');
+}
+button.addEventListener('click',()=>setOpen(button.getAttribute('aria-expanded')!=='true'));
+document.addEventListener('click',e=>{if(mobile.matches&&!header.contains(e.target)&&header.classList.contains('ai-menu-open'))setOpen(false)});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&mobile.matches&&header.classList.contains('ai-menu-open')&&!nav.querySelector('.ai-account-toggle[aria-expanded="true"]')){e.preventDefault();setOpen(false,true)}
+});
+nav.addEventListener('click',e=>{if(e.target.closest('a'))setOpen(false)});
+mobile.addEventListener('change',()=>setOpen(false));
+window.addEventListener('pageshow',()=>setOpen(false));
+function activeSection(){
+ if(location.pathname!=='/')return;
+ const home=nav.querySelector('a[href="/"]'),articles=nav.querySelector('a[href="/#articulos"]');
+ if(!home||!articles)return;
+ const active=location.hash==='#articulos';
+ home.removeAttribute('aria-current');articles.removeAttribute('aria-current');
+ (active?articles:home).setAttribute('aria-current',active?'location':'page');
+}
+window.addEventListener('hashchange',activeSection);activeSection();
+})();
+
 /* F06.3 — navegación con sesión real, exclusiva del preview. */
 (()=>{
 'use strict';
