@@ -84,10 +84,47 @@ function enrich(company,s){
  s.disclaimer='Muestra histórica de validación hasta FY2025, no son necesariamente los últimos resultados publicados. Datos de informes anuales, cálculo propio de ratios. FCF pendiente. Contenido educativo.';
  return s;
 }
+
+// Live data adapter: same approved layout, never substitutes missing values.
+async function liveCall(params){
+ if(!window.AIAccountSession)throw Error('session_required');
+ const client=await window.AIAccountSession.getClient();
+ const session=await client.auth.getSession();
+ if(session.error||!session.data.session)throw Error('session_required');
+ const response=await fetch('https://cdahthwehsffvvpjmery.supabase.co/functions/v1/scanner-preview',{method:'POST',headers:{apikey:'sb_publishable_1ECISQduGZiDnbQXN8w9ew_E5yvE4WV',Authorization:'Bearer '+session.data.session.access_token,'Content-Type':'application/json'},body:JSON.stringify(params),signal:AbortSignal.timeout(45000),cache:'no-store'});
+ const body=await response.json();
+ if(!response.ok)throw Error(body.code|| (response.status===401?'session_required':'sec_unavailable'));
+ if(body.mode!=='live-preview'||!body.data)throw Error('sec_unavailable');
+ return body.data;
+}
+function liveError(e){return ({session_required:'Inicia sesión con tu cuenta de prueba para consultar empresas en la SEC.',test_account_only:'Esta cuenta todavía no tiene acceso a la consulta SEC de prueba.',verified_account_required:'Verifica tu correo para continuar.',daily_limit:'Se alcanzó el límite diario de consultas SEC.',busy:'Hay otras consultas en curso. Vuelve a intentarlo.',session_validation:'No se pudo verificar la sesión.'})[e.message]||'No se pudo completar la consulta SEC. Intenta nuevamente.';}
+function liveSlots(company){
+ const p=company.profile,latest=p.years[0],f=latest.fields,read=(row,key)=>get(key,row),v=k=>read(latest,k),rev=v('revenue'),ebit=v('ebit'),net=v('netIncome'),margin=p.metrics.margin?.value,cagr=p.metrics.cagr?.value,year=latest.end.slice(0,4);
+ const entry={report:latest.report,fields:f},base=generic({...company,data:{ebitda:entry,roic:entry}});
+ const series=(key,label,color)=>sub(label)+[...p.years].reverse().map(row=>bar(row.end.slice(0,4),read(row,key),Math.max(1,...p.years.map(x=>Math.abs(read(x,key)||0))),'',color)).join('');
+ const source=p.years.map(row=>{const u=sourceURL(row);return u?'<a class="atlas-source" href="'+escapeHTML(u)+'">10-K '+escapeHTML(row.end)+'</a>':''}).filter(Boolean).join(' · ');
+ const score=scoreUp(cagr,[0,3,5,10,15]);
+ base.hero=base.hero.replace('Muestra histórica parcial','Consulta SEC · último informe anual disponible');
+ base.kpis=kpi('Ingresos',num(rev)+' M','USD · '+year)+kpi('Margen operativo',pct(margin),year)+kpi('Beneficio neto',num(net)+' M','USD · '+year)+kpi('FCF','—','Metodología pendiente');
+ base.pillars='<div class="atlas-pillar-heading"><div><h2 id="pilares-title">Pilares del negocio</h2><span>'+escapeHTML(year)+'</span></div><div class="atlas-pillar-average"><small>Promedio</small><div><strong>—</strong><span> / 5</span></div></div></div><div class="atlas-pillar-grid">'+['Crecimiento','Rentabilidad','Conversión FCF','Salud financiera'].map((l,i)=>'<div class="atlas-pillar"><span class="atlas-pillar-label">'+l+'</span><div class="atlas-pillar-meter" '+(i===0&&score!==null?'':'data-pending ')+'role="img" aria-label="'+l+'">'+(i===0&&score!==null?'<span style="--pillar-fill:'+score*20+'%;--pillar-tone:1"></span>':'')+'<i aria-hidden="true"></i></div><strong>'+(i===0&&score!==null?score+'/5':'—')+'</strong><small>'+(i===0&&finite(cagr)?pct(cagr):'Pendiente')+'</small></div>').join('')+'</div><button type="button" class="atlas-pillar-method">Cómo se calcula · escala 0–5</button>';
+ base.s2=series('revenue','Ingresos · M USD')+series('ebit','EBIT · M USD','#288c80')+note(finite(cagr)?'CAGR de ingresos: '+pct(cagr):'Histórico insuficiente para CAGR.')+source;
+ base.s3=sub('Margen operativo')+[...p.years].reverse().map(row=>{const r=read(row,'revenue'),e=read(row,'ebit');return bar(row.end.slice(0,4),finite(r)&&r>0&&finite(e)?e/r*100:null,100,'%','#288c80')}).join('')+note('ROIC pendiente de conciliación de deuda e impuestos.')+source;
+ base.s7=series('capexPPE','CAPEX tangible identificado · M USD')+series('capexIntangibles','CAPEX intangible identificado · M USD')+note('No se suman partidas ausentes como si fueran cero.')+source;
+ base.s8=series('dividends','Dividendos ordinarios pagados · M USD','#b68c51')+series('repurchases','Recompras · M USD')+note('Porcentajes sobre FCF pendientes.')+source;
+ base.s9=note('Margen operativo: '+pct(margin)+'. Margen neto atribuible: '+pct(p.metrics.netMargin?.value)+'. Las partidas pendientes no se estiman.')+source;
+ base.disclaimer='Consulta automática SEC · informes 10-K originales en USD. Datos pendientes de conciliación indicados. Contenido educativo.';
+ return base;
+}
+async function selectLive(company,writeHistory=true){
+ if(company.kind!=='live'){show(company,writeHistory);return;}
+ const id=++generation;status.textContent='Consultando informes anuales de la SEC…';
+ try{const profile=await liveCall({action:'scanner',cik:company.cik});if(id!==generation)return;if(profile.eligibility!=='eligible'){status.textContent=profile.reason||'Empresa fuera del alcance inicial.';return;}show({...company,profile},writeHistory);}
+ catch(e){if(id===generation)status.textContent=liveError(e);}
+}
 function show(company,writeHistory=true){
  clearTimeout(timer);
  try{
- const slots=company.kind==='editorial'?JSON.parse($('scanner-editorial').textContent):enrich(company,generic(company));
+ const slots=company.kind==='live'?liveSlots(company):company.kind==='editorial'?JSON.parse($('scanner-editorial').textContent):enrich(company,generic(company));
  const markup=SHELL.replace(/\[\[ (\w+) \]\]/g,(_,k)=>{if(!Object.hasOwn(slots,k))throw Error('Falta sección '+k);return slots[k]});
  report.innerHTML=markup;report.dataset.companyTheme=theme(company.ticker);
  const method=report.querySelector('.atlas-pillar-method');if(method){method.removeAttribute('onclick');method.addEventListener('click',()=>{const d=report.querySelector('#pilares-metodo');if(d){d.open=true;d.scrollIntoView({block:'nearest'});d.querySelector('summary')?.focus()}})}
@@ -95,8 +132,24 @@ function show(company,writeHistory=true){
  ++generation;list.hidden=true;status.textContent='';q.value=company.ticker;report.hidden=false;landing.hidden=true;window.scrollTo(0,0);
  }catch(e){console.error('Escáner: error de renderizado',e);report.hidden=true;landing.hidden=false;status.textContent='No se pudo mostrar el análisis de '+company.ticker+'. Intenta otra búsqueda.';}
 }
-async function search(openExact=false){const id=++generation,query=normalize(q.value);clear();status.textContent='';if(!query)return;status.textContent='Buscando…';let companies;try{companies=await load()}catch{if(id!==generation)return;companies=[ferrari];status.textContent='No se pudo cargar la muestra SEC.';}if(id!==generation)return;const match=companies.filter(x=>normalize(x.ticker).includes(query)||normalize(x.name).includes(query)||normalize(x.aliases).includes(query)).sort((a,b)=>Number(normalize(b.ticker)===query)-Number(normalize(a.ticker)===query));if(!match.length){status.textContent='No encontramos esa empresa en la muestra disponible. La búsqueda SEC en directo aún no está habilitada.';return}if(openExact&&match.length===1){show(match[0]);return}if(openExact){const exact=match.find(x=>normalize(x.ticker)===query||normalize(x.name)===query);if(exact){show(exact);return}}status.textContent=match.length+' resultado'+(match.length===1?'':'s')+' en la muestra histórica.';for(const company of match){const li=el('li'),b=el('button',undefined,'scanner-result');b.type='button';const desc=el('span');desc.append(el('strong',company.name),el('small',company.ticker+' · '+(company.kind==='editorial'?'Ficha completa revisada · 20-F':'Datos parciales · 10-K')));b.append(desc,el('span','→'));b.addEventListener('click',()=>show(company));li.append(b);list.append(li)}list.hidden=false}
-$('scanner-form').addEventListener('submit',e=>{e.preventDefault();clearTimeout(timer);search(true)});q.addEventListener('input',()=>{clearTimeout(timer);++generation;clear();status.textContent='';if(normalize(q.value))timer=setTimeout(()=>search(false),180)});
-async function openURL(){clearTimeout(timer);const id=++generation;clear();const ticker=new URLSearchParams(location.search).get('ticker');if(!ticker){q.value='';status.textContent='';return}q.value=ticker;status.textContent='Buscando…';try{const companies=await load();if(id!==generation)return;const match=companies.find(x=>normalize(x.ticker)===normalize(ticker));if(match){show(match,false);return}status.textContent='Empresa no disponible en la muestra histórica.';}catch{if(id===generation)status.textContent='No se pudo cargar la muestra histórica.';}}
+async function search(openExact=false,writeHistory=true){
+ const id=++generation,query=normalize(q.value);clear();status.textContent='';if(!query)return;
+ status.textContent='Buscando…';
+ let companies=[];try{companies=await load()}catch{}
+ if(id!==generation)return;
+ const local=companies.filter(x=>normalize(x.ticker).includes(query)||normalize(x.name).includes(query)||normalize(x.aliases).includes(query));
+ // Only explicit submit queries the live service, avoiding requests per keystroke.
+ let match=local;
+ if(openExact){try{const data=await liveCall({action:'search',q:q.value.trim()});if(id!==generation)return;match=(data.companies||[]).map(x=>({...x,kind:'live'}));}
+ catch(e){if(id!==generation)return;if(!local.length){status.textContent=liveError(e);return;}match=local;status.textContent='Mostrando muestra histórica: '+liveError(e);}}
+ if(id!==generation)return;
+ if(!match.length){status.textContent=openExact?'No se encontraron empresas compatibles con esa búsqueda.':'Pulsa Buscar para consultar el catálogo SEC.';return;}
+ if(openExact){const exact=match.find(x=>normalize(x.ticker)===query||normalize(x.name)===query);if(exact||match.length===1){await selectLive(exact||match[0],writeHistory);return;}}
+ status.textContent=match.length+' resultado'+(match.length===1?'':'s')+(openExact?'':' en muestra histórica. Pulsa Buscar para consultar SEC.');
+ for(const company of match){const li=el('li'),b=el('button',undefined,'scanner-result');b.type='button';const desc=el('span');desc.append(el('strong',company.name),el('small',company.ticker+' · '+(company.kind==='live'?'SEC EDGAR':'Muestra histórica')));b.append(desc,el('span','→'));b.addEventListener('click',()=>selectLive(company,writeHistory));li.append(b);list.append(li)}list.hidden=false;
+}
+$('scanner-form').addEventListener('submit',e=>{e.preventDefault();clearTimeout(timer);search(true)});
+q.addEventListener('input',()=>{clearTimeout(timer);++generation;clear();status.textContent='';if(normalize(q.value))timer=setTimeout(()=>search(false),180)});
+async function openURL(){clearTimeout(timer);const ticker=new URLSearchParams(location.search).get('ticker');if(!ticker){++generation;clear();q.value='';status.textContent='';return}q.value=ticker;await search(true,false);}
 window.addEventListener('popstate',openURL);if(new URLSearchParams(location.search).has('ticker'))openURL();
 })();
