@@ -99,12 +99,12 @@ async function liveCall(params){
 }
 function liveError(e){return ({session_required:'Inicia sesión con tu cuenta de prueba para consultar empresas en la SEC.',test_account_only:'Esta cuenta todavía no tiene acceso a la consulta SEC de prueba.',verified_account_required:'Verifica tu correo para continuar.',daily_limit:'Se alcanzó el límite diario de consultas SEC.',busy:'Hay otras consultas en curso. Vuelve a intentarlo.',session_validation:'No se pudo verificar la sesión.'})[e.message]||'No se pudo completar la consulta SEC. Intenta nuevamente.';}
 // Identity is independent of the financial model. Verified logos only.
-const brands={WMT:{name:'Walmart',logo:'https://upload.wikimedia.org/wikipedia/commons/6/60/Walmart_spark_%282025%29.svg'},COST:{name:'Costco',logo:'https://upload.wikimedia.org/wikipedia/commons/5/59/Costco_Wholesale_logo_2010-10-26.svg'},MSFT:{name:'Microsoft'},AAPL:{name:'Apple'},META:{name:'Meta'},NVDA:{name:'NVIDIA'},RACE:{name:'Ferrari'},MCO:{name:"Moody’s"},GOOGL:{name:'Alphabet'},GOOG:{name:'Alphabet'}};
+const brands={WMT:{name:'Walmart',logo:'https://upload.wikimedia.org/wikipedia/commons/6/60/Walmart_spark_%282025%29.svg'},COST:{name:'Costco',logo:'https://upload.wikimedia.org/wikipedia/commons/5/59/Costco_Wholesale_logo_2010-10-26.svg'},MSFT:{name:'Microsoft'},AAPL:{name:'Apple'},META:{name:'Meta'},NVDA:{name:'NVIDIA'},RACE:{name:'Ferrari',logo:'https://www.sec.gov/Archives/edgar/data/1648416/000164841626000024/race-20251231_g25.jpg'},MCO:{name:"Moody’s"},GOOGL:{name:'Alphabet'},GOOG:{name:'Alphabet'}};
 function displayName(c){const b=brands[c.ticker];if(b)return b.name;let n=String(c.name||c.ticker).trim().replace(/\s*\/\s*(?:NEW|DE|MD|NV)\s*\/?$/i,'').replace(/[,\s]+(?:INCORPORATED|CORPORATION|CORP\.?|INC\.?|PLC|LTD\.?|LIMITED|CO\.?)$/i,'').trim();if(n===n.toUpperCase())n=n.split(/\s+/).map(w=>w.length<=3?w:w[0]+w.slice(1).toLowerCase()).join(' ');return n||c.ticker;}
 function identityMarkup(c){const b=brands[c.ticker];if(b?.logo)return '<span class="atlas-ticker-mark atlas-brand-mark"><img src="'+escapeHTML(b.logo)+'" alt="'+escapeHTML(b.name)+'" referrerpolicy="no-referrer" onerror="this.hidden=true"><span>'+escapeHTML(c.ticker)+'</span></span>';return logoMarkup(c.ticker)||'<span class="atlas-ticker-mark" aria-hidden="true">'+escapeHTML(c.ticker)+'</span>';}
 let liveCatalog=null,catalogPending=null;
 async function getLiveCatalog(){if(liveCatalog&&Date.now()-liveCatalog.at<3600000)return liveCatalog.rows;if(!catalogPending)catalogPending=liveCall({action:'catalog'}).then(d=>{if(!Array.isArray(d.companies))throw Error('sec_unavailable');const rows=d.companies.filter(x=>typeof x.ticker==='string'&&typeof x.name==='string'&&/^\d{10}$/.test(x.cik)).map(x=>({...x,kind:'live'}));liveCatalog={at:Date.now(),rows};return rows;}).finally(()=>{catalogPending=null});return catalogPending;}
-function matchesCatalog(rows,query){return rows.filter(x=>normalize(x.ticker).includes(query)||normalize(x.name).includes(query)||normalize(displayName(x)).includes(query)).map(x=>({x,rank:normalize(x.ticker)===query?0:normalize(displayName(x))===query?1:normalize(x.name).startsWith(query)?2:normalize(x.ticker).startsWith(query)?3:4})).sort((a,b)=>a.rank-b.rank||a.x.ticker.localeCompare(b.x.ticker)).slice(0,12).map(x=>x.x);}
+function matchesCatalog(rows,query){const exact=rows.find(x=>normalize(x.ticker)===query);if(exact)return [exact];return rows.filter(x=>normalize(x.ticker).includes(query)||normalize(x.name).includes(query)||normalize(displayName(x)).includes(query)).map(x=>({x,rank:normalize(x.ticker)===query?0:normalize(displayName(x))===query?1:normalize(x.name).startsWith(query)?2:normalize(x.ticker).startsWith(query)?3:4})).sort((a,b)=>a.rank-b.rank||a.x.ticker.localeCompare(b.x.ticker)).slice(0,12).map(x=>x.x);}
 function liveSlots(company){
  const p=company.profile,latest=p.years[0],f=latest.fields,read=(row,key)=>get(key,row),v=k=>read(latest,k),rev=v('revenue'),ebit=v('ebit'),net=v('netIncome'),margin=p.metrics.margin?.value,cagr=p.metrics.cagr?.value,year=latest.end.slice(0,4);
  const entry={report:latest.report,fields:f},base=generic({...company,data:{ebitda:entry,roic:entry}});
@@ -119,15 +119,31 @@ function liveSlots(company){
  base.s3=sub('Margen operativo')+[...p.years].reverse().map(row=>{const r=read(row,'revenue'),e=read(row,'ebit');return bar(row.end.slice(0,4),finite(r)&&r>0&&finite(e)?e/r*100:null,100,'%','#288c80')}).join('')+note('ROIC pendiente de conciliación de deuda e impuestos.')+source;
  base.s7=series('capexPPE','CAPEX tangible identificado · M USD')+series('capexIntangibles','CAPEX intangible identificado · M USD')+note('No se suman partidas ausentes como si fueran cero.')+source;
  base.s8=series('dividends','Dividendos ordinarios pagados · M USD','#b68c51')+series('repurchases','Recompras · M USD')+note('Porcentajes sobre FCF pendientes.')+source;
+ base.s0=note('El desglose por segmentos requiere las notas XBRL del informe anual. Se intentará consultar después de cargar las cifras principales.')+source;
  base.s9=note('Margen operativo: '+pct(margin)+'. Margen neto atribuible: '+pct(p.metrics.netMargin?.value)+'. Las partidas pendientes no se estiman.')+source;
  base.disclaimer='Consulta automática SEC · informes 10-K originales en USD. Datos pendientes de conciliación indicados. Contenido educativo.';
  return base;
 }
+const profileCache=new Map();
 async function selectLive(company,writeHistory=true){
+ if(company.ticker==='RACE'){show(ferrari,writeHistory);return;}
+
  if(company.kind!=='live'){show(company,writeHistory);return;}
- const id=++generation;status.textContent='Consultando informes anuales de la SEC…';
- try{const profile=await liveCall({action:'scanner',cik:company.cik});if(id!==generation)return;if(profile.eligibility!=='eligible'){status.textContent=profile.reason||'Empresa fuera del alcance inicial.';return;}show({...company,profile},writeHistory);}
+ const id=++generation;list.hidden=true;status.textContent='Consultando informes anuales de la SEC…';
+ try{const cached=profileCache.get(company.cik);const profile=cached&&Date.now()-cached.at<3600000?cached.data:await liveCall({action:'scanner',cik:company.cik});if(profile.eligibility==='eligible'){profileCache.set(company.cik,{at:Date.now(),data:profile});if(profileCache.size>20)profileCache.delete(profileCache.keys().next().value);}if(id!==generation)return;if(profile.eligibility!=='eligible'){status.textContent=profile.reason||'Empresa fuera del alcance inicial.';return;}show({...company,profile},writeHistory);const rendered=generation;if(!report.hidden&&report.dataset.companyTheme===theme(company.ticker))loadSegments(company,profile,rendered);}
  catch(e){if(id===generation)status.textContent=liveError(e);}
+}
+async function loadSegments(company,profile,rendered){
+ const block=report.querySelector('.atlas-grid > section:first-child');if(!block)return;
+ const fallback=block.innerHTML;try{
+ const result=await liveCall({action:'segments',cik:company.cik});
+ if(rendered!==generation)return;
+ const latest=profile.years[0],rev=get('revenue',latest);
+ if(result.end!==latest.end||result.accession!==latest.report.accession||!finite(rev)||!Array.isArray(result.items)||result.items.length<2||result.items.some(x=>typeof x.label!=='string'||!finite(x.value)||x.value<0)||Math.abs(result.items.reduce((z,x)=>z+x.value,0)-rev)>0.01)throw Error('not_reconciled');
+ const colors=['var(--atlas-category)','#c5b3f2','#f5ca80','#78e0b4','#f29da9'];
+ const source=sourceURL(latest);
+ block.innerHTML='<h2>¿De dónde vienen sus ingresos?</h2><figure class="atlas-figure"><div class="atlas-stack" aria-hidden="true">'+result.items.map((x,i)=>'<span style="width:'+(x.value/rev*100)+'%;background:'+colors[i%colors.length]+'"></span>').join('')+'</div><div class="atlas-legend">'+result.items.map((x,i)=>'<div class="atlas-row"><span><i class="atlas-swatch" style="background:'+colors[i%colors.length]+'"></i>'+escapeHTML(x.label)+'</span><strong>'+num(x.value)+' M · '+pct(x.value/rev*100)+'</strong></div>').join('')+'</div><figcaption class="atlas-note">Desglose '+escapeHTML(result.axisLabel)+'; conciliado con ingresos consolidados. Etiquetas XBRL normalizadas. '+(source?'<a class="atlas-source" href="'+escapeHTML(source)+'">Informe original</a>':'')+'</figcaption></figure>';
+ }catch(e){if(rendered===generation)block.innerHTML=fallback.replace('Se intentará consultar después de cargar las cifras principales.','No se encontró un desglose compatible y conciliado en esta consulta.');}
 }
 function show(company,writeHistory=true){
  clearTimeout(timer);
@@ -150,7 +166,7 @@ async function search(openExact=false,writeHistory=true){
  if(!match.length){status.textContent=live?'No se encontraron empresas con ese nombre o ticker.':'Escribe al menos dos caracteres o pulsa Buscar.';return;}
  if(openExact){const exact=match.find(x=>normalize(x.ticker)===query||normalize(x.name)===query||normalize(displayName(x))===query);if(exact||match.length===1){await selectLive(exact||match[0],writeHistory);return;}}
  status.textContent=match.length+' coincidencia'+(match.length===1?'':'s')+(live?' · SEC EDGAR':' · muestra histórica');
- for(const company of match){const li=el('li'),b=el('button',undefined,'scanner-result');b.type='button';const desc=el('span');desc.append(el('strong',displayName(company)),el('small',company.ticker+' · '+company.name));b.append(desc,el('span','→'));b.addEventListener('click',()=>selectLive(company,writeHistory));li.append(b);list.append(li)}list.hidden=false;
+ for(const company of match){const li=el('li'),b=el('button',undefined,'scanner-result');b.type='button';const desc=el('span');desc.append(el('strong',displayName(company)),el('small',company.ticker+' · '+company.name));const mark=el('span',undefined,'scanner-result-mark');mark.innerHTML=identityMarkup(company);const group=el('span',undefined,'scanner-result-identity');group.append(mark,desc);b.append(group,el('span','→'));b.addEventListener('click',()=>selectLive(company,writeHistory));li.append(b);list.append(li)}list.hidden=false;
 }
 $('scanner-form').addEventListener('submit',e=>{e.preventDefault();clearTimeout(timer);search(true)});
 q.addEventListener('input',()=>{clearTimeout(timer);++generation;clear();status.textContent='';if(normalize(q.value).length>=2)timer=setTimeout(()=>search(false),250)});
