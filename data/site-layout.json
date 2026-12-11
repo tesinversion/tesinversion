@@ -13,6 +13,10 @@
       "href": "/calculadoras/"
     },
     {
+      "label": "Escáner",
+      "href": "/escaner/"
+    },
+    {
       "label": "Artículos",
       "href": "/#articulos"
     },
@@ -126,6 +130,18 @@
     {
       "path": "scripts/plantilla-seo.html",
       "active": "/diccionario/",
+      "current": "page",
+      "embedded": false
+    },
+    {
+      "path": "escaner/index.html",
+      "active": "/escaner/",
+      "current": "page",
+      "embedded": false
+    },
+    {
+      "path": "laboratorio/radiografia-ferrari/index.html",
+      "active": "/escaner/",
       "current": "page",
       "embedded": false
     }
