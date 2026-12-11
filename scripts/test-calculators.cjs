@@ -23,8 +23,12 @@ const roic=new Function('document','AICalcCommon',s.slice(0,s.indexOf('function 
 function setRoic(overrides={}){for(const [k,v] of Object.entries({...roic.sample,...Object.fromEntries(roic.items.map(([k,l,h,v])=>[k,v])),...overrides}))doc.getElementById(k).value=String(v);roic.calc();}
 const get=id=>doc.getElementById(id).textContent;
 const pf=new Intl.NumberFormat('es-ES',{minimumFractionDigits:1,maximumFractionDigits:2});
-setRoic();check('ROIC base',get('roic'),pf.format(12.5)+'%');check('ROIC ajustado efectivo',get('cashAlt'),pf.format(150/1050*100)+'%');
-setRoic({ebit:-200});check('ROIC negativo',get('roic'),pf.format(-12.5)+'%');
+setRoic();check('ROIC base sin arrendamientos',get('roic'),pf.format(150/1160*100)+'%');
+setRoic({cash:99999,leaseShort:99999,leaseLong:99999});check('Efectivo y leases excluidos',get('roic'),pf.format(150/1160*100)+'%');
+setRoic({ebit:2109.716,tax:22.5,equity:3914.742,short:930.961,long:1791.112,invest:0});check('Ferrari FY2025',get('roic'),pf.format(2109.716*.775/6636.815*100)+'%');
+setRoic({invest:0});check('Sin valores negociables',get('roic'),pf.format(150/1230*100)+'%');
+setRoic({invest:200});check('Solo valores negociables restan capital',get('roic'),pf.format(150/1030*100)+'%');
+setRoic({ebit:-200});check('ROIC negativo',get('roic'),pf.format(-150/1160*100)+'%');
 setRoic({tax:101});check('tasa inválida',get('roic'),'—');
 setRoic({ebit:''});check('EBIT faltante',get('roic'),'—');
 setRoic({equity:-1200});check('capital no positivo',get('roic'),'—');
