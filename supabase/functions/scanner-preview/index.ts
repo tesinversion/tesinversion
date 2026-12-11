@@ -166,28 +166,69 @@ function createClient({fetcher=globalThis.fetch,delay=sleep,timeout=8000,maxByte
  let queue=Promise.resolve(),blocked=false;
  const cache=new Map();
  async function request(url){
+  const xml=url.endsWith('_htm.xml')||url.endsWith('_html.xml');
   if(blocked)throw Error('SEC limitó el acceso; detener consultas.');
   const existing=cache.get(url);if(existing&&existing.until>Date.now())return existing.value;
   await delay(1000); // sequential pilot; no retries on rejection
   await beforeRequest();
-  const response=await fetcher(url,{headers:{'User-Agent':USER_AGENT,'Accept':'application/json'},redirect:'error',signal:AbortSignal.timeout(timeout)});
+  const response=await fetcher(url,{headers:{'User-Agent':USER_AGENT,'Accept':xml?'application/xml,text/xml':'application/json'},redirect:'error',signal:AbortSignal.timeout(timeout)});
   if(response.status===403||response.status===429){blocked=true;throw Error('SEC HTTP '+response.status+'; detener consultas.');}
   if(!response.ok)throw Error('SEC HTTP '+response.status);
-  if(!/application\/json/i.test(response.headers.get('content-type')||''))throw Error('Respuesta no JSON');
+  if(!(xml?/(?:xml|text\/plain|application\/octet-stream)/i:/application\/json/i).test(response.headers.get('content-type')||''))throw Error('Tipo de respuesta incorrecto');
   if(Number(response.headers.get('content-length')||0)>maxBytes)throw Error('Respuesta demasiado grande');
   if(!response.body)throw Error('Respuesta vacía');
   const reader=response.body.getReader(),chunks=[];let size=0;
-  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>maxBytes)throw Error('Respuesta demasiado grande');chunks.push(value);}}
+  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>Math.min(maxBytes,xml?8e6:maxBytes))throw Error('Respuesta demasiado grande');chunks.push(value);}}
   catch(e){await reader.cancel().catch(()=>{});throw e;}finally{reader.releaseLock();}
-  const bytes=new Uint8Array(size);let pos=0;for(const chunk of chunks){bytes.set(chunk,pos);pos+=chunk.length;}const data=JSON.parse(new TextDecoder().decode(bytes));
+  const bytes=new Uint8Array(size);let pos=0;for(const chunk of chunks){bytes.set(chunk,pos);pos+=chunk.length;}const decoded=new TextDecoder().decode(bytes);const data=xml?decoded:JSON.parse(decoded);
   if(cache.size>=8)cache.delete(cache.keys().next().value);
   cache.set(url,{until:Date.now()+3600000,value:data});return data;
  }
  function get(url){const result=queue.then(()=>request(url));queue=result.catch(()=>{});return result;}
- return {tickers:()=>get('https://www.sec.gov/files/company_tickers.json'),submissions:cik=>get(BASE+'/submissions/CIK'+canonicalCik(cik)+'.json'),facts:cik=>get(BASE+'/api/xbrl/companyfacts/CIK'+canonicalCik(cik)+'.json')};
+ return {instance:report=>{const url=report?.url;if(typeof url!=='string'||!/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/\d+\/\d{18}\/[A-Za-z0-9_.-]+\.htm[l]?$/.test(url))throw Error('Invalid source');return get(url.replace(/\.(htm[l]?)$/,'_$1.xml'));},tickers:()=>get('https://www.sec.gov/files/company_tickers.json'),submissions:cik=>get(BASE+'/submissions/CIK'+canonicalCik(cik)+'.json'),facts:cik=>get(BASE+'/api/xbrl/companyfacts/CIK'+canonicalCik(cik)+'.json')};
 }
 
 
+
+// Conservative extraction from the SEC's extracted XML instance (not Company Facts).
+// Only a single standardized axis, exact reporting context, consolidated reconciliation.
+function extractSegments(xml,report,total){
+ const empty={end:report.end,accession:report.accession,items:[],reason:'No reconciled breakdown'};
+ if(typeof xml!=='string'||xml.length>8e6||/<!DOCTYPE|<!ENTITY/i.test(xml)||!Number.isFinite(total)||total<=0)return empty;
+ const attr=(s,k)=>new RegExp('(?:^|\\s)'+k+'\\s*=\\s*["\\x27]([^"\\x27]+)["\\x27]').exec(s)?.[1];
+ const root=/<(?:[\w.-]+:)?xbrl\b([^>]*)>/i.exec(xml)?.[1]||'';
+ const ns={};for(const m of root.matchAll(/xmlns:([\w.-]+)=["']([^"']+)["']/g))ns[m[1]]=m[2];
+ const gaap=p=>/^https?:\/\/fasb\.org\/us-gaap\/\d{4}/.test(ns[p]||'');
+ const context=new Map(),units=new Set();
+ for(const m of xml.matchAll(/<((?:[\w.-]+:)?unit)\b([^>]*)>([\s\S]*?)<\/\1\s*>/g)){
+  const measures=[...m[3].matchAll(/<(?:[\w.-]+:)?measure\b[^>]*>\s*([\w.-]+):USD\s*<\/(?:[\w.-]+:)?measure>/g)];
+  if(measures.length===1&&/iso4217/i.test(ns[measures[0][1]]||'')&&!/<(?:[\w.-]+:)?divide\b/.test(m[3]))units.add(attr(m[2],'id'));
+ }
+ for(const m of xml.matchAll(/<((?:[\w.-]+:)?context)\b([^>]*)>([\s\S]*?)<\/\1\s*>/g)){
+  const id=attr(m[2],'id'),x=m[3],get=k=>new RegExp('<(?:[\\w.-]+:)?'+k+'\\b[^>]*>\\s*([^<]+)\\s*</').exec(x)?.[1]?.trim();
+  const start=get('startDate'),end=get('endDate'),entity=get('identifier');
+  if(!id||end!==report.end||!start||!entity||entity.replace(/^0+/,'')!==String(report.cik).replace(/^0+/,'')||Math.abs((Date.parse(end)-Date.parse(start))/86400000-365)>15||/<(?:[\w.-]+:)?typedMember\b/.test(x))continue;
+  const members=[...x.matchAll(/<(?:[\w.-]+:)?explicitMember\b([^>]*)>\s*([\w.-]+:[\w.-]+)\s*<\/(?:[\w.-]+:)?explicitMember>/g)];
+  if(members.length!==1)continue;
+  const axis=attr(members[0][1],'dimension')||'', [prefix,key]=axis.split(':');
+  if(!gaap(prefix)||!['StatementBusinessSegmentsAxis','ProductOrServiceAxis','StatementGeographicalAxis','GeographicalAxis'].includes(key))continue;
+  const member=members[0][2];if(!ns[member.split(':')[0]])continue;
+  context.set(id,{axis:key,member,start});
+ }
+ const groups=new Map();
+ for(const m of xml.matchAll(/<([\w.-]+):(Revenues|RevenueFromContractWithCustomerExcludingAssessedTax|SalesRevenueNet)\b([^>]*)>\s*(-?\d+(?:\.\d+)?)\s*<\/\1:\2\s*>/g)){
+  if(!gaap(m[1]))continue;
+  const c=context.get(attr(m[3],'contextRef')),u=attr(m[3],'unitRef');if(!c||!units.has(u))continue;
+  const v=Number(m[4])/1e6;if(!Number.isFinite(v)||v<0)continue;
+  const k=c.axis+'|'+m[2]+'|'+c.start;let g=groups.get(k);if(!g){g={axis:c.axis,tag:m[2],members:new Map(),conflict:false};groups.set(k,g);}
+  if(g.members.has(c.member)&&g.members.get(c.member)!==v)g.conflict=true;else g.members.set(c.member,v);
+ }
+ const ranked=[...groups.values()].filter(g=>!g.conflict&&g.members.size>=2&&g.members.size<=30&&Math.abs([...g.members.values()].reduce((a,b)=>a+b,0)-total)<=0.001).sort((a,b)=>['StatementBusinessSegmentsAxis','ProductOrServiceAxis','StatementGeographicalAxis','GeographicalAxis'].indexOf(a.axis)-['StatementBusinessSegmentsAxis','ProductOrServiceAxis','StatementGeographicalAxis','GeographicalAxis'].indexOf(b.axis));
+ if(!ranked.length)return empty;
+ const g=ranked[0],signature=x=>JSON.stringify([...x.members.entries()].sort());if(ranked.some(x=>x.axis===g.axis&&signature(x)!==signature(g)))return empty;
+ const label=x=>x.split(':').pop().replace(/Member$/,'').replace(/([a-z0-9])([A-Z])/g,'$1 $2').replace(/([A-Z])([A-Z][a-z])/g,'$1 $2').replace(/_/g,' ');
+ return {...empty,reason:null,axis:g.axis,axisLabel:g.axis==='StatementBusinessSegmentsAxis'?'por segmento de negocio':g.axis==='ProductOrServiceAxis'?'por producto o servicio':'geográfico',items:[...g.members].map(([member,value])=>({label:label(member),member,value})).sort((a,b)=>b.value-a.value)};
+}
 
 class InputError extends Error{}
 const normalize=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
@@ -203,7 +244,7 @@ function createService(client){
  return async function dispatch(params){
   if(!params||typeof params!=='object')throw new InputError('Consulta inválida.');
   const action=params.action;
-  const allowed={search:['action','q'],catalog:['action'],reports:['action','cik'],scanner:['action','cik'],import:['action','cik','accession','calculator']};
+  const allowed={search:['action','q'],catalog:['action'],segments:['action','cik'],reports:['action','cik'],scanner:['action','cik'],import:['action','cik','accession','calculator']};
   if(!Object.hasOwn(allowed,action)||Object.keys(params).some(k=>!allowed[action].includes(k)))throw new InputError('Consulta inválida.');
   if(action==='catalog'){const raw=await client.tickers();return {companies:Object.values(raw||{}).filter(r=>r&&typeof r.ticker==='string'&&typeof r.title==='string'&&/^\d{1,10}$/.test(String(r.cik_str))&&Number(r.cik_str)>0).map(r=>({ticker:r.ticker,name:r.title,cik:canonicalCik(r.cik_str)}))};}
   if(action==='search'){
@@ -214,7 +255,7 @@ function createService(client){
   if(action==='import'&&(!['roic','ebitda'].includes(params.calculator)||typeof params.accession!=='string'||!/^\d{10}-\d{2}-\d{6}$/.test(params.accession)))throw new InputError('Selecciona calculadora e informe válidos.');
   const sub=await client.submissions(cik);
   if(checkedCik(sub?.cik)!==cik)throw Error('Identidad SEC inconsistente.');
-  if(action==='scanner')return buildAnnual(sub,await client.facts(cik));
+  if(action==='scanner'||action==='segments'){const profile=buildAnnual(sub,await client.facts(cik));if(action==='scanner')return profile;const latest=profile.years[0];if(profile.eligibility!=='eligible'||!latest?.report)return {items:[],reason:'Datos principales pendientes'};return extractSegments(await client.instance(latest.report),latest.report,latest.fields.revenue.value);}
   if(action==='reports')return {cik,name:sub.name,reports:reports(sub).filter(r=>r.form==='10-K').slice(0,20).map(r=>chooseReport(sub,r.accession))};
   try{chooseReport(sub,params.accession)}catch{throw new InputError('El informe no corresponde a la empresa seleccionada.');}
   const facts=await client.facts(cik);
@@ -251,7 +292,7 @@ Deno.serve(async req=>{
  if(Number(req.headers.get('content-length')||0)>1024)return respond(413,{code:'too_large'});
  const raw=await req.text();if(raw.length>1024)return respond(413,{code:'too_large'});
  let params;try{params=JSON.parse(raw)}catch{return respond(400,{code:'invalid_json'})}
- if(!params||typeof params!=='object'||Array.isArray(params)||!['search','catalog','scanner'].includes(params.action))return respond(400,{code:'invalid_action'});
+ if(!params||typeof params!=='object'||Array.isArray(params)||!['search','catalog','scanner','segments'].includes(params.action))return respond(400,{code:'invalid_action'});
  const data=await dispatch(params);return respond(200,{data,source:'SEC EDGAR',mode:'live-preview'});
  }catch(e){if(e instanceof InputError)return respond(400,{code:'invalid_input'});if(['daily_limit','busy'].includes(e?.message))return respond(429,{code:e.message});return respond(503,{code:'sec_unavailable'});}
 });
