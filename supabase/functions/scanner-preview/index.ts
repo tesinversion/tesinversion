@@ -76,6 +76,19 @@ function selectField(facts,report,spec){
   }
  }
  if(!candidates.length){const hints=labelHints(facts,spec);return {...issue(hints.length?'Etiqueta parecida encontrada; concepto no autorizado, revisar informe.':'No se encontró una partida compatible en USD en este 10-K.'),hints};}
+ // A total can differ from a sales-only concept. Accept the total only when
+ // an independently reported cost/expense subtotal reconciles with operating income.
+ if(spec===CONCEPTS.revenue&&new Set(candidates.map(x=>x.value)).size>1){
+  const totals=candidates.filter(x=>x.tag==='Revenues');
+  const distinctTotal=new Set(totals.map(x=>JSON.stringify([x.value,x.start,x.end])));
+  if(distinctTotal.size===1){
+   const total=totals[0],single=(tag)=>selectField(facts,report,{tags:[tag],kind:'duration'});
+   const e=single('OperatingIncomeLoss'),cost=selectField(facts,report,CONCEPTS.cost),opex=single('SellingGeneralAndAdministrativeExpense');
+   const all=[e,cost,opex],same=all.every(x=>x.state==='imported'&&x.start===total.start);
+   const subordinate=candidates.every(x=>x.start===total.start&&x.value>=0&&x.value<=total.value);
+   if(same&&subordinate&&Math.abs(total.value/1e6-cost.value-opex.value-e.value)<1e-6)return {state:'imported',value:total.value/1e6,original:total.value/1e6,unit:'USD',scale:'millones',source:total.source,tag:total.tag,start:total.start,end:total.end,accession:total.accession,reconciliation:'Ingresos totales = costo de ventas + gastos de venta, generales y administrativos + EBIT',candidates:candidates.slice(0,5)};
+  }
+ }
  const distinct=new Set(candidates.map(x=>JSON.stringify([x.value,x.start,x.end])));
  if(distinct.size!==1)return issue('Etiquetas o períodos con valores diferentes. Comprueba el informe.',candidates);
  const c=candidates[0];
@@ -130,7 +143,7 @@ function buildAnnual(sub,facts){
   out.years.push({end,report,fields});
  }
  const latest=out.years[0]?.fields||{};
- if(!['revenue','ebit','netIncome'].every(k=>valid(latest[k]))){out.reason='Faltan ingresos, EBIT o beneficio neto verificables del último 10-K. 20-F/IFRS pendiente.';return out;}
+ if(!['revenue','ebit','netIncome'].every(k=>valid(latest[k]))){out.reason='Partidas esenciales pendientes: '+['revenue','ebit','netIncome'].filter(k=>!valid(latest[k])).map(k=>({revenue:'ingresos',ebit:'EBIT',netIncome:'beneficio neto'})[k]+': '+(latest[k]?.reason||'sin dato')).join(' · ');if(!out.years.length)out.reason='No hay un 10-K compatible; 20-F/IFRS pendiente.';return out;}
  if(!['revenue','ebit','netIncome'].every(k=>latest[k].value>0)){out.eligibility='excluded';out.reason='Último ejercicio sin ingresos, EBIT y beneficio neto positivos.';return out;}
  out.eligibility='eligible';out.reason='Filtro preliminar no financiero y rentable.';
  out.metrics.margin={state:'calculated',value:latest.ebit.value/latest.revenue.value*100,unit:'%'};
@@ -190,8 +203,9 @@ function createService(client){
  return async function dispatch(params){
   if(!params||typeof params!=='object')throw new InputError('Consulta inválida.');
   const action=params.action;
-  const allowed={search:['action','q'],reports:['action','cik'],scanner:['action','cik'],import:['action','cik','accession','calculator']};
+  const allowed={search:['action','q'],catalog:['action'],reports:['action','cik'],scanner:['action','cik'],import:['action','cik','accession','calculator']};
   if(!Object.hasOwn(allowed,action)||Object.keys(params).some(k=>!allowed[action].includes(k)))throw new InputError('Consulta inválida.');
+  if(action==='catalog'){const raw=await client.tickers();return {companies:Object.values(raw||{}).filter(r=>r&&typeof r.ticker==='string'&&typeof r.title==='string'&&/^\d{1,10}$/.test(String(r.cik_str))&&Number(r.cik_str)>0).map(r=>({ticker:r.ticker,name:r.title,cik:canonicalCik(r.cik_str)}))};}
   if(action==='search'){
    if(typeof params.q!=='string'||!params.q.trim()||params.q.length>100)throw new InputError('Introduce un nombre o ticker válido.');
    return {companies:searchCatalog(await client.tickers(),params.q)};
@@ -237,7 +251,7 @@ Deno.serve(async req=>{
  if(Number(req.headers.get('content-length')||0)>1024)return respond(413,{code:'too_large'});
  const raw=await req.text();if(raw.length>1024)return respond(413,{code:'too_large'});
  let params;try{params=JSON.parse(raw)}catch{return respond(400,{code:'invalid_json'})}
- if(!params||typeof params!=='object'||Array.isArray(params)||!['search','scanner'].includes(params.action))return respond(400,{code:'invalid_action'});
+ if(!params||typeof params!=='object'||Array.isArray(params)||!['search','catalog','scanner'].includes(params.action))return respond(400,{code:'invalid_action'});
  const data=await dispatch(params);return respond(200,{data,source:'SEC EDGAR',mode:'live-preview'});
  }catch(e){if(e instanceof InputError)return respond(400,{code:'invalid_input'});if(['daily_limit','busy'].includes(e?.message))return respond(429,{code:e.message});return respond(503,{code:'sec_unavailable'});}
 });
