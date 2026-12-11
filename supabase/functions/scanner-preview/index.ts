@@ -123,6 +123,7 @@ const FIELDS=Object.freeze(Object.fromEntries(['revenue','ebit','netIncome','gro
 const review=reason=>({state:'review',value:null,reason});
 const valid=f=>f?.state==='imported'&&Number.isFinite(f.value);
 const cik=s=>String(s??'').replace(/^0+/,'');
+const dateAnnual=(s,e)=>/^\d{4}-\d{2}-\d{2}$/.test(s||'')&&/^\d{4}-\d{2}-\d{2}$/.test(e||'')&&((Date.parse(e)-Date.parse(s))/86400000)>=350&&((Date.parse(e)-Date.parse(s))/86400000)<=380;
 function buildAnnual(sub,facts){
  if(!/^\d{1,10}$/.test(cik(sub?.cik))||cik(sub.cik)!==cik(facts?.cik))throw Error('Identidad SEC inconsistente.');
  const sic=String(sub.sic??'');
@@ -130,11 +131,28 @@ function buildAnnual(sub,facts){
  if(!/^\d{4}$/.test(sic))return out;
  if(+sic>=6000&&+sic<7000){out.eligibility='excluded';out.reason='Filtro sectorial preliminar: financiero, inmobiliario o holding.';return out;}
  const all=reports(sub).filter(x=>x.form==='10-K');
- for(const end of [...new Set(all.map(x=>x.end))].slice(0,5)){
-  const candidates=all.filter(x=>x.end===end);
-  if(candidates.length!==1){out.years.push({end,fields:{},reason:'Cierres duplicados.'});continue;}
-  const report=chooseReport(sub,candidates[0].accession);
-  const fields=Object.fromEntries(Object.entries(FIELDS).map(([k,s])=>[k,selectField(facts,report,s)]));
+ // The SEC's recent submissions may contain only three annual reports. Use
+ // comparative annual facts in the available original filings, never quarters.
+ const originals=all.map(r=>chooseReport(sub,r.accession)),known=new Set(originals.map(r=>r.accession));
+ const datesFromFacts=new Set();
+ for(const tag of FIELDS.ebit.tags)for(const f of facts?.facts?.['us-gaap']?.[tag]?.units?.USD||[]){
+  if(f.form==='10-K'&&known.has(f.accn)&&dateAnnual(f.start,f.end)&&f.end<=originals[0]?.end)datesFromFacts.add(f.end);
+ }
+ const ends=[...new Set([...all.map(r=>r.end),...datesFromFacts])].sort((a,b)=>b.localeCompare(a)).slice(0,5);
+ for(const end of ends){
+  const candidates=originals.filter(x=>x.end===end);
+  if(candidates.length>1){out.years.push({end,fields:{},reason:'Cierres duplicados.'});continue;}
+  const choices=candidates.length?candidates:originals.filter(x=>x.end>end&&((Date.parse(x.end)-Date.parse(end))/86400000)<=760);
+  let report=null,fields=null;
+  for(const choice of choices){
+   const candidate={...choice,reportEnd:choice.end,end,comparative:choice.end!==end};
+   const selected=Object.fromEntries(Object.entries(FIELDS).map(([k,s])=>[k,selectField(facts,candidate,s)]));
+   if(!report||['revenue','ebit','netIncome'].every(k=>valid(selected[k]))){report=candidate;fields=selected;}
+   if(['revenue','ebit','netIncome'].every(k=>valid(selected[k])))break;
+  }
+  if(!report){out.years.push({end,fields:{},reason:'No hay comparativo anual verificable.'});continue;}
+  // A comparative observation explicitly keeps its source accession and actual filing close.
+  if(report.comparative&&reports(sub).some(x=>x.end===end&&x.form==='10-K/A'))report.amendments=[...report.amendments,'period-amended'];
   const periods=new Set(Object.values(fields).filter(f=>valid(f)&&f.start).map(f=>f.start));
   for(const [k,f] of Object.entries(fields)){
    if(valid(f)&&(report.amendments.length||(periods.size>1&&f.start)))fields[k]=review('Enmienda o inicio fiscal incompatible: revisar.');
