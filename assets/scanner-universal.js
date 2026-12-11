@@ -14,7 +14,7 @@ async function load(){if(!cache)cache=Promise.resolve().then(()=>catalog(JSON.pa
 function clear(){landing.hidden=false;list.hidden=true;list.replaceChildren();report.hidden=true;report.replaceChildren()}
 const SHELL="<div class=\"atlas-hero\"><div class=\"atlas-hero-copy\">[[ hero ]]</div><aside class=\"atlas-pillar-panel\" aria-labelledby=\"pilares-title\">[[ pillars ]]</aside></div><details class=\"atlas-details atlas-pillar-methodology\" id=\"pilares-metodo\">[[ method ]]</details><div class=\"atlas-kpis\">[[ kpis ]]</div><div class=\"atlas-grid\"><section class=\"atlas-card atlas-dark\"><h2>¿De dónde vienen sus ingresos?</h2>[[ s0 ]]</section><section class=\"atlas-card atlas-dark\"><h2>De los ingresos al beneficio operativo</h2>[[ s1 ]]</section><section class=\"atlas-card\"><h2>Evolución de ingresos y EBIT</h2>[[ s2 ]]</section><section class=\"atlas-card\"><h2>¿Qué tan rentable es?</h2>[[ s3 ]]</section><section class=\"atlas-card\"><h2>Deuda y efectivo</h2>[[ s4 ]]</section><section class=\"atlas-card atlas-full\"><h2>Flujo de caja libre</h2>[[ s5 ]]</section><section class=\"atlas-card atlas-full\" id=\"conversion-fcf\"><h2>¿Cuánto del beneficio se convierte en efectivo?</h2>[[ s6 ]]</section><section class=\"atlas-card\" id=\"reinversion-capex\"><h2>¿Cuánto invierte en su negocio?</h2>[[ s7 ]]</section><section class=\"atlas-card\" id=\"retorno-accionista\"><h2>¿Cuánto devuelve a sus accionistas?</h2>[[ s8 ]]</section><section class=\"atlas-card atlas-full\"><h2>¿Qué nos dicen estas cifras?</h2>[[ s9 ]]</section></div><p class=\"atlas-disclaimer\">[[ disclaimer ]]</p>";
 const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const theme=t=>({RACE:'ferrari',MSFT:'microsoft',AAPL:'apple',META:'meta',NVDA:'nvidia'}[t]||'default');
+const theme=t=>({RACE:'ferrari',MSFT:'microsoft',AAPL:'apple',META:'meta',NVDA:'nvidia',WMT:'walmart',COST:'costco'}[t]||'default');
 const note=s=>'<p class="atlas-note">'+escapeHTML(s)+'</p>';
 const sub=s=>'<p class="atlas-sub">'+escapeHTML(s)+'</p>';
 const money=v=>finite(v)?num(v)+' M USD':'—';
@@ -98,15 +98,23 @@ async function liveCall(params){
  return body.data;
 }
 function liveError(e){return ({session_required:'Inicia sesión con tu cuenta de prueba para consultar empresas en la SEC.',test_account_only:'Esta cuenta todavía no tiene acceso a la consulta SEC de prueba.',verified_account_required:'Verifica tu correo para continuar.',daily_limit:'Se alcanzó el límite diario de consultas SEC.',busy:'Hay otras consultas en curso. Vuelve a intentarlo.',session_validation:'No se pudo verificar la sesión.'})[e.message]||'No se pudo completar la consulta SEC. Intenta nuevamente.';}
+// Identity is independent of the financial model. Verified logos only.
+const brands={WMT:{name:'Walmart',logo:'https://upload.wikimedia.org/wikipedia/commons/6/60/Walmart_spark_%282025%29.svg'},COST:{name:'Costco',logo:'https://upload.wikimedia.org/wikipedia/commons/5/59/Costco_Wholesale_logo_2010-10-26.svg'},MSFT:{name:'Microsoft'},AAPL:{name:'Apple'},META:{name:'Meta'},NVDA:{name:'NVIDIA'},RACE:{name:'Ferrari'},MCO:{name:"Moody’s"},GOOGL:{name:'Alphabet'},GOOG:{name:'Alphabet'}};
+function displayName(c){const b=brands[c.ticker];if(b)return b.name;let n=String(c.name||c.ticker).trim().replace(/\s*\/\s*(?:NEW|DE|MD|NV)\s*\/?$/i,'').replace(/[,\s]+(?:INCORPORATED|CORPORATION|CORP\.?|INC\.?|PLC|LTD\.?|LIMITED|CO\.?)$/i,'').trim();if(n===n.toUpperCase())n=n.split(/\s+/).map(w=>w.length<=3?w:w[0]+w.slice(1).toLowerCase()).join(' ');return n||c.ticker;}
+function identityMarkup(c){const b=brands[c.ticker];if(b?.logo)return '<span class="atlas-ticker-mark atlas-brand-mark"><img src="'+escapeHTML(b.logo)+'" alt="'+escapeHTML(b.name)+'" referrerpolicy="no-referrer" onerror="this.hidden=true"><span>'+escapeHTML(c.ticker)+'</span></span>';return logoMarkup(c.ticker)||'<span class="atlas-ticker-mark" aria-hidden="true">'+escapeHTML(c.ticker)+'</span>';}
+let liveCatalog=null,catalogPending=null;
+async function getLiveCatalog(){if(liveCatalog&&Date.now()-liveCatalog.at<3600000)return liveCatalog.rows;if(!catalogPending)catalogPending=liveCall({action:'catalog'}).then(d=>{if(!Array.isArray(d.companies))throw Error('sec_unavailable');const rows=d.companies.filter(x=>typeof x.ticker==='string'&&typeof x.name==='string'&&/^\d{10}$/.test(x.cik)).map(x=>({...x,kind:'live'}));liveCatalog={at:Date.now(),rows};return rows;}).finally(()=>{catalogPending=null});return catalogPending;}
+function matchesCatalog(rows,query){return rows.filter(x=>normalize(x.ticker).includes(query)||normalize(x.name).includes(query)||normalize(displayName(x)).includes(query)).map(x=>({x,rank:normalize(x.ticker)===query?0:normalize(displayName(x))===query?1:normalize(x.name).startsWith(query)?2:normalize(x.ticker).startsWith(query)?3:4})).sort((a,b)=>a.rank-b.rank||a.x.ticker.localeCompare(b.x.ticker)).slice(0,12).map(x=>x.x);}
 function liveSlots(company){
  const p=company.profile,latest=p.years[0],f=latest.fields,read=(row,key)=>get(key,row),v=k=>read(latest,k),rev=v('revenue'),ebit=v('ebit'),net=v('netIncome'),margin=p.metrics.margin?.value,cagr=p.metrics.cagr?.value,year=latest.end.slice(0,4);
  const entry={report:latest.report,fields:f},base=generic({...company,data:{ebitda:entry,roic:entry}});
  const series=(key,label,color)=>sub(label)+[...p.years].reverse().map(row=>bar(row.end.slice(0,4),read(row,key),Math.max(1,...p.years.map(x=>Math.abs(read(x,key)||0))),'',color)).join('');
  const source=p.years.map(row=>{const u=sourceURL(row);return u?'<a class="atlas-source" href="'+escapeHTML(u)+'">10-K '+escapeHTML(row.end)+'</a>':''}).filter(Boolean).join(' · ');
  const score=scoreUp(cagr,[0,3,5,10,15]);
- base.hero=base.hero.replace('Muestra histórica parcial','Consulta SEC · último informe anual disponible');
+ base.hero=base.hero.replace('Muestra histórica parcial','Consulta SEC · último informe anual disponible').replace(/<h1 class="atlas-title">[\s\S]*?<\/h1>/,'<h1 class="atlas-title">'+escapeHTML(displayName(company))+'</h1>').replace(/<span class="atlas-ticker-mark"[^>]*>[^<]*<\/span>/,identityMarkup(company));
  base.kpis=kpi('Ingresos',num(rev)+' M','USD · '+year)+kpi('Margen operativo',pct(margin),year)+kpi('Beneficio neto',num(net)+' M','USD · '+year)+kpi('FCF','—','Metodología pendiente');
  base.pillars='<div class="atlas-pillar-heading"><div><h2 id="pilares-title">Pilares del negocio</h2><span>'+escapeHTML(year)+'</span></div><div class="atlas-pillar-average"><small>Promedio</small><div><strong>—</strong><span> / 5</span></div></div></div><div class="atlas-pillar-grid">'+['Crecimiento','Rentabilidad','Conversión FCF','Salud financiera'].map((l,i)=>'<div class="atlas-pillar"><span class="atlas-pillar-label">'+l+'</span><div class="atlas-pillar-meter" '+(i===0&&score!==null?'':'data-pending ')+'role="img" aria-label="'+l+'">'+(i===0&&score!==null?'<span style="--pillar-fill:'+score*20+'%;--pillar-tone:1"></span>':'')+'<i aria-hidden="true"></i></div><strong>'+(i===0&&score!==null?score+'/5':'—')+'</strong><small>'+(i===0&&finite(cagr)?pct(cagr):'Pendiente')+'</small></div>').join('')+'</div><button type="button" class="atlas-pillar-method">Cómo se calcula · escala 0–5</button>';
+ const cost=v('cost');if(finite(cost)&&finite(rev)&&rev>0&&finite(ebit)&&cost>=0&&rev-cost-ebit>=0&&ebit>=0){const parts=[['Costo de ventas',cost,'#f5ca80'],['Otros gastos operativos netos',rev-cost-ebit,'var(--atlas-category)'],['Beneficio operativo',ebit,'#78e0b4']];base.s1='<figure class="atlas-figure"><div class="atlas-stack" aria-hidden="true">'+parts.map(([l,x,c])=>'<span style="width:'+(x/rev*100)+'%;background:'+c+'"></span>').join('')+'</div><div class="atlas-legend">'+parts.map(([l,x,c])=>'<div class="atlas-row"><span><i class="atlas-swatch" style="background:'+c+'"></i>'+l+'</span><strong>'+num(x)+' M · '+pct(x/rev*100)+'</strong></div>').join('')+'</div><figcaption class="atlas-note">Otros gastos operativos netos = ingresos − costo de ventas − EBIT.</figcaption></figure>'+source;}
  base.s2=series('revenue','Ingresos · M USD')+series('ebit','EBIT · M USD','#288c80')+note(finite(cagr)?'CAGR de ingresos: '+pct(cagr):'Histórico insuficiente para CAGR.')+source;
  base.s3=sub('Margen operativo')+[...p.years].reverse().map(row=>{const r=read(row,'revenue'),e=read(row,'ebit');return bar(row.end.slice(0,4),finite(r)&&r>0&&finite(e)?e/r*100:null,100,'%','#288c80')}).join('')+note('ROIC pendiente de conciliación de deuda e impuestos.')+source;
  base.s7=series('capexPPE','CAPEX tangible identificado · M USD')+series('capexIntangibles','CAPEX intangible identificado · M USD')+note('No se suman partidas ausentes como si fueran cero.')+source;
@@ -134,22 +142,18 @@ function show(company,writeHistory=true){
 }
 async function search(openExact=false,writeHistory=true){
  const id=++generation,query=normalize(q.value);clear();status.textContent='';if(!query)return;
- status.textContent='Buscando…';
- let companies=[];try{companies=await load()}catch{}
+ let local=[];try{local=(await load()).filter(x=>normalize(x.ticker).includes(query)||normalize(x.name).includes(query)||normalize(x.aliases).includes(query));}catch{}
  if(id!==generation)return;
- const local=companies.filter(x=>normalize(x.ticker).includes(query)||normalize(x.name).includes(query)||normalize(x.aliases).includes(query));
- // Only explicit submit queries the live service, avoiding requests per keystroke.
- let match=local;
- if(openExact){try{const data=await liveCall({action:'search',q:q.value.trim()});if(id!==generation)return;match=(data.companies||[]).map(x=>({...x,kind:'live'}));}
- catch(e){if(id!==generation)return;if(!local.length){status.textContent=liveError(e);return;}match=local;status.textContent='Mostrando muestra histórica: '+liveError(e);}}
+ let match=local,live=false;
+ if(query.length>=2||openExact){status.textContent=liveCatalog?'Buscando…':'Cargando catálogo de empresas SEC…';try{const rows=await getLiveCatalog();if(id!==generation)return;match=matchesCatalog(rows,query);live=true;}catch(e){if(id!==generation)return;if(!local.length){status.textContent=liveError(e);return;}status.textContent='Muestra histórica: '+liveError(e);}}
  if(id!==generation)return;
- if(!match.length){status.textContent=openExact?'No se encontraron empresas compatibles con esa búsqueda.':'Pulsa Buscar para consultar el catálogo SEC.';return;}
- if(openExact){const exact=match.find(x=>normalize(x.ticker)===query||normalize(x.name)===query);if(exact||match.length===1){await selectLive(exact||match[0],writeHistory);return;}}
- status.textContent=match.length+' resultado'+(match.length===1?'':'s')+(openExact?'':' en muestra histórica. Pulsa Buscar para consultar SEC.');
- for(const company of match){const li=el('li'),b=el('button',undefined,'scanner-result');b.type='button';const desc=el('span');desc.append(el('strong',company.name),el('small',company.ticker+' · '+(company.kind==='live'?'SEC EDGAR':'Muestra histórica')));b.append(desc,el('span','→'));b.addEventListener('click',()=>selectLive(company,writeHistory));li.append(b);list.append(li)}list.hidden=false;
+ if(!match.length){status.textContent=live?'No se encontraron empresas con ese nombre o ticker.':'Escribe al menos dos caracteres o pulsa Buscar.';return;}
+ if(openExact){const exact=match.find(x=>normalize(x.ticker)===query||normalize(x.name)===query||normalize(displayName(x))===query);if(exact||match.length===1){await selectLive(exact||match[0],writeHistory);return;}}
+ status.textContent=match.length+' coincidencia'+(match.length===1?'':'s')+(live?' · SEC EDGAR':' · muestra histórica');
+ for(const company of match){const li=el('li'),b=el('button',undefined,'scanner-result');b.type='button';const desc=el('span');desc.append(el('strong',displayName(company)),el('small',company.ticker+' · '+company.name));b.append(desc,el('span','→'));b.addEventListener('click',()=>selectLive(company,writeHistory));li.append(b);list.append(li)}list.hidden=false;
 }
 $('scanner-form').addEventListener('submit',e=>{e.preventDefault();clearTimeout(timer);search(true)});
-q.addEventListener('input',()=>{clearTimeout(timer);++generation;clear();status.textContent='';if(normalize(q.value))timer=setTimeout(()=>search(false),180)});
+q.addEventListener('input',()=>{clearTimeout(timer);++generation;clear();status.textContent='';if(normalize(q.value).length>=2)timer=setTimeout(()=>search(false),250)});
 async function openURL(){clearTimeout(timer);const ticker=new URLSearchParams(location.search).get('ticker');if(!ticker){++generation;clear();q.value='';status.textContent='';return}q.value=ticker;await search(true,false);}
 window.addEventListener('popstate',openURL);if(new URLSearchParams(location.search).has('ticker'))openURL();
 })();
