@@ -43,4 +43,20 @@ check('CSV EBITDA válido',parseOperatingCSV('campo,valor\nrevenue,100\nebit,-10
 throws('CSV EBITDA incompleto',()=>parseOperatingCSV('campo,valor\nrevenue,100\nebit,10'));
 const {parsePositionCSV}=api('posicion-financiera',['parsePositionCSV']);
 throws('CSV posición arrendamiento parcial',()=>parsePositionCSV('campo,valor\nshort,1\nlong,2\ncash,3\nsecurities,4\nopShort,5'));
+// Regresión de gráficos: conservar el signo y la escala común.
+setRoic({ebit:-200});
+const capStyle=doc.getElementById('capitalBar').style,retStyle=doc.getElementById('returnBar').style;
+const axis=Number.parseFloat(doc.getElementById('returnAxis').style.left);
+check('ROIC negativo a la izquierda del cero',Number.parseFloat(retStyle.left)<axis,true);
+check('ROIC negativo termina en cero',Number.parseFloat(retStyle.left)+Number.parseFloat(retStyle.width),axis);
+check('ROIC capital empieza en cero',Number.parseFloat(capStyle.left),axis);
+setRoic({ebit:20000});check('ROIC mayor al 100 conserva escala',Number.parseFloat(doc.getElementById('returnBar').style.width),100);
+setRoic({ebit:''});check('ROIC sin datos limpia barra',doc.getElementById('returnBar').style.width,'0%');
+const graphDom=new Map(),graphDoc={getElementById(id){if(!graphDom.has(id))graphDom.set(id,{value:'',textContent:'',style:{}});return graphDom.get(id);}};
+const eb=inline('ebitda'),ebGraph=new Function('document','AICalcCommon',eb.slice(0,eb.indexOf('function mode('))+';return {calc,sample};')(graphDoc,AICalcCommon);
+for(const [k,v] of Object.entries({...ebGraph.sample,revenue:10,ebit:-1e307,da:2e307}))graphDoc.getElementById(k).value=String(v);
+ebGraph.calc();
+check('EBITDA escala extrema: cero',Number.parseFloat(graphDoc.getElementById('ebitAxis').style.left),50);
+check('EBITDA escala extrema: pérdida',Number.parseFloat(graphDoc.getElementById('ebitBar').style.width),50);
+check('EBITDA escala extrema: ganancia',Number.parseFloat(graphDoc.getElementById('ebitdaBar').style.width),50);
 console.log('CALCULADORAS '+passed+' pruebas financieras superadas');
