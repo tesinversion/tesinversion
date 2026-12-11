@@ -30,6 +30,7 @@ jobs:
       - name: Servicio SEC y control de cupo (sin red)
         run: |
           node scripts/test-sec-service.cjs
+          node scripts/test-sec-gate-v2.cjs
           node --check lib/sec-endpoint.mjs
           node --check netlify/functions/sec.mjs
           node scripts/test-sec-endpoint.mjs
