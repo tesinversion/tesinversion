@@ -28,3 +28,6 @@ Azul de marca #1B2B6B, fondo claro, acento de radiografía #447D9B; azul para in
 - Comprobar reconciliación aritmética, legibilidad móvil, comprensión y utilidad con lectores.
 - Medir tiempo de preparación/actualización por ficha y coste incremental antes de elegir modelo operativo.
 - Mantener R01 en investigación; producto, alcance final, precios y despliegue sujetos a aprobación. Sin cambios en producción.
+
+## Identidad visual adaptable por empresa · 11/12/2026
+Criterio aprobado por la autora: tema cromático restringido a la radiografía individual, con encabezado, pie, tipografía, navegación y estructura comunes. En prototipo Ferrari usa rojo sobrio y se dejan tokens de referencia NVIDIA verde y azul de respaldo; no existe aún ficha NVIDIA ni selector automático de empresas. Las categorías financieras con significado propio mantienen colores independientes; etiquetas y cifras nunca dependen solo del color. Asignar tema por identidad del emisor validada y usar azul por defecto; no descargar logos ni deducir colores en tiempo real. Validar contraste y responsive antes de producción. Sin API, costes o cambios de datos.
