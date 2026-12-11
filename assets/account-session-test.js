@@ -11,7 +11,8 @@ const allowed=location.hostname===HOST && location.protocol==='https:';
 const STORAGE_KEY='ai-session-preview-v1';
 const SDK='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js';
 function loadSDK(){return new Promise((resolve,reject)=>{const script=document.createElement('script');let done=false;const finish=(ok)=>{if(done)return;done=true;clearTimeout(timer);if(!ok){script.remove();reject(new Error('SDK unavailable'));}else resolve();};const timer=setTimeout(()=>finish(false),20000);script.src=SDK;script.crossOrigin='anonymous';script.referrerPolicy='no-referrer';script.onload=()=>finish(typeof window.supabase?.createClient==='function');script.onerror=()=>finish(false);document.head.append(script);});}
-function displayUser(user,message){if(!user?.id||!user.email_confirmed_at||user.is_anonymous)throw new Error('unconfirmed account');signedIn=true;email=user.email||'';$('verified-user').textContent='Cuenta de prueba: '+email;$('session-status').textContent=message;$('logout-error').textContent='';show('success');preferenceSync();}
+const compact=location.pathname==='/cuenta/';
+function displayUser(user,message){if(!user?.id||!user.email_confirmed_at||user.is_anonymous)throw new Error('unconfirmed account');signedIn=true;email=user.email||'';$('verified-user').textContent=(compact?'':'Cuenta de prueba: ')+email;$('session-status').textContent=compact?'Correo verificado':message;$('logout-error').textContent='';show('success');preferenceSync();if(compact){setTimeout(()=>{preferencesRun(false);const hash=location.hash.slice(1);if(['mis-accesos','mi-informacion'].includes(hash))document.getElementById(hash)?.scrollIntoView({block:'start'});},0);}}
 let preferencesEpoch=0, preferenceBusy=false;
 function preferencesReset(){preferencesEpoch++;preferenceBusy=false;const form=$('preferences-form');if(!form)return;form.hidden=true;form.reset();$('preferences-status').textContent='';$('preferences-load').disabled=false;$('preferences-save').disabled=true;}
 async function preferencesCall(payload){
@@ -29,7 +30,7 @@ async function preferencesRun(save){
   const data=await preferencesCall(save?{action:'save',privacy:$('pref-privacy').checked,terms:$('pref-terms').checked,newsletter:$('pref-newsletter').checked}:{action:'read'});
   if(epoch!==preferencesEpoch||!signedIn)return;
   $('pref-privacy').checked=data.privacy===true;$('pref-terms').checked=data.terms===true;$('pref-newsletter').checked=data.newsletter===true;$('preferences-form').hidden=false;
-  $('preferences-status').textContent=data.recorded_at?'Preferencias de prueba '+(save?'guardadas':'recuperadas')+' · '+new Date(data.recorded_at).toLocaleString('es-CR'):'Todavía no hay preferencias de prueba guardadas.';
+  $('preferences-status').textContent=compact?(save?'Cambios guardados.':''):data.recorded_at?'Preferencias de prueba '+(save?'guardadas':'recuperadas')+' · '+new Date(data.recorded_at).toLocaleString('es-CR'):'Todavía no hay preferencias de prueba guardadas.';
  }catch{if(epoch===preferencesEpoch)$('preferences-status').textContent='No se pudieron comprobar las preferencias. Inténtalo de nuevo.';}
  finally{if(epoch===preferencesEpoch){preferenceBusy=false;preferenceSync();}}
 }
@@ -76,7 +77,7 @@ $('request-form').addEventListener('submit',async e=>{
  const submitted=$('email').value.trim();
  try{
   const {error}=await client.auth.signInWithOtp({email:submitted,options:{shouldCreateUser:false,captchaToken:proof}});if(error)throw error;
-  email=submitted;$('recipient').textContent='Si la solicitud se procesa correctamente, recibirás el código en '+email+'. Revisa también correo no deseado.';$('otp').value='';$('verify-error').textContent='';show('verify');$('otp').focus();
+  email=submitted;$('recipient').textContent=compact?'Revisa tu correo, incluida la carpeta de spam.':'Si la solicitud se procesa correctamente, recibirás el código en '+email+'. Revisa también correo no deseado.';$('otp').value='';$('verify-error').textContent='';show('verify');$('otp').focus();
  }catch(e){$('request-error').textContent=explain(e);render();}
  finally{busy=false;sync();}
 });
@@ -109,12 +110,12 @@ $('access').hidden=true;
 try{
  if(!allowed)throw new Error('host');
  localStorage.setItem(STORAGE_KEY+'-probe','1');localStorage.removeItem(STORAGE_KEY+'-probe');
- await loadSDK();
- client=window.supabase.createClient(API,PUBLIC_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:STORAGE_KEY}});
+ if(window.AIAccountSession){client=await window.AIAccountSession.getClient();}else{await loadSDK();client=window.supabase.createClient(API,PUBLIC_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:STORAGE_KEY}});}
  const initial=await client.auth.getSession();if(initial.error)throw initial.error;
  if(initial.data.session){const check=await client.auth.getUser();if(check.error)throw check.error;displayUser(check.data.user,'Sesión recuperada y confirmada por Supabase.');}
  else{show('access');sync();loadCaptcha();}
  client.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'&&signedIn&&!busy)clearUI();});
+ if(compact){const selected=new URLSearchParams(location.search).get('herramienta');const routes=['roic','ebitda','posicion-financiera','beneficio-neto','cagr','working-capital'];if(routes.includes(selected)&&$('resume')){$('resume').href='/calculadoras/'+selected+'/';$('resume').hidden=false;}window.addEventListener('hashchange',()=>{if(signedIn&&['mis-accesos','mi-informacion'].includes(location.hash.slice(1)))document.getElementById(location.hash.slice(1))?.scrollIntoView({block:'start'});});}
  if($('preferences-form')){
   $('preferences-load').addEventListener('click',()=>preferencesRun(false));
   $('preferences-form').addEventListener('change',preferenceSync);
