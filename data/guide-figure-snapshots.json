@@ -1,0 +1,22 @@
+{
+  "roic": {
+    "example": "Una empresa genera $150 de NOPAT y tiene $1.000 de capital invertido. Su ROIC es 15%.",
+    "formula": "ROIC = NOPAT / Capital invertido"
+  },
+  "wacc": {
+    "example": "Una empresa se financia con: 60% equity con costo de 10%. 40% deuda con costo después de impuestos de 4%. Su WACC es aproximadamente 7,6%. Si la empresa genera retornos por encima del 7,6%, crea valor. Si genera retornos por debajo, destruye valor",
+    "formula": "WACC = (E / V × Re) + (D / V × Rd × (1 − T))\n\nDonde:\nE = Valor de mercado del equity, o sea, capitalización bursátil\nD = Valor de mercado de la deuda\nV = Valor total de financiamiento, es decir, E + D\nRe = Costo del equity\nRd = Costo de la deuda\nT = Tasa impositiva"
+  },
+  "dcf": {
+    "example": "Si estimas que una empresa generará mucho más efectivo en el futuro que hoy, su valor actual será alto. Si el crecimiento esperado es bajo o incierto, su valor será menor.",
+    "formula": null
+  },
+  "flujo-de-caja-libre": {
+    "example": "Una empresa genera $300 de flujo operativo y gasta $100 en CAPEX. Su FCF es $200.",
+    "formula": "FCF = Flujo de caja operativo (CFO) − CAPEX"
+  },
+  "margen-de-seguridad": {
+    "example": "Si estimas que una empresa vale $100 y puedes comprarla a $65, tienes un margen de seguridad del 35%. Ese descuento te protege en caso de que tu estimación no sea totalmente correcta o el negocio enfrente problemas inesperados.",
+    "formula": "Margen de seguridad (%) = [(Valor intrínseco − Precio) / Valor intrínseco] × 100"
+  }
+}

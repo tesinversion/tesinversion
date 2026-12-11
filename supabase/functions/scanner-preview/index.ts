@@ -1,0 +1,316 @@
+// @ts-nocheck
+// Generated from shared SEC modules at 9c36a415a56ac6a18f26612292949ba9f0a93968; regenerate when definitions change.
+/* SEC FY pilot: pure selection layer, no network, no writes to user inputs. */
+
+// Canonical accounting concepts shared by the calculator and scanner.
+const duration=(tags,labels,nonnegative=false)=>Object.freeze({tags:Object.freeze(tags),labels:Object.freeze(labels),kind:'duration',nonnegative});
+const instant=(tags,labels,nonnegative=false)=>Object.freeze({tags:Object.freeze(tags),labels:Object.freeze(labels),kind:'instant',nonnegative});
+const manual=reason=>Object.freeze({manual:reason});
+const CONCEPTS=Object.freeze({
+ revenue:duration(['RevenueFromContractWithCustomerExcludingAssessedTax','Revenues','SalesRevenueNet'],['Revenue','Revenues','Net sales','Total revenue','Total revenues'],true),
+ ebit:duration(['OperatingIncomeLoss'],['Operating income','Operating profit','Income from operations','Income from operation','Profit from operations','EBIT','Operating income (loss)','Income (loss) from operations']),
+ da:duration(['DepreciationDepletionAndAmortization'],['Depreciation and amortization'],true),
+ equity:instant(['StockholdersEquity'],["Stockholders' equity","Shareholders' equity",'Total equity attributable to owners']),
+ marketable:instant(['MarketableSecuritiesCurrent'],['Short-term marketable securities','Current marketable securities','Marketable securities current'],true),
+ debtCP:manual('Verificar deuda financiera CP, incluidos vencimientos y papel comercial sin duplicaciones; excluir todos los arrendamientos.'),
+ debtLP:manual('Verificar deuda financiera LP; excluir todos los arrendamientos.'),
+ taxRate:manual('Verificar tasa impositiva efectiva reportada para el ejercicio.'),
+ netIncome:duration(['NetIncomeLoss'],['Net income attributable to parent','Net income (loss)','Net income']),
+ grossProfit:duration(['GrossProfit'],['Gross profit']),
+ cost:duration(['CostOfRevenue','CostOfGoodsAndServicesSold'],['Cost of revenue','Cost of sales','Cost of goods sold'],true),
+ cashFlow:duration(['NetCashProvidedByUsedInOperatingActivities'],['Net cash provided by operating activities','Operating cash flow'],false),
+ cash:instant(['CashAndCashEquivalentsAtCarryingValue'],['Cash and cash equivalents'],true),
+ capexPPE:duration(['PaymentsToAcquirePropertyPlantAndEquipment'],['Purchases of property plant and equipment','Capital expenditures'],true),
+ capexIntangibles:duration(['PaymentsToAcquireIntangibleAssets'],['Purchases of intangible assets'],true),
+ dividends:duration(['PaymentsOfDividendsCommonStock'],['Common stock dividends paid'],true),
+ repurchases:duration(['PaymentsForRepurchaseOfCommonStock'],['Repurchases of common stock'],true),
+ pretax:duration(['IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest'],['Income before income taxes']),
+ tax:duration(['IncomeTaxExpenseBenefit'],['Income tax expense','Provision for income taxes'])
+});
+const MAP=Object.freeze({
+ ebitda:{revenue:CONCEPTS.revenue,ebit:CONCEPTS.ebit,da:CONCEPTS.da},
+ roic:{ebit:CONCEPTS.ebit,equity:CONCEPTS.equity,short:CONCEPTS.debtCP,long:CONCEPTS.debtLP,invest:CONCEPTS.marketable,tax:CONCEPTS.taxRate}
+});
+// Human-readable labels are clues only: never substitute an unapproved concept.
+const normLabel=s=>String(s??'').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+function labelHints(facts,spec){
+ const wanted=new Set((spec.labels||[]).map(normLabel)),hints=[];
+ for(const [taxonomy,concepts] of Object.entries(facts?.facts||{})){
+  for(const [tag,entry] of Object.entries(concepts||{})){
+   if(taxonomy==='us-gaap'&&spec.tags.includes(tag))continue;
+   if(wanted.has(normLabel(entry?.label)))hints.push({taxonomy,tag,label:String(entry.label).slice(0,160)});
+   if(hints.length>=5)return hints;
+  }
+ }
+ return hints;
+}
+const date=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
+const accn=s=>typeof s==='string'&&/^\d{10}-\d{2}-\d{6}$/.test(s);
+const dayDiff=(a,b)=>(Date.parse(b)-Date.parse(a))/86400000;
+const issue=(reason,candidates=[])=>({state:'review',value:null,reason,candidates});
+function reports(submissions){
+ const r=submissions?.filings?.recent;
+ if(!r||!Array.isArray(r.form))return [];
+ return r.form.map((form,i)=>({form,accession:r.accessionNumber?.[i],end:r.reportDate?.[i],filed:r.filingDate?.[i],document:r.primaryDocument?.[i]}))
+ .filter(x=>['10-K','10-K/A'].includes(x.form)&&accn(x.accession)&&date(x.end)&&date(x.filed)&&x.filed>=x.end)
+ .sort((a,b)=>b.end.localeCompare(a.end)||b.filed.localeCompare(a.filed));
+}
+function chooseReport(submissions,accession){
+ const all=reports(submissions),r=all.find(x=>x.accession===accession);
+ if(!r||r.form!=='10-K')throw Error('Selecciona un 10-K original de la lista.');
+ const cik=String(submissions.cik).replace(/^0+/,'');
+ if(!/^\d{1,10}$/.test(cik)||!r.document||!/^[A-Za-z0-9_.-]+\.htm[l]?$/.test(r.document))throw Error('Identidad o documento no válido.');
+ return {...r,cik,url:'https://www.sec.gov/Archives/edgar/data/'+cik+'/'+r.accession.replace(/-/g,'')+'/'+r.document,amendments:all.filter(x=>x.end===r.end&&x.form==='10-K/A').map(x=>x.accession)};
+}
+function selectField(facts,report,spec){
+ if(spec.manual)return issue(spec.manual);
+ const candidates=[];
+ for(const tag of spec.tags){
+  const rows=facts?.facts?.['us-gaap']?.[tag]?.units?.USD;
+  if(!Array.isArray(rows))continue;
+  for(const f of rows){
+   if(f.accn!==report.accession||f.form!=='10-K'||f.end!==report.end||!Number.isFinite(f.val))continue;
+   if(f.segment!=null||f.dimensions!=null||f.scenario!=null)continue;
+   if(spec.kind==='instant'?!!f.start:!date(f.start)||dayDiff(f.start,f.end)<350||dayDiff(f.start,f.end)>380)continue;
+   candidates.push({tag,value:f.val,start:f.start||null,end:f.end,unit:'USD',accession:f.accn,source:report.url});
+  }
+ }
+ if(!candidates.length){const hints=labelHints(facts,spec);return {...issue(hints.length?'Etiqueta parecida encontrada; concepto no autorizado, revisar informe.':'No se encontró una partida compatible en USD en este 10-K.'),hints};}
+ // A total can differ from a sales-only concept. Accept the total only when
+ // an independently reported cost/expense subtotal reconciles with operating income.
+ if(spec===CONCEPTS.revenue&&new Set(candidates.map(x=>x.value)).size>1){
+  const totals=candidates.filter(x=>x.tag==='Revenues');
+  const distinctTotal=new Set(totals.map(x=>JSON.stringify([x.value,x.start,x.end])));
+  if(distinctTotal.size===1){
+   const total=totals[0],single=(tag)=>selectField(facts,report,{tags:[tag],kind:'duration'});
+   const e=single('OperatingIncomeLoss'),cost=selectField(facts,report,CONCEPTS.cost),opex=single('SellingGeneralAndAdministrativeExpense');
+   const all=[e,cost,opex],same=all.every(x=>x.state==='imported'&&x.start===total.start);
+   const subordinate=candidates.every(x=>x.start===total.start&&x.value>=0&&x.value<=total.value);
+   if(same&&subordinate&&Math.abs(total.value/1e6-cost.value-opex.value-e.value)<1e-6)return {state:'imported',value:total.value/1e6,original:total.value/1e6,unit:'USD',scale:'millones',source:total.source,tag:total.tag,start:total.start,end:total.end,accession:total.accession,reconciliation:'Ingresos totales = costo de ventas + gastos de venta, generales y administrativos + EBIT',candidates:candidates.slice(0,5)};
+  }
+ }
+ const distinct=new Set(candidates.map(x=>JSON.stringify([x.value,x.start,x.end])));
+ if(distinct.size!==1)return issue('Etiquetas o períodos con valores diferentes. Comprueba el informe.',candidates);
+ const c=candidates[0];
+ if(spec.nonnegative&&c.value<0)return issue('Importe negativo: revisar signo y significado.',candidates);
+ return {state:'imported',value:c.value/1e6,original:c.value/1e6,unit:'USD',scale:'millones',source:c.source,tag:c.tag,start:c.start,end:c.end,accession:c.accession};
+}
+function extract(calculator,submissions,facts,accession){
+ if(!Object.hasOwn(MAP,calculator))throw Error('Calculadora no disponible en piloto.');
+ const report=chooseReport(submissions,accession);
+ if(String(facts?.cik).replace(/^0+/,'')!==report.cik)throw Error('Los datos no pertenecen a la empresa seleccionada.');
+ const fields=Object.fromEntries(Object.entries(MAP[calculator]).map(([key,spec])=>[key,selectField(facts,report,spec)]));
+ const periods=new Set(Object.values(fields).filter(f=>f.state==='imported'&&f.start).map(f=>f.start));
+ if(periods.size>1)for(const [k,f] of Object.entries(fields))if(f.state==='imported'&&f.start)fields[k]=issue('Los flujos no comparten el mismo inicio fiscal.',[f]);
+ // Amendments are not silently ignored: block autofill until the original is reviewed.
+ if(report.amendments.length)for(const [k,f] of Object.entries(fields))if(f.state==='imported')fields[k]=issue('Hay un 10-K/A para el ejercicio; revisar el original y la modificación.',[f]);
+ return {calculator,company:facts.entityName||submissions.name||'',report,unit:'USD',scale:'millones',fields};
+}
+function editField(field,value){
+ const raw=String(value).trim(),n=raw===''?null:Number(raw);
+ if(n!==null&&!Number.isFinite(n))throw Error('Introduce una cifra válida.');
+ return {...field,value:n,state:n===null?'review':'manual',reason:n===null?'Pendiente de completar':null};
+}
+function restoreField(field){
+ if(!Number.isFinite(field.original))throw Error('No hay cifra original confirmada.');
+ return {...field,value:field.original,state:'imported',reason:null};
+}
+
+
+
+// Pure annual normalization, shared across issuers; no I/O or FCF formula.
+const FIELDS=Object.freeze(Object.fromEntries(['revenue','ebit','netIncome','grossProfit','cost','cashFlow','cash','equity','marketable','capexPPE','capexIntangibles','dividends','repurchases','pretax','tax','debtCP','debtLP'].map(k=>[k,CONCEPTS[k]])));
+const review=reason=>({state:'review',value:null,reason});
+const valid=f=>f?.state==='imported'&&Number.isFinite(f.value);
+const cik=s=>String(s??'').replace(/^0+/,'');
+const dateAnnual=(s,e)=>/^\d{4}-\d{2}-\d{2}$/.test(s||'')&&/^\d{4}-\d{2}-\d{2}$/.test(e||'')&&((Date.parse(e)-Date.parse(s))/86400000)>=350&&((Date.parse(e)-Date.parse(s))/86400000)<=380;
+function buildAnnual(sub,facts){
+ if(!/^\d{1,10}$/.test(cik(sub?.cik))||cik(sub.cik)!==cik(facts?.cik))throw Error('Identidad SEC inconsistente.');
+ const sic=String(sub.sic??'');
+ const out={schema:'scanner-annual-v1',company:{cik:cik(sub.cik),name:sub.name||facts.entityName||'',tickers:sub.tickers||[],sic},currency:'USD',scale:'millones',eligibility:'review',reason:'Clasificación pendiente.',years:[],metrics:{fcf:review('Metodología pendiente.'),roic:review('Conciliar deuda e inversiones.'),score:review('Pilares incompletos.')}};
+ if(!/^\d{4}$/.test(sic))return out;
+ if(+sic>=6000&&+sic<7000){out.eligibility='excluded';out.reason='Filtro sectorial preliminar: financiero, inmobiliario o holding.';return out;}
+ const all=reports(sub).filter(x=>x.form==='10-K');
+ // The SEC's recent submissions may contain only three annual reports. Use
+ // comparative annual facts in the available original filings, never quarters.
+ const originals=all.map(r=>chooseReport(sub,r.accession)),known=new Set(originals.map(r=>r.accession));
+ const datesFromFacts=new Set();
+ for(const tag of FIELDS.ebit.tags)for(const f of facts?.facts?.['us-gaap']?.[tag]?.units?.USD||[]){
+  if(f.form==='10-K'&&known.has(f.accn)&&dateAnnual(f.start,f.end)&&f.end<=originals[0]?.end)datesFromFacts.add(f.end);
+ }
+ const ends=[...new Set([...all.map(r=>r.end),...datesFromFacts])].sort((a,b)=>b.localeCompare(a)).slice(0,5);
+ for(const end of ends){
+  const candidates=originals.filter(x=>x.end===end);
+  if(candidates.length>1){out.years.push({end,fields:{},reason:'Cierres duplicados.'});continue;}
+  const choices=candidates.length?candidates:originals.filter(x=>x.end>end&&((Date.parse(x.end)-Date.parse(end))/86400000)<=760);
+  let report=null,fields=null;
+  for(const choice of choices){
+   const candidate={...choice,reportEnd:choice.end,end,comparative:choice.end!==end};
+   const selected=Object.fromEntries(Object.entries(FIELDS).map(([k,s])=>[k,selectField(facts,candidate,s)]));
+   if(!report||['revenue','ebit','netIncome'].every(k=>valid(selected[k]))){report=candidate;fields=selected;}
+   if(['revenue','ebit','netIncome'].every(k=>valid(selected[k])))break;
+  }
+  if(!report){out.years.push({end,fields:{},reason:'No hay comparativo anual verificable.'});continue;}
+  // A comparative observation explicitly keeps its source accession and actual filing close.
+  if(report.comparative&&reports(sub).some(x=>x.end===end&&x.form==='10-K/A'))report.amendments=[...report.amendments,'period-amended'];
+  const periods=new Set(Object.values(fields).filter(f=>valid(f)&&f.start).map(f=>f.start));
+  for(const [k,f] of Object.entries(fields)){
+   if(valid(f)&&(report.amendments.length||(periods.size>1&&f.start)))fields[k]=review('Enmienda o inicio fiscal incompatible: revisar.');
+   else if(f.candidates)f.candidates=f.candidates.slice(0,5);
+  }
+  out.years.push({end,report,fields});
+ }
+ const latest=out.years[0]?.fields||{};
+ if(!['revenue','ebit','netIncome'].every(k=>valid(latest[k]))){out.reason='Partidas esenciales pendientes: '+['revenue','ebit','netIncome'].filter(k=>!valid(latest[k])).map(k=>({revenue:'ingresos',ebit:'EBIT',netIncome:'beneficio neto'})[k]+': '+(latest[k]?.reason||'sin dato')).join(' · ');if(!out.years.length)out.reason='No hay un 10-K compatible; 20-F/IFRS pendiente.';return out;}
+ if(!['revenue','ebit','netIncome'].every(k=>latest[k].value>0)){out.eligibility='excluded';out.reason='Último ejercicio sin ingresos, EBIT y beneficio neto positivos.';return out;}
+ out.eligibility='eligible';out.reason='Filtro preliminar no financiero y rentable.';
+ out.metrics.margin={state:'calculated',value:latest.ebit.value/latest.revenue.value*100,unit:'%'};
+ out.metrics.netMargin={state:'calculated',value:latest.netIncome.value/latest.revenue.value*100,unit:'%'};
+ const dates=out.years.map(y=>Date.parse(y.end));
+ const first=out.years[4]?.fields?.revenue;
+ if(dates.length===5&&dates.slice(0,-1).every((v,j)=>(v-dates[j+1])/86400000>=350&&(v-dates[j+1])/86400000<=380)&&valid(first)&&first.value>0)out.metrics.cagr={state:'calculated',value:((latest.revenue.value/first.value)**.25-1)*100,unit:'%'};
+ else out.metrics.cagr=review('Se requieren cinco cierres fiscales consecutivos.');
+ return out;
+}
+
+
+
+// Read-only EDGAR client for controlled, single-process pilot. Not a public endpoint.
+const USER_AGENT='Arquitectura de la Inversion SEC pilot info@tesinversion.com';
+const BASE='https://data.sec.gov';
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function canonicalCik(v){const s=String(v);if(!/^\d{1,10}$/.test(s)||Number(s)===0)throw Error('CIK inválido');return s.padStart(10,'0');}
+function createClient({fetcher=globalThis.fetch,delay=sleep,timeout=8000,maxBytes=30*1024*1024,beforeRequest=async()=>{}}={}){
+ let queue=Promise.resolve(),blocked=false;
+ const cache=new Map();
+ async function request(url){
+  const xml=url.endsWith('_htm.xml')||url.endsWith('_html.xml');
+  if(blocked)throw Error('SEC limitó el acceso; detener consultas.');
+  const existing=cache.get(url);if(existing&&existing.until>Date.now())return existing.value;
+  await delay(1000); // sequential pilot; no retries on rejection
+  await beforeRequest();
+  const response=await fetcher(url,{headers:{'User-Agent':USER_AGENT,'Accept':xml?'application/xml,text/xml':'application/json'},redirect:'error',signal:AbortSignal.timeout(timeout)});
+  if(response.status===403||response.status===429){blocked=true;throw Error('SEC HTTP '+response.status+'; detener consultas.');}
+  if(!response.ok)throw Error('SEC HTTP '+response.status);
+  if(!(xml?/(?:xml|text\/plain|application\/octet-stream)/i:/application\/json/i).test(response.headers.get('content-type')||''))throw Error('Tipo de respuesta incorrecto');
+  if(Number(response.headers.get('content-length')||0)>maxBytes)throw Error('Respuesta demasiado grande');
+  if(!response.body)throw Error('Respuesta vacía');
+  const reader=response.body.getReader(),chunks=[];let size=0;
+  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>Math.min(maxBytes,xml?8e6:maxBytes))throw Error('Respuesta demasiado grande');chunks.push(value);}}
+  catch(e){await reader.cancel().catch(()=>{});throw e;}finally{reader.releaseLock();}
+  const bytes=new Uint8Array(size);let pos=0;for(const chunk of chunks){bytes.set(chunk,pos);pos+=chunk.length;}const decoded=new TextDecoder().decode(bytes);const data=xml?decoded:JSON.parse(decoded);
+  if(cache.size>=8)cache.delete(cache.keys().next().value);
+  cache.set(url,{until:Date.now()+3600000,value:data});return data;
+ }
+ function get(url){const result=queue.then(()=>request(url));queue=result.catch(()=>{});return result;}
+ return {instance:report=>{const url=report?.url;if(typeof url!=='string'||!/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/\d+\/\d{18}\/[A-Za-z0-9_.-]+\.htm[l]?$/.test(url))throw Error('Invalid source');return get(url.replace(/\.(htm[l]?)$/,'_$1.xml'));},tickers:()=>get('https://www.sec.gov/files/company_tickers.json'),submissions:cik=>get(BASE+'/submissions/CIK'+canonicalCik(cik)+'.json'),facts:cik=>get(BASE+'/api/xbrl/companyfacts/CIK'+canonicalCik(cik)+'.json')};
+}
+
+
+
+// Conservative extraction from the SEC's extracted XML instance (not Company Facts).
+// Only a single standardized axis, exact reporting context, consolidated reconciliation.
+function extractSegments(xml,report,total){
+ const empty={end:report.end,accession:report.accession,items:[],reason:'No reconciled breakdown'};
+ if(typeof xml!=='string'||xml.length>8e6||/<!DOCTYPE|<!ENTITY/i.test(xml)||!Number.isFinite(total)||total<=0)return empty;
+ const attr=(s,k)=>new RegExp('(?:^|\\s)'+k+'\\s*=\\s*["\\x27]([^"\\x27]+)["\\x27]').exec(s)?.[1];
+ const root=/<(?:[\w.-]+:)?xbrl\b([^>]*)>/i.exec(xml)?.[1]||'';
+ const ns={};for(const m of root.matchAll(/xmlns:([\w.-]+)=["']([^"']+)["']/g))ns[m[1]]=m[2];
+ const gaap=p=>/^https?:\/\/fasb\.org\/us-gaap\/\d{4}/.test(ns[p]||'');
+ const context=new Map(),units=new Set();
+ for(const m of xml.matchAll(/<((?:[\w.-]+:)?unit)\b([^>]*)>([\s\S]*?)<\/\1\s*>/g)){
+  const measures=[...m[3].matchAll(/<(?:[\w.-]+:)?measure\b[^>]*>\s*([\w.-]+):USD\s*<\/(?:[\w.-]+:)?measure>/g)];
+  if(measures.length===1&&/iso4217/i.test(ns[measures[0][1]]||'')&&!/<(?:[\w.-]+:)?divide\b/.test(m[3]))units.add(attr(m[2],'id'));
+ }
+ for(const m of xml.matchAll(/<((?:[\w.-]+:)?context)\b([^>]*)>([\s\S]*?)<\/\1\s*>/g)){
+  const id=attr(m[2],'id'),x=m[3],get=k=>new RegExp('<(?:[\\w.-]+:)?'+k+'\\b[^>]*>\\s*([^<]+)\\s*</').exec(x)?.[1]?.trim();
+  const start=get('startDate'),end=get('endDate'),entity=get('identifier');
+  if(!id||end!==report.end||!start||!entity||entity.replace(/^0+/,'')!==String(report.cik).replace(/^0+/,'')||Math.abs((Date.parse(end)-Date.parse(start))/86400000-365)>15||/<(?:[\w.-]+:)?typedMember\b/.test(x))continue;
+  const members=[...x.matchAll(/<(?:[\w.-]+:)?explicitMember\b([^>]*)>\s*([\w.-]+:[\w.-]+)\s*<\/(?:[\w.-]+:)?explicitMember>/g)];
+  if(members.length!==1)continue;
+  const axis=attr(members[0][1],'dimension')||'', [prefix,key]=axis.split(':');
+  if(!gaap(prefix)||!['StatementBusinessSegmentsAxis','ProductOrServiceAxis','StatementGeographicalAxis','GeographicalAxis'].includes(key))continue;
+  const member=members[0][2];if(!ns[member.split(':')[0]])continue;
+  context.set(id,{axis:key,member,start});
+ }
+ const groups=new Map();
+ for(const m of xml.matchAll(/<([\w.-]+):(Revenues|RevenueFromContractWithCustomerExcludingAssessedTax|SalesRevenueNet)\b([^>]*)>\s*(-?\d+(?:\.\d+)?)\s*<\/\1:\2\s*>/g)){
+  if(!gaap(m[1]))continue;
+  const c=context.get(attr(m[3],'contextRef')),u=attr(m[3],'unitRef');if(!c||!units.has(u))continue;
+  const v=Number(m[4])/1e6;if(!Number.isFinite(v)||v<0)continue;
+  const k=c.axis+'|'+m[2]+'|'+c.start;let g=groups.get(k);if(!g){g={axis:c.axis,tag:m[2],members:new Map(),conflict:false};groups.set(k,g);}
+  if(g.members.has(c.member)&&g.members.get(c.member)!==v)g.conflict=true;else g.members.set(c.member,v);
+ }
+ const ranked=[...groups.values()].filter(g=>!g.conflict&&g.members.size>=2&&g.members.size<=30&&Math.abs([...g.members.values()].reduce((a,b)=>a+b,0)-total)<=0.001).sort((a,b)=>['StatementBusinessSegmentsAxis','ProductOrServiceAxis','StatementGeographicalAxis','GeographicalAxis'].indexOf(a.axis)-['StatementBusinessSegmentsAxis','ProductOrServiceAxis','StatementGeographicalAxis','GeographicalAxis'].indexOf(b.axis));
+ if(!ranked.length)return empty;
+ const g=ranked[0],signature=x=>JSON.stringify([...x.members.entries()].sort());if(ranked.some(x=>x.axis===g.axis&&signature(x)!==signature(g)))return empty;
+ const label=x=>x.split(':').pop().replace(/Member$/,'').replace(/([a-z0-9])([A-Z])/g,'$1 $2').replace(/([A-Z])([A-Z][a-z])/g,'$1 $2').replace(/_/g,' ');
+ return {...empty,reason:null,axis:g.axis,axisLabel:g.axis==='StatementBusinessSegmentsAxis'?'por segmento de negocio':g.axis==='ProductOrServiceAxis'?'por producto o servicio':'geográfico',items:[...g.members].map(([member,value])=>({label:label(member),member,value})).sort((a,b)=>b.value-a.value)};
+}
+
+class InputError extends Error{}
+const normalize=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+function searchCatalog(raw,query){
+ if(typeof query!=='string'||query.length>100||query.trim().length<1)throw new InputError('Introduce un nombre o ticker válido.');
+ const q=normalize(query);
+ const rows=Object.values(raw||{}).filter(r=>r&&typeof r.ticker==='string'&&typeof r.title==='string'&&/^\d{1,10}$/.test(String(r.cik_str))&&Number(r.cik_str)>0);
+ const results=rows.filter(r=>normalize(r.ticker).includes(q)||normalize(r.title).includes(q)).map(r=>({ticker:r.ticker,name:r.title,cik:canonicalCik(r.cik_str),rank:normalize(r.ticker)===q?0:normalize(r.title)===q?1:normalize(r.ticker).startsWith(q)?2:3}));
+ return results.sort((a,b)=>a.rank-b.rank||a.ticker.localeCompare(b.ticker)).slice(0,20).map(({rank,...r})=>r);
+}
+function checkedCik(s){try{return canonicalCik(s)}catch{throw new InputError('CIK inválido.');}}
+function createService(client){
+ return async function dispatch(params){
+  if(!params||typeof params!=='object')throw new InputError('Consulta inválida.');
+  const action=params.action;
+  const allowed={search:['action','q'],catalog:['action'],segments:['action','cik'],reports:['action','cik'],scanner:['action','cik'],import:['action','cik','accession','calculator']};
+  if(!Object.hasOwn(allowed,action)||Object.keys(params).some(k=>!allowed[action].includes(k)))throw new InputError('Consulta inválida.');
+  if(action==='catalog'){const raw=await client.tickers();return {companies:Object.values(raw||{}).filter(r=>r&&typeof r.ticker==='string'&&typeof r.title==='string'&&/^\d{1,10}$/.test(String(r.cik_str))&&Number(r.cik_str)>0).map(r=>({ticker:r.ticker,name:r.title,cik:canonicalCik(r.cik_str)}))};}
+  if(action==='search'){
+   if(typeof params.q!=='string'||!params.q.trim()||params.q.length>100)throw new InputError('Introduce un nombre o ticker válido.');
+   return {companies:searchCatalog(await client.tickers(),params.q)};
+  }
+  const cik=checkedCik(params.cik);
+  if(action==='import'&&(!['roic','ebitda'].includes(params.calculator)||typeof params.accession!=='string'||!/^\d{10}-\d{2}-\d{6}$/.test(params.accession)))throw new InputError('Selecciona calculadora e informe válidos.');
+  const sub=await client.submissions(cik);
+  if(checkedCik(sub?.cik)!==cik)throw Error('Identidad SEC inconsistente.');
+  if(action==='scanner'||action==='segments'){const profile=buildAnnual(sub,await client.facts(cik));if(action==='scanner')return profile;const latest=profile.years[0];if(profile.eligibility!=='eligible'||!latest?.report)return {items:[],reason:'Datos principales pendientes'};return extractSegments(await client.instance(latest.report),latest.report,latest.fields.revenue.value);}
+  if(action==='reports')return {cik,name:sub.name,reports:reports(sub).filter(r=>r.form==='10-K').slice(0,20).map(r=>chooseReport(sub,r.accession))};
+  try{chooseReport(sub,params.accession)}catch{throw new InputError('El informe no corresponde a la empresa seleccionada.');}
+  const facts=await client.facts(cik);
+  const result=extract(params.calculator,sub,facts,params.accession);
+  for(const field of Object.values(result.fields)){if(field.candidates)field.candidates=field.candidates.slice(0,5);}
+  return result;
+ };
+}
+
+
+const ORIGIN='https://deploy-preview-7--fabulous-tulumba-30323b.netlify.app';
+const API=Deno.env.get('SUPABASE_URL'),PUBLIC=Deno.env.get('SUPABASE_ANON_KEY'),SERVER=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+const cors={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info','Vary':'Origin','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
+const respond=(status,body)=>new Response(JSON.stringify(body),{status,headers:{...cors,'Content-Type':'application/json; charset=utf-8'}});
+async function reserve(){for(let attempt=0;attempt<2;attempt++){const res=await fetch(API+'/rest/v1/rpc/sec_reserve_request_v2',{method:'POST',headers:{apikey:SERVER,Authorization:'Bearer '+SERVER,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(3000),redirect:'error'});if(!res.ok)throw Error('quota_unavailable');const state=await res.json();if(state==='ok')return;if(state==='daily_limit')throw Error('daily_limit');if(state!=='busy')throw Error('quota_unavailable');if(attempt===0)await sleep(1200);}throw Error('busy');}
+const dispatch=createService(createClient({beforeRequest:reserve,timeout:12000}));
+Deno.serve(async req=>{
+ if(req.headers.get('origin')!==ORIGIN)return respond(403,{code:'preview_only'});
+ if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
+ if(req.method!=='POST')return respond(405,{code:'method'});
+ if(!API||!PUBLIC||!SERVER)return respond(503,{code:'configuration'});
+ const auth=req.headers.get('authorization')||'';
+ if(!/^Bearer [^\s]+$/.test(auth)||auth.length>4096)return respond(401,{code:'session_required'});
+ try{
+ const authRes=await fetch(API+'/auth/v1/user',{headers:{apikey:PUBLIC,Authorization:auth},signal:AbortSignal.timeout(8000)});
+ if(!authRes.ok)return respond(authRes.status===401||authRes.status===403?401:503,{code:'session_validation'});
+ const user=await authRes.json();
+ if(!user.email_confirmed_at||user.is_anonymous!==false||! /^[0-9a-f-]{36}$/i.test(user.id||''))return respond(403,{code:'verified_account_required'});
+ const url=new URL(API+'/rest/v1/account_consent_preview');url.searchParams.set('user_id','eq.'+user.id);url.searchParams.set('select','user_id');url.searchParams.set('limit','2');
+ const check=await fetch(url,{headers:{apikey:SERVER,Authorization:'Bearer '+SERVER},signal:AbortSignal.timeout(5000)});
+ if(!check.ok)return respond(503,{code:'allowlist_unavailable'});const allowed=await check.json();
+ if(!Array.isArray(allowed)||allowed.length!==1||allowed[0].user_id!==user.id)return respond(403,{code:'test_account_only'});
+ if(!req.headers.get('content-type')?.toLowerCase().startsWith('application/json'))return respond(415,{code:'json_required'});
+ if(Number(req.headers.get('content-length')||0)>1024)return respond(413,{code:'too_large'});
+ const raw=await req.text();if(raw.length>1024)return respond(413,{code:'too_large'});
+ let params;try{params=JSON.parse(raw)}catch{return respond(400,{code:'invalid_json'})}
+ if(!params||typeof params!=='object'||Array.isArray(params)||!['search','catalog','scanner','segments'].includes(params.action))return respond(400,{code:'invalid_action'});
+ const data=await dispatch(params);return respond(200,{data,source:'SEC EDGAR',mode:'live-preview'});
+ }catch(e){if(e instanceof InputError)return respond(400,{code:'invalid_input'});if(['daily_limit','busy'].includes(e?.message))return respond(429,{code:e.message});return respond(503,{code:'sec_unavailable'});}
+});

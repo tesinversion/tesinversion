@@ -1,0 +1,103 @@
+// F06.3 — auditoría de navegador reproducible, sin credenciales ni datos de usuarios.
+const {chromium}=require('playwright');
+const fs=require('node:fs');
+const path=require('node:path');
+const axe=require.resolve('axe-core/axe.min.js');
+const root='http://127.0.0.1:8765';
+const routes=['/','/diccionario/','/calculadoras/','/calculadoras/roic/','/calculadoras/ebitda/','/calculadoras/posicion-financiera/','/calculadoras/beneficio-neto/','/calculadoras/cagr/','/calculadoras/working-capital/','/roic/','/wacc/','/dcf/','/flujo-de-caja-libre/','/margen-de-seguridad/','/contacto/','/cuenta/'];
+const widths=[320,390,768,1440],report={views:[],functional:[],issues:[]};
+const output='ux-audit';fs.mkdirSync(output,{recursive:true});
+(async()=>{
+const browser=await chromium.launch({headless:true});
+for(const width of widths){
+ const context=await browser.newContext({viewport:{width,height:width<768?844:1000},reducedMotion:'reduce'});
+ // Avoid sending analytics or user context to external origins. This also makes the local check deterministic.
+ await context.route('**/*',route=>route.request().url().startsWith(root)?route.continue():route.abort());
+ for(const route of routes){
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  try{
+   const res=await page.goto(root+route,{waitUntil:'domcontentloaded',timeout:20000});
+   await page.waitForTimeout(150);
+   const audit=async(view)=>{
+    const dimensions=await page.evaluate(()=>{
+     const w=document.documentElement.clientWidth;
+     return {width:w,scrollWidth:document.documentElement.scrollWidth,headerCount:document.querySelectorAll('.ai-site-header').length,footerCount:document.querySelectorAll('footer').length,offenders:[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&r.right>w+2&&s.position!=='fixed'&&s.visibility!=='hidden'&&s.display!=='none'}).slice(0,8).map(e=>({tag:e.tagName,cls:String(e.className).slice(0,80),width:Math.round(e.getBoundingClientRect().width)}))};
+    });
+    await page.addScriptTag({path:axe});
+    const ax=await page.evaluate(async()=>{const r=await window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}});return r.violations.map(v=>({id:v.id,impact:v.impact,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary})).slice(0,12),count:v.nodes.length}))});
+    const item={route,width,view,status:res.status(),dimensions,errors:[...errors],accessibility:ax};report.views.push(item);
+    if(res.status()!==200||dimensions.scrollWidth>dimensions.width+2||dimensions.headerCount!==1||dimensions.footerCount!==1||errors.length||ax.length)report.issues.push(item);
+    if(width===390||width===1440){const name=route.replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'inicio';await page.screenshot({path:output+'/'+name+'-'+view+'-'+width+'.png',fullPage:true,timeout:20000});}
+   };
+   await audit('initial');
+   if(route==='/'){
+    const toggle=page.locator('.ai-menu-toggle'),nav=page.locator('.ai-site-nav');
+    const mobile=width<=1050;const visible=await toggle.isVisible();
+    const initialNav=await nav.isVisible();let linksVisible=true,closed=true,active=false;
+    if(mobile){await toggle.click();linksVisible=await nav.isVisible()&&await nav.locator('a[href="/escaner/"]').isVisible();await audit('menu-open');await page.keyboard.press('Escape');closed=!(await nav.isVisible())&&(await toggle.getAttribute('aria-expanded'))==='false';await toggle.click();}
+    await nav.locator('a[href="/#articulos"]').click();
+    await page.waitForFunction(()=>location.hash==='#articulos'&&document.querySelector('.ai-site-nav a[href="/#articulos"]').getAttribute('aria-current')==='location');
+    active=(await nav.locator('a[href="/"]').getAttribute('aria-current'))===null;
+    const result={route,width,headerMobile:mobile,visible:visible===mobile,initialNav:initialNav===!mobile,linksVisible,closed,active,closedAfterLink:!mobile||!(await nav.isVisible())};
+    report.functional.push(result);if(Object.entries(result).filter(([k])=>!['route','width','headerMobile'].includes(k)).some(([,v])=>!v))report.issues.push(result);
+   }
+
+   const logo=await page.locator('.ai-brand img').evaluate(async img=>{try{await img.decode();return img.naturalWidth>0&&img.src.includes('/assets/optimized/');}catch{return false;}});if(!logo)report.issues.push({route,width,error:'Logo optimizado no cargado'});
+   if(route==='/diccionario/'){
+    const portraits=await page.evaluate(async()=>{const urls=Object.values(INVESTOR_PROFILE_IMAGES);return Promise.all(urls.map(async src=>{const im=await loadImage(src);return !!im&&im.naturalWidth>0;}));});if(portraits.length!==6||portraits.some(x=>!x))report.issues.push({route,width,error:'Fotografía no cargada'});
+    await page.evaluate(()=>showApp());await page.waitForTimeout(100);await audit('indice');
+    await page.evaluate(()=>showFormulas());await page.waitForTimeout(100);await audit('formulas');
+    await page.evaluate(()=>showQuiz());await page.waitForTimeout(100);await audit('test');
+    await page.evaluate(()=>showFavorites());await page.waitForTimeout(100);await audit('favoritos');
+    await page.goto(root+'/diccionario/#term=operating-leases');await page.waitForTimeout(400);await audit('termino');
+   }
+   if(route.startsWith('/calculadoras/')&&route!=='/calculadoras/'){
+    const result=page.locator('#resultados .big').first();
+    const initial=await result.innerText();
+    await page.locator('#importTab').click();
+    const picker=page.locator('#pickCsv');
+    const fileChooserPromise=page.waitForEvent('filechooser',{timeout:3000});
+    await picker.click();const chooser=await fileChooserPromise;
+    await chooser.setFiles({name:'invalido.csv',mimeType:'text/csv',buffer:Buffer.from('campo,valor\ninvalido,1\n')});
+    await page.waitForTimeout(100);
+    const invalidPreserved=(await result.innerText())===initial;
+    await page.locator('#clear').click();const clear=(await result.innerText()).trim()==='—';
+    await page.locator('#reset').click();const reset=(await result.innerText())===initial;
+    const mobileJump=width<=720?await page.locator('.ai-mobile-result').isVisible():true;
+    const resultItem={route,width,initial,invalidPreserved,clear,reset,mobileJump};
+    report.functional.push(resultItem);if(!invalidPreserved||!clear||!reset||!mobileJump)report.issues.push(resultItem);
+    if(route==='/calculadoras/roic/'||route==='/calculadoras/ebitda/'){
+     const original=await page.locator('#ebit').inputValue();await page.locator('#secTab').click();
+     await page.locator('#secQuery').fill('Microsoft');await page.locator('#secApply').waitFor({state:'visible'});await page.waitForFunction(()=>!document.getElementById('secApply').disabled);
+     const previewPreserved=(await page.locator('#ebit').inputValue())===original;
+     const previewShown=(await page.locator('#secPreview').count())===0&&(await page.locator('#secApply').innerText())==='Aplicar datos actuales';
+     await page.locator('#secApply').click();const applied=(await page.locator('#ebit').inputValue())==='128528';
+     const missing=await page.locator(route.includes('roic')?'#tax':'#da').inputValue()==='';
+     const compact=(await page.locator('#secStatus').innerText())===''&&!(await page.locator('#secSources').getAttribute('open'))&&(await page.locator('#secApplied').count())===0;
+     await page.locator('#secJump').click();const jump=await page.evaluate(()=>document.activeElement.id)===(route.includes('roic')?'tax':'da');
+     await page.locator('#ebit').fill('123');await page.locator('#secSources summary').click();const manual=await page.locator('#secFields').innerText();
+     await page.locator('[data-field="ebit"]').click();const restored=(await page.locator('#ebit').inputValue())==='128528';
+     const summaryShown=(await page.locator('#secSummary').innerText()).includes('Pendientes');
+     const populated=route.includes('roic')?(await page.locator('#short').inputValue())==='2999'&&(await page.locator('#long').inputValue())==='40152'&&(await page.locator('#invest').inputValue())===''&&(await page.locator('#leaseShort').count())===0:(await page.locator('#revenue').inputValue())==='281724';
+     await audit('sec');
+     await page.locator('#secUndo').click();const undone=(await page.locator('#ebit').inputValue())===original;
+     await page.locator('#secApply').click();
+     await page.locator('#year').fill('2024');const invalidated=(await page.locator('#secFields li').count())===0;
+     await page.locator('#reset').click();await page.locator('#manualTab').click();
+     const check={route,width,previewPreserved,previewShown,applied,missing,summaryShown,populated,undone,compact,jump,manual:manual.includes('Editado manualmente'),restored,invalidated};
+     report.functional.push(check);if(Object.entries(check).filter(([k])=>!['route','width'].includes(k)).some(([,v])=>!v))report.issues.push(check);
+    }
+
+   }
+  }catch(e){report.issues.push({route,width,error:String(e),errors});}
+  await page.close();
+ }
+ await context.close();
+}
+await browser.close();
+fs.writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2));
+console.log('VIEWS '+report.views.length+' FUNCTIONAL '+report.functional.length+' ISSUES '+report.issues.length);
+for(const issue of report.issues)console.log(JSON.stringify(issue));
+if(report.issues.length)process.exitCode=1;
+})().catch(e=>{console.error(e);process.exitCode=1});

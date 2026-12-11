@@ -1,0 +1,517 @@
+{
+  "source": "SEC EDGAR",
+  "retrieved": "2026-12-10",
+  "run": 48624129703,
+  "companies": [
+    {
+      "ticker": "AAPL",
+      "roic": {
+        "calculator": "roic",
+        "company": "Apple Inc.",
+        "report": {
+          "form": "10-K",
+          "accession": "0000320193-25-000079",
+          "end": "2025-09-27",
+          "filed": "2025-10-31",
+          "document": "aapl-20250927.htm",
+          "cik": "320193",
+          "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm",
+          "amendments": []
+        },
+        "unit": "USD",
+        "scale": "millones",
+        "fields": {
+          "ebit": {
+            "state": "imported",
+            "value": 133050,
+            "original": 133050,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm",
+            "tag": "OperatingIncomeLoss",
+            "start": "2024-09-29",
+            "end": "2025-09-27",
+            "accession": "0000320193-25-000079"
+          },
+          "equity": {
+            "state": "imported",
+            "value": 73733,
+            "original": 73733,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm",
+            "tag": "StockholdersEquity",
+            "start": null,
+            "end": "2025-09-27",
+            "accession": "0000320193-25-000079"
+          },
+          "short": {
+            "state": "review",
+            "value": null,
+            "reason": "Verificar deuda corriente total, incluidos vencimientos y papel comercial sin duplicaciones.",
+            "candidates": []
+          },
+          "long": {
+            "state": "review",
+            "value": null,
+            "reason": "Verificar deuda financiera no corriente y arrendamientos financieros sin duplicaciones.",
+            "candidates": []
+          },
+          "leaseShort": {
+            "state": "imported",
+            "value": 1579,
+            "original": 1579,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm",
+            "tag": "OperatingLeaseLiabilityCurrent",
+            "start": null,
+            "end": "2025-09-27",
+            "accession": "0000320193-25-000079"
+          },
+          "leaseLong": {
+            "state": "imported",
+            "value": 10911,
+            "original": 10911,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm",
+            "tag": "OperatingLeaseLiabilityNoncurrent",
+            "start": null,
+            "end": "2025-09-27",
+            "accession": "0000320193-25-000079"
+          },
+          "invest": {
+            "state": "imported",
+            "value": 18763,
+            "original": 18763,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm",
+            "tag": "MarketableSecuritiesCurrent",
+            "start": null,
+            "end": "2025-09-27",
+            "accession": "0000320193-25-000079"
+          },
+          "cash": {
+            "state": "imported",
+            "value": 35934,
+            "original": 35934,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm",
+            "tag": "CashAndCashEquivalentsAtCarryingValue",
+            "start": null,
+            "end": "2025-09-27",
+            "accession": "0000320193-25-000079"
+          },
+          "tax": {
+            "state": "review",
+            "value": null,
+            "reason": "Tasa impositiva operativa: supuesto del usuario.",
+            "candidates": []
+          }
+        }
+      },
+      "ebitda": {
+        "calculator": "ebitda",
+        "company": "Apple Inc.",
+        "report": {
+          "form": "10-K",
+          "accession": "0000320193-25-000079",
+          "end": "2025-09-27",
+          "filed": "2025-10-31",
+          "document": "aapl-20250927.htm",
+          "cik": "320193",
+          "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm",
+          "amendments": []
+        },
+        "unit": "USD",
+        "scale": "millones",
+        "fields": {
+          "revenue": {
+            "state": "imported",
+            "value": 416161,
+            "original": 416161,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm",
+            "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+            "start": "2024-09-29",
+            "end": "2025-09-27",
+            "accession": "0000320193-25-000079"
+          },
+          "ebit": {
+            "state": "imported",
+            "value": 133050,
+            "original": 133050,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm",
+            "tag": "OperatingIncomeLoss",
+            "start": "2024-09-29",
+            "end": "2025-09-27",
+            "accession": "0000320193-25-000079"
+          },
+          "da": {
+            "state": "imported",
+            "value": 11698,
+            "original": 11698,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm",
+            "tag": "DepreciationDepletionAndAmortization",
+            "start": "2024-09-29",
+            "end": "2025-09-27",
+            "accession": "0000320193-25-000079"
+          }
+        }
+      }
+    },
+    {
+      "ticker": "MSFT",
+      "roic": {
+        "calculator": "roic",
+        "company": "MICROSOFT CORP",
+        "report": {
+          "form": "10-K",
+          "accession": "0000950170-25-100235",
+          "end": "2025-06-30",
+          "filed": "2025-07-30",
+          "document": "msft-20250630.htm",
+          "cik": "789019",
+          "url": "https://www.sec.gov/Archives/edgar/data/789019/000095017025100235/msft-20250630.htm",
+          "amendments": []
+        },
+        "unit": "USD",
+        "scale": "millones",
+        "fields": {
+          "ebit": {
+            "state": "imported",
+            "value": 128528,
+            "original": 128528,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/789019/000095017025100235/msft-20250630.htm",
+            "tag": "OperatingIncomeLoss",
+            "start": "2024-07-01",
+            "end": "2025-06-30",
+            "accession": "0000950170-25-100235"
+          },
+          "equity": {
+            "state": "imported",
+            "value": 343479,
+            "original": 343479,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/789019/000095017025100235/msft-20250630.htm",
+            "tag": "StockholdersEquity",
+            "start": null,
+            "end": "2025-06-30",
+            "accession": "0000950170-25-100235"
+          },
+          "short": {
+            "state": "imported",
+            "origin": "filing_review",
+            "value": 6171,
+            "original": 6171,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/789019/000095017025100235/msft-20250630.htm",
+            "tag": "Balance + notas de deuda y arrendamientos",
+            "end": "2025-06-30",
+            "accession": "0000950170-25-100235",
+            "reason": "0 deuda a corto plazo + 2.999 vencimientos de deuda a largo plazo + 3.172 arrendamientos financieros corrientes."
+          },
+          "long": {
+            "state": "imported",
+            "origin": "filing_review",
+            "value": 83152,
+            "original": 83152,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/789019/000095017025100235/msft-20250630.htm",
+            "tag": "Balance + nota de arrendamientos",
+            "end": "2025-06-30",
+            "accession": "0000950170-25-100235",
+            "reason": "40.152 deuda a largo plazo + 43.000 arrendamientos financieros no corrientes."
+          },
+          "leaseShort": {
+            "state": "imported",
+            "origin": "filing_review",
+            "value": 5424,
+            "original": 5424,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/789019/000095017025100235/msft-20250630.htm",
+            "tag": "Nota de arrendamientos operativos",
+            "end": "2025-06-30",
+            "accession": "0000950170-25-100235",
+            "reason": "Pasivos corrientes de arrendamiento operativo incluidos en otros pasivos corrientes."
+          },
+          "leaseLong": {
+            "state": "imported",
+            "value": 17437,
+            "original": 17437,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/789019/000095017025100235/msft-20250630.htm",
+            "tag": "OperatingLeaseLiabilityNoncurrent",
+            "start": null,
+            "end": "2025-06-30",
+            "accession": "0000950170-25-100235"
+          },
+          "invest": {
+            "state": "imported",
+            "value": 64323,
+            "original": 64323,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/789019/000095017025100235/msft-20250630.htm",
+            "tag": "ShortTermInvestments",
+            "start": null,
+            "end": "2025-06-30",
+            "accession": "0000950170-25-100235"
+          },
+          "cash": {
+            "state": "imported",
+            "value": 30242,
+            "original": 30242,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/789019/000095017025100235/msft-20250630.htm",
+            "tag": "CashAndCashEquivalentsAtCarryingValue",
+            "start": null,
+            "end": "2025-06-30",
+            "accession": "0000950170-25-100235"
+          },
+          "tax": {
+            "state": "review",
+            "value": null,
+            "reason": "Tasa impositiva operativa: supuesto del usuario.",
+            "candidates": []
+          }
+        }
+      },
+      "ebitda": {
+        "calculator": "ebitda",
+        "company": "MICROSOFT CORP",
+        "report": {
+          "form": "10-K",
+          "accession": "0000950170-25-100235",
+          "end": "2025-06-30",
+          "filed": "2025-07-30",
+          "document": "msft-20250630.htm",
+          "cik": "789019",
+          "url": "https://www.sec.gov/Archives/edgar/data/789019/000095017025100235/msft-20250630.htm",
+          "amendments": []
+        },
+        "unit": "USD",
+        "scale": "millones",
+        "fields": {
+          "revenue": {
+            "state": "imported",
+            "value": 281724,
+            "original": 281724,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/789019/000095017025100235/msft-20250630.htm",
+            "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+            "start": "2024-07-01",
+            "end": "2025-06-30",
+            "accession": "0000950170-25-100235"
+          },
+          "ebit": {
+            "state": "imported",
+            "value": 128528,
+            "original": 128528,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/789019/000095017025100235/msft-20250630.htm",
+            "tag": "OperatingIncomeLoss",
+            "start": "2024-07-01",
+            "end": "2025-06-30",
+            "accession": "0000950170-25-100235"
+          },
+          "da": {
+            "state": "review",
+            "value": null,
+            "reason": "El flujo de caja agrupa depreciación, amortización y otros (34.153). Las notas informan depreciación de 22.000 y amortización de intangibles de 6.000 millones, cifras redondeadas. Revisa el informe antes de elegir el importe.",
+            "candidates": [],
+            "suggestion": {
+              "value": 28000,
+              "description": "22.000 depreciación + 6.000 amortización de intangibles; aproximación a partir de cifras redondeadas de las notas. No incluye automáticamente otras amortizaciones.",
+              "source": "https://www.sec.gov/Archives/edgar/data/789019/000095017025100235/msft-20250630.htm"
+            }
+          }
+        }
+      }
+    },
+    {
+      "ticker": "META",
+      "roic": {
+        "calculator": "roic",
+        "company": "Meta Platforms, Inc.",
+        "report": {
+          "form": "10-K",
+          "accession": "0001628280-26-003942",
+          "end": "2025-12-31",
+          "filed": "2026-01-29",
+          "document": "meta-20251231.htm",
+          "cik": "1326801",
+          "url": "https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm",
+          "amendments": []
+        },
+        "unit": "USD",
+        "scale": "millones",
+        "fields": {
+          "ebit": {
+            "state": "imported",
+            "value": 83276,
+            "original": 83276,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm",
+            "tag": "OperatingIncomeLoss",
+            "start": "2025-01-01",
+            "end": "2025-12-31",
+            "accession": "0001628280-26-003942"
+          },
+          "equity": {
+            "state": "imported",
+            "value": 217243,
+            "original": 217243,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm",
+            "tag": "StockholdersEquity",
+            "start": null,
+            "end": "2025-12-31",
+            "accession": "0001628280-26-003942"
+          },
+          "short": {
+            "state": "review",
+            "value": null,
+            "reason": "Verificar deuda corriente total, incluidos vencimientos y papel comercial sin duplicaciones.",
+            "candidates": []
+          },
+          "long": {
+            "state": "review",
+            "value": null,
+            "reason": "Verificar deuda financiera no corriente y arrendamientos financieros sin duplicaciones.",
+            "candidates": []
+          },
+          "leaseShort": {
+            "state": "imported",
+            "value": 2213,
+            "original": 2213,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm",
+            "tag": "OperatingLeaseLiabilityCurrent",
+            "start": null,
+            "end": "2025-12-31",
+            "accession": "0001628280-26-003942"
+          },
+          "leaseLong": {
+            "state": "imported",
+            "value": 22940,
+            "original": 22940,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm",
+            "tag": "OperatingLeaseLiabilityNoncurrent",
+            "start": null,
+            "end": "2025-12-31",
+            "accession": "0001628280-26-003942"
+          },
+          "invest": {
+            "state": "imported",
+            "value": 45719,
+            "original": 45719,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm",
+            "tag": "MarketableSecuritiesCurrent",
+            "start": null,
+            "end": "2025-12-31",
+            "accession": "0001628280-26-003942"
+          },
+          "cash": {
+            "state": "imported",
+            "value": 35873,
+            "original": 35873,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm",
+            "tag": "CashAndCashEquivalentsAtCarryingValue",
+            "start": null,
+            "end": "2025-12-31",
+            "accession": "0001628280-26-003942"
+          },
+          "tax": {
+            "state": "review",
+            "value": null,
+            "reason": "Tasa impositiva operativa: supuesto del usuario.",
+            "candidates": []
+          }
+        }
+      },
+      "ebitda": {
+        "calculator": "ebitda",
+        "company": "Meta Platforms, Inc.",
+        "report": {
+          "form": "10-K",
+          "accession": "0001628280-26-003942",
+          "end": "2025-12-31",
+          "filed": "2026-01-29",
+          "document": "meta-20251231.htm",
+          "cik": "1326801",
+          "url": "https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm",
+          "amendments": []
+        },
+        "unit": "USD",
+        "scale": "millones",
+        "fields": {
+          "revenue": {
+            "state": "imported",
+            "value": 200966,
+            "original": 200966,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm",
+            "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+            "start": "2025-01-01",
+            "end": "2025-12-31",
+            "accession": "0001628280-26-003942"
+          },
+          "ebit": {
+            "state": "imported",
+            "value": 83276,
+            "original": 83276,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm",
+            "tag": "OperatingIncomeLoss",
+            "start": "2025-01-01",
+            "end": "2025-12-31",
+            "accession": "0001628280-26-003942"
+          },
+          "da": {
+            "state": "imported",
+            "value": 18616,
+            "original": 18616,
+            "unit": "USD",
+            "scale": "millones",
+            "source": "https://www.sec.gov/Archives/edgar/data/1326801/000162828026003942/meta-20251231.htm",
+            "tag": "DepreciationDepletionAndAmortization",
+            "start": "2025-01-01",
+            "end": "2025-12-31",
+            "accession": "0001628280-26-003942"
+          }
+        }
+      }
+    }
+  ],
+  "supplementsReviewed": "2026-12-10"
+}

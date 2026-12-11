@@ -1,0 +1,31 @@
+/* SEC pilot panel, inherits approved calculator palette. */
+body .ai-sec-panel{margin:12px 0 20px;padding:16px;border:1px solid var(--ai-border);border-radius:12px;background:var(--ai-paper);color:var(--ai-ink)}
+body .ai-sec-panel[hidden],body #secTab[hidden]{display:none!important}
+body .ai-sec-panel h3{margin:0 0 8px}
+body .ai-sec-panel p,body .ai-sec-panel small{color:var(--ai-muted);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+body .ai-sec-panel label{display:block;margin-top:12px}
+body .ai-sec-panel input,body .ai-sec-panel select{width:100%;max-width:100%;margin:5px 0 8px;box-sizing:border-box}
+body .ai-sec-panel a{color:var(--ai-dictionary-dark);text-decoration:underline;overflow-wrap:anywhere}
+body .ai-sec-panel button{max-width:100%;white-space:normal}
+body .ai-sec-panel .ai-sec-field{display:grid;gap:4px;padding:10px 0;border-top:1px solid var(--ai-border);list-style:none;min-width:0}
+body .ai-sec-panel ul{padding:0;margin:0}
+body .ai-sec-panel .ai-sec-state{font-size:12px;color:var(--ai-muted)}
+body .ai-sec-panel .ai-sec-restore{justify-self:start;font-size:12px}
+body .ai-sec-panel button:disabled{opacity:1;background:var(--ai-bg);color:var(--ai-muted)}
+
+body .ai-sec-marker{display:block;grid-column:1/-1;font-size:12px!important;line-height:1.45;margin-top:4px;color:var(--ai-muted)}
+body .ai-sec-marker[data-state="review"]{color:#875415;font-weight:600}
+body input[data-sec-state="review"]{outline:1px solid #aa772f;outline-offset:1px}
+body .ai-sec-summary{margin:8px 0;padding:12px;border:1px solid var(--ai-border);border-radius:8px;color:var(--ai-ink);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+body #secJump[hidden],body #secUndo[hidden],body #secSummary[hidden]{display:none!important}
+body .ai-sec-panel .ai-sec-actions{display:flex;flex-wrap:wrap;gap:8px}
+
+body .ai-sec-panel p:empty{display:none}
+body .ai-sec-panel .ai-sec-actions{margin-top:10px}
+body .ai-sec-sources[hidden]{display:none!important}
+body .ai-sec-sources{margin:12px 0;border:1px solid var(--ai-border);padding:10px 12px;border-radius:8px;color:var(--ai-ink)}
+body .ai-sec-sources summary{cursor:pointer;font-weight:600;line-height:1.5;padding:5px 0}
+body .ai-sec-sources ul{padding:0;margin:8px 0 0;list-style:none}
+body .ai-sec-sources .ai-sec-field{display:grid;gap:5px;padding:10px 0;border-top:1px solid var(--ai-border);min-width:0;overflow-wrap:anywhere}
+body .ai-sec-sources .ai-sec-restore{justify-self:start}
+body .ai-sec-sources small,body .ai-sec-sources .ai-sec-state{font-size:12px;color:var(--ai-muted)}

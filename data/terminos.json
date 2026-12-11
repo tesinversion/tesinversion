@@ -544,8 +544,8 @@
     ],
     "cat": "estados",
     "formula": "Working Capital = Inventarios + Cuentas por cobrar − Cuentas por pagar\n% WC / Ventas = (Working Capital / Ventas) × 100",
-    "definition": "El capital de trabajo es la diferencia entre los activos corrientes y los pasivos corrientes de una empresa. Mide la capacidad de la empresa para cubrir sus obligaciones de corto plazo con los recursos que tiene disponibles en el corto plazo. Un capital de trabajo positivo indica que la empresa puede cumplir sus compromisos inmediatos sin problemas. Uno negativo puede señalar presión financiera, aunque no siempre es algo negativo si forma parte del modelo de negocio. Algunas empresas operan intencionalmente con capital de trabajo negativo como una ventaja operativa.",
-    "example": "Una empresa tiene $1.000 en activos corrientes y $800 en pasivos corrientes, su capital de trabajo es $200. En cambio, empresas como Amazon pueden tener capital de trabajo negativo porque cobran al cliente inmediatamente, pero pagan a sus proveedores semanas después."
+    "definition": "El capital de trabajo o fondo de maniobra contable es la diferencia entre activos corrientes y pasivos corrientes. Ayuda a evaluar la liquidez de corto plazo, aunque un saldo positivo no garantiza que la empresa pueda pagar todas sus obligaciones a tiempo. En análisis fundamental también utilizamos el capital de trabajo operativo comercial, que mide los recursos comprometidos en inventarios y cuentas por cobrar después de descontar las cuentas por pagar a proveedores. Las fórmulas de esta entrada corresponden a esa segunda definición, más acotada. El saldo puede ser negativo cuando el crédito de los proveedores supera inventarios y cobros pendientes. Esto puede ser una ventaja operativa, pero también puede indicar presión sobre los pagos. Compara el porcentaje sobre ventas anuales con el sector y su evolución.",
+    "example": "Una empresa tiene 1.000 en activos corrientes y 800 en pasivos corrientes: su fondo de maniobra contable es 200. Si sus inventarios son 120, cuentas por cobrar comerciales 80 y cuentas por pagar a proveedores 150, su capital de trabajo operativo comercial es 50. Con ventas anuales de 500, el capital de trabajo operativo representa el 10% de sus ventas."
   },
   {
     "id": "opex",
@@ -2369,5 +2369,36 @@
     "formula": "LTV/CAC = Valor de vida del cliente / Costo de adquisición del cliente",
     "definition": "La economía por unidad, o Unit Economics, consiste en analizar los ingresos y costos asociados a la unidad básica de un negocio para determinar si cada nuevo cliente, pedido o suscripción genera valor económico. La unidad analizada depende del modelo de negocio: en Netflix, la unidad puede ser un suscriptor; en Uber, un usuario o un viaje; en Amazon, un pedido; y en un SaaS, un cliente. El objetivo es responder una pregunta fundamental: si la empresa gana dinero cada vez que incorpora un nuevo cliente o pierde dinero con cada uno de ellos. Las dos métricas más utilizadas son CAC, que mide el costo de adquirir un cliente, y LTV, que mide el beneficio económico total que generará ese cliente durante toda su relación con la empresa. La relación entre ambas suele expresarse mediante el ratio LTV/CAC. \n\n En términos generales, más de 3x suele considerarse saludable, cerca de 1x indica que la empresa apenas recupera lo que gasta para captar clientes, y menos de 1x significa que pierde dinero con cada cliente adquirido. Las unit economics permiten distinguir entre una empresa que está invirtiendo para crecer y una empresa cuyo modelo de negocio tiene problemas estructurales.",
     "example": "Imagina una empresa SaaS que gasta $100 en marketing y ventas para adquirir un nuevo cliente. Si ese cliente genera $300 de valor económico neto durante toda su relación con la empresa, el LTV/CAC sería 3x. Eso significa que por cada dólar invertido en adquirir clientes, la empresa espera recuperar tres dólares de valor. Pero si el LTV fuera solo $80 y el CAC $100, la empresa estaría perdiendo dinero con cada nuevo cliente adquirido. Este ejemplo muestra por qué no basta con crecer rápido: el crecimiento solo crea valor si cada nueva unidad del negocio tiene una economía atractiva."
+  },
+  {
+    "id": "operating-leases",
+    "es": "Arrendamientos operativos",
+    "en": "Operating Leases",
+    "aliases": [
+      "Operating lease",
+      "Operating lease liabilities",
+      "Current operating lease liabilities",
+      "Non-current operating lease liabilities",
+      "Alquiler operativo"
+    ],
+    "cat": "capital",
+    "formula": null,
+    "definition": "Son contratos que permiten a una empresa utilizar un activo, como un local comercial, una oficina o un vehículo, a cambio de pagos durante un plazo determinado. Bajo US GAAP (ASC 842), los arrendamientos operativos y financieros se distinguen por su clasificación contable. Por lo general, el arrendatario reconoce un activo por derecho de uso y un pasivo por arrendamiento operativo, aunque el gasto se presenta normalmente como un único costo de arrendamiento. El pasivo representa el valor presente de los pagos pendientes incluidos en su medición. Para analizar la posición financiera puedes comparar la deuda neta con y sin este pasivo, sin duplicarlo. Bajo IFRS 16, el arrendatario utiliza generalmente un modelo único de contabilización, por lo que la separación no siempre aparece en el balance.",
+    "example": "Una cadena de tiendas tiene pasivos por arrendamientos operativos de 20 millones a corto plazo y 80 millones a largo plazo. Si quieres incorporar esos compromisos a la deuda en un análisis de valoración, puedes añadir 100 millones, siempre que no estén ya incluidos. Usa los saldos del balance, no el gasto anual de alquiler ni los pagos futuros sin descontar."
+  },
+  {
+    "id": "finance-leases",
+    "es": "Arrendamientos financieros",
+    "en": "Finance Leases",
+    "aliases": [
+      "Finance lease",
+      "Financial leases",
+      "Capital leases",
+      "Finance lease liabilities"
+    ],
+    "cat": "capital",
+    "formula": null,
+    "definition": "Un arrendamiento financiero permite utilizar un activo mediante pagos que, económicamente, se parecen a financiar su adquisición. Bajo US GAAP (ASC 842), se clasifica como financiero cuando cumple alguno de los criterios de la norma, por ejemplo, cuando transfiere la propiedad o cubre una parte importante de la vida económica del activo. El arrendatario reconoce un activo por derecho de uso y un pasivo, y normalmente presenta por separado la amortización y los intereses. En nuestras calculadoras, el pasivo por arrendamientos financieros forma parte de la deuda financiera, sin duplicar importes ya incluidos en ella. Bajo IFRS 16, el arrendatario utiliza generalmente un modelo único para los arrendamientos reconocidos en balance.",
+    "example": "Una empresa financia una máquina mediante un arrendamiento y presenta 5 millones de pasivo corriente y 15 millones de pasivo no corriente. Su deuda financiera incluye esos 20 millones si todavía no aparecen dentro de la partida de deuda reportada."
   }
 ]

@@ -1,0 +1,5 @@
+# F06.1 — Sistema visual v1.2 mixto
+
+Autora modifica decisión cromática: solo Diccionario oscuro con gradiente original #0D1840 → #1B2B6B → #243585; Inicio, guías, calculadoras y productos futuros claros (paleta v1.0 aprobada originalmente). CSS base común recuperado del commit 740d59d77ff316ac1f63171dc3a33cb0594609ac; CSS oscuro exclusivo del Diccionario. Cabecera única y mismo menú de marca; los controles de búsqueda, índice, todos, fórmulas, test y favoritos se mantienen como barra de herramienta sin logotipo ni marca duplicados. Se elimina repetición de logo en portada/bienvenida, breadcrumb redundante y estadísticas añadidas; footer único conservado. Se preservan el enlace ROIC, datos y lógica de herramienta. Home y ROIC no modificados en este commit; último párrafo de Sobre sigue eliminado. 
+
+Pendiente comprobación visual/funcional del preview y aprobación final. No publicar ni fusionar main.

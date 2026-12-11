@@ -1,0 +1,51 @@
+name: UX F06.3 (solo rama de prueba)
+on:
+  push:
+    branches:
+      - test/home-calculadoras-f06-20261209
+      - test/f06-integracion-imagenes-20261210
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    if: startsWith(github.ref, 'refs/heads/test/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verificar matriz común
+        run: node scripts/sync-layout.cjs --check
+      - name: Verificar regeneración de guías y catálogo
+        run: python3 scripts/generar_paginas.py --check
+      - name: Regresión del diccionario (sin dependencias)
+        run: node scripts/test-dictionary.cjs
+      - name: Regresión financiera de calculadoras
+        run: node scripts/test-calculators.cjs
+      - name: Pruebas de selección SEC (sin red)
+        run: node scripts/test-sec-facts.cjs
+      - name: Servicio SEC y control de cupo (sin red)
+        run: |
+          node scripts/test-sec-service.cjs
+          node scripts/test-sec-gate-v2.cjs
+          node --check lib/sec-endpoint.mjs
+          node --check netlify/functions/sec.mjs
+          node scripts/test-sec-endpoint.mjs
+      - name: Instalar herramientas de prueba
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.51.1 axe-core@4.10.3
+          npx playwright install --with-deps chromium
+      - name: Servidor local y auditoría
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/ux-http.log 2>&1 &
+          node scripts/audit-ux.cjs
+      - name: Guardar informe y capturas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ux-audit
+          path: ux-audit/
+          retention-days: 3
