@@ -1,6 +1,8 @@
 # F06.3 — Privacidad y consentimiento (borrador interno, no publicar)
 
-## Política de privacidad — propuesta v0.1
+## Política de privacidad — propuesta v0.2
+
+Alcance aprobado: servicio gratuito operado por persona física en Costa Rica bajo la marca Arquitectura de la Inversión. La identificación legal completa se incorporará al texto final desde una fuente privada, previa revisión y autorización. Contacto: info@tesinversion.com. No se solicitan tarjetas ni se habilitan pagos en esta etapa.
 
 Arquitectura de la Inversión ofrece contenido educativo y herramientas de análisis financiero. Para crear una cuenta solicitamos tu correo electrónico. El nombre podrá ser opcional si se habilita el perfil.
 
@@ -12,11 +14,15 @@ Puedes solicitar acceso, rectificación, eliminación o revocación del consenti
 
 ## Pendientes legales — no publicar hasta resolver
 
-- Identificación y domicilio del responsable del tratamiento, contacto y procedimiento de derechos.
+- La modalidad de persona física está aprobada. Confirmar suficiencia del domicilio indicado, identificación que debe publicarse, contacto y procedimiento de derechos; no almacenar datos personales de la titular en este repositorio.
 - Plazos concretos de conservación, incluyendo cuentas no verificadas, registros técnicos y evidencias de consentimiento.
 - Revisar base jurídica, información previa, transferencias internacionales, proveedores y contratos, y aplicabilidad de inscripción de bases de datos ante PRODHAB conforme a Ley 8968 y reglamento.
 - Inventariar analítica/cookies, contacto, newsletter Substack y flujos efectivos; no afirmar que no existen sin auditoría.
 - Aprobar condiciones de uso separadas y política final; revisión jurídica local antes de publicación.
+
+## Evolución comercial
+
+Antes de habilitar productos de pago, revisar y actualizar la documentación, obligaciones fiscales, facturación, contratación, precios, cancelaciones y tratamiento de datos de clientes. La gratuidad actual no elimina las obligaciones de protección de datos.
 
 ## Diseño técnico
 
