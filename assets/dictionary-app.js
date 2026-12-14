@@ -2127,7 +2127,7 @@ const QUIZ_QUESTIONS = {
 let activeQuiz = null;
 
 function shuffleQuizItems(items) {
-  return [...items].sort(() => Math.random() - 0.5);
+  const out=[...items];for(let i=out.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[out[i],out[j]]=[out[j],out[i]];}return out;
 }
 
 function getQuizLevelName(level) {
@@ -2141,7 +2141,7 @@ function getQuizResultMessage(score, total) {
   const pct = total ? score / total : 0;
 
   if (pct === 1) {
-    return 'Excelente. Dominaste todas las preguntas de este nivel.';
+    return 'Excelente. Acertaste las cinco preguntas de esta ronda.';
   }
 
   if (pct >= 0.8) {
@@ -2176,7 +2176,7 @@ function getQuizProgressHTML() {
         '<div class="quiz-progress-text">' + escapeHTML(text) + '</div>' +
         '<div class="quiz-progress-percent">' + pct + '%</div>' +
       '</div>' +
-      '<div class="quiz-progress-track">' +
+      '<div class="quiz-progress-track" role="progressbar" aria-label="Preguntas respondidas" aria-valuemin="0" aria-valuemax="' + total + '" aria-valuenow="' + answered + '">' +
         '<div class="quiz-progress-fill" style="width:' + pct + '%"></div>' +
       '</div>' +
     '</div>';
@@ -2391,7 +2391,7 @@ function startInvestorProfileTest(options = {}) {
     updateAppRouteHash('perfil');
   }
   activeProfileTest = {
-    questions: PROFILE_QUESTIONS,
+    questions: PROFILE_QUESTIONS.map(q=>({...q,options:shuffleQuizItems(q.options)})),
     answers: new Array(PROFILE_QUESTIONS.length).fill(null),
     submitted: false,
     warning: ''
@@ -2402,12 +2402,13 @@ function startInvestorProfileTest(options = {}) {
 }
 
 function selectInvestorProfileAnswer(questionIndex, optionIndex) {
-  if (!activeProfileTest || activeProfileTest.submitted) return;
+  if (!activeProfileTest || activeProfileTest.submitted || !Number.isInteger(questionIndex) || !Number.isInteger(optionIndex) || !activeProfileTest.questions[questionIndex]?.options[optionIndex]) return;
 
   activeProfileTest.answers[questionIndex] = optionIndex;
   activeProfileTest.warning = '';
 
   renderInvestorProfileTest(false);
+  document.querySelector('#profile-question-'+questionIndex+' .quiz-option.is-selected')?.focus({preventScroll:true});
 }
 
 function getInvestorProfileProgressHTML() {
@@ -2427,14 +2428,14 @@ function getInvestorProfileProgressHTML() {
         '<div class="quiz-progress-text">' + escapeHTML(text) + '</div>' +
         '<div class="quiz-progress-percent">' + pct + '%</div>' +
       '</div>' +
-      '<div class="quiz-progress-track">' +
+      '<div class="quiz-progress-track" role="progressbar" aria-label="Preguntas respondidas" aria-valuemin="0" aria-valuemax="' + total + '" aria-valuenow="' + answered + '">' +
         '<div class="quiz-progress-fill" style="width:' + pct + '%"></div>' +
       '</div>' +
     '</div>';
 }
 
 function submitInvestorProfileTest() {
-  if (!activeProfileTest) return;
+  if (!activeProfileTest || activeProfileTest.submitted) return;
 
   const unanswered = activeProfileTest.answers.findIndex(answer => answer === null);
 
@@ -2461,56 +2462,30 @@ function submitInvestorProfileTest() {
   setTimeout(() => {
     const result = document.getElementById('profileResult');
     if (result) {
-      result.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      result.focus({preventScroll:true});result.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth', block: 'start' });
     }
   }, 100);
 }
 
-function calculateInvestorProfileResult() {
-  const scores = {
-    calidad: 0,
-    crecimiento: 0,
-    contrarian: 0,
-    valor: 0,
-    indexado: 0,
-    dividendos: 0
-  };
-
-  activeProfileTest.answers.forEach((answerIndex, questionIndex) => {
-    const question = activeProfileTest.questions[questionIndex];
-    const answer = question && question.options ? question.options[answerIndex] : null;
-
-    if (!answer) return;
-
-    const optionScores = answer.scores || (answer.profile ? { [answer.profile]: 2 } : {});
-
-    Object.keys(optionScores).forEach(profileId => {
-      if (Object.prototype.hasOwnProperty.call(scores, profileId)) {
-        scores[profileId] += optionScores[profileId];
-      }
-    });
+function scoreInvestorProfile(questions,answers){
+ const ids=Object.keys(INVESTOR_PROFILES);
+ const scores=Object.fromEntries(ids.map(id=>[id,0])),maxima={...scores};
+ questions.forEach((q,i)=>{
+  const chosen=q.options[answers[i]];
+  ids.forEach(id=>{
+   maxima[id]+=Math.max(...q.options.map(o=>o.scores?.[id]||0));
+   scores[id]+=chosen?.scores?.[id]||0;
   });
-
-  const profileOrder = ['calidad', 'crecimiento', 'contrarian', 'valor', 'indexado', 'dividendos'];
-
-  const sorted = Object.keys(scores).sort((a, b) => {
-    if (scores[b] !== scores[a]) {
-      return scores[b] - scores[a];
-    }
-
-    return profileOrder.indexOf(a) - profileOrder.indexOf(b);
-  });
-
-  return {
-  scores: scores,
-  primaryId: sorted[0],
-  secondaryId: sorted[1],
-  primaryScore: scores[sorted[0]],
-  secondaryScore: scores[sorted[1]],
-  primary: INVESTOR_PROFILES[sorted[0]],
-  secondary: INVESTOR_PROFILES[sorted[1]]
-};
+ });
+ const affinity=Object.fromEntries(ids.map(id=>[id,maxima[id]?scores[id]/maxima[id]:0]));
+ const sorted=ids.filter(id=>maxima[id]>0).sort((a,b)=>scores[b]*maxima[a]-scores[a]*maxima[b]);
+ const first=sorted[0],leaders=sorted.filter(id=>scores[id]*maxima[first]===scores[first]*maxima[id]);
+ const remaining=sorted.filter(id=>!leaders.includes(id)),second=remaining[0];
+ const secondaryIds=second&&scores[second]>0?remaining.filter(id=>scores[id]*maxima[second]===scores[second]*maxima[id]):[];
+ const primary=leaders.length===1?INVESTOR_PROFILES[first]:{id:'mixto',title:'Perfil mixto',inspired:'Combinación de estilos',short:'Tus respuestas reflejan varios enfoques.',description:'Tus respuestas muestran la misma afinidad relativa con '+leaders.map(id=>INVESTOR_PROFILES[id].title).join(', ')+'. No hay un estilo predominante.',strengths:['Flexibilidad','Perspectivas complementarias'],watch:['Mantener criterios consistentes','Revisar tus objetivos antes de tomar decisiones'],terms:[...new Set(leaders.flatMap(id=>INVESTOR_PROFILES[id].terms))].slice(0,6)};
+ return {scores,maxima,affinity,leaders,secondaryIds,primary,primaryId:primary.id,primaryScore:affinity[first],secondary:secondaryIds.length===1?INVESTOR_PROFILES[second]:null,secondaryScore:second?affinity[second]:0};
 }
+function calculateInvestorProfileResult(){return scoreInvestorProfile(activeProfileTest.questions,activeProfileTest.answers);}
 
 function renderInvestorProfileTest(shouldScrollTop) {
   if (!activeProfileTest) return;
@@ -2537,7 +2512,7 @@ function renderInvestorProfileTest(shouldScrollTop) {
   html += renderSubstackSubscribeBox('profile');
 } else {
     html += '<div class="quiz-submit-box">';
-    html += '<div class="quiz-warning">' + (activeProfileTest.warning ? escapeHTML(activeProfileTest.warning) : 'Selecciona una respuesta en cada pregunta para descubrir tu perfil.') + '</div>';
+    html += '<div class="quiz-warning" role="status">' + (activeProfileTest.warning ? escapeHTML(activeProfileTest.warning) : 'Selecciona una respuesta en cada pregunta para descubrir tu perfil.') + '</div>';
     html += '<div>';
     html += '<button class="quiz-secondary-btn" type="button" onclick="showQuiz()">Volver a Test</button> ';
     html += '<button class="quiz-primary-btn" type="button" onclick="submitInvestorProfileTest()">Ver mi perfil</button>';
@@ -2577,7 +2552,7 @@ function renderInvestorProfileQuestion(question, questionIndex) {
       classes += ' is-selected';
     }
 
-    html += '<button class="' + classes + '" type="button" onclick="selectInvestorProfileAnswer(' + questionIndex + ',' + optionIndex + ')">';
+    html += '<button class="' + classes + '" type="button" aria-pressed="' + (selectedAnswer===optionIndex?'true':'false') + '"' + (activeProfileTest.submitted?' disabled':'') + ' onclick="selectInvestorProfileAnswer(' + questionIndex + ',' + optionIndex + ')">';
     html += '<strong>' + String.fromCharCode(65 + optionIndex) + '.</strong> ' + escapeHTML(option.text);
     html += '</button>';
   });
@@ -2594,11 +2569,15 @@ function renderInvestorProfileResult(result) {
 
   let html = '';
 
-  html += '<div class="profile-result-card" id="profileResult">';
-  html += '<div class="profile-result-eyebrow">Tu perfil de inversor es</div>';
+  html += '<div class="profile-result-card" id="profileResult" tabindex="-1">';
+  html += '<div class="profile-result-eyebrow">Afinidad de estilo · resultado educativo</div>';
   html += '<div class="profile-result-title">' + escapeHTML(profile.title) + '</div>';
   html += '<div class="profile-result-inspired">Tu enfoque se parece al estilo de: <strong>' + escapeHTML(profile.inspired) + '</strong></div>';
   html += '<div class="profile-result-desc">' + escapeHTML(profile.description) + '</div>';
+  html += '<p class="profile-method-note">Este test explora preferencias de análisis. No evalúa tu tolerancia al riesgo, capacidad financiera ni idoneidad de inversiones. No constituye asesoramiento financiero.</p>';
+  html += '<details class="profile-score-details"><summary>Ver cómo se calcula tu resultado</summary><p>Comparamos los puntos obtenidos con el máximo posible de cada estilo. Los porcentajes son afinidades independientes, no probabilidades ni una distribución de cartera. Si hay empate, mostramos un perfil mixto.</p>';
+  Object.keys(INVESTOR_PROFILES).forEach(id=>{html+='<div class="profile-score-row"><span>'+escapeHTML(INVESTOR_PROFILES[id].title)+'</span><strong>'+result.scores[id]+'/'+result.maxima[id]+' · '+(result.affinity[id]*100).toFixed(1)+'%</strong></div>';});
+  html += '</details>';
 
   html += '<div class="profile-result-grid">';
   html += '<div class="profile-result-box">';
@@ -2624,7 +2603,10 @@ function renderInvestorProfileResult(result) {
   html += '</div>';
   html += '</div>';
 
-  if (secondary && result.secondaryScore > 0) {
+  if (result.leaders.length===1 && result.secondaryIds.length>1) {
+    html += '<div class="profile-secondary">Afinidades secundarias empatadas: <strong>'+escapeHTML(result.secondaryIds.map(id=>INVESTOR_PROFILES[id].title).join(' · '))+'</strong>.</div>';
+  }
+  if (result.leaders.length===1 && secondary && result.secondaryScore > 0) {
     html += '<div class="profile-secondary">Perfil secundario: <strong>' + escapeHTML(secondary.title) + '</strong>. Esto sugiere que también tienes rasgos de ese enfoque.</div>';
   }
 
@@ -2658,9 +2640,9 @@ function renderInvestorProfileResult(result) {
 function getInvestorProfileShareText(profile) {
   const cardCopy = getInvestorProfileCardCopy(profile);
 
-  return 'Mi perfil de inversor es: ' + profile.title + '.\n\n' +
+  return 'Mi afinidad de estilo (test educativo): ' + profile.title + '.\n\n' +
     'Mi estilo de inversión se parece al de: ' + cardCopy.reference + '.\n\n' +
-    '“' + cardCopy.quote + '”\n\n' +
+    cardCopy.quote + '\n\n' +
     'Mis fortalezas: ' + cardCopy.chips.join(' · ');
 }
 
@@ -2756,6 +2738,7 @@ async function showInvestorProfileCardPreview() {
   try {
     const profile = lastProfileResult.primary;
     const canvas = await createInvestorProfileCanvas(profile);
+    if(!document.getElementById('profileResult')||lastProfileResult?.primary!==profile)return;
 
     let area = document.getElementById('profileCardPreviewArea');
 
@@ -2788,11 +2771,12 @@ async function showInvestorProfileCardPreview() {
 
     const help = document.createElement('div');
     help.className = 'profile-card-preview-help';
-    help.textContent = 'Esta es una vista previa para revisar el diseño. Luego resolvemos la descarga final como imagen.';
+    help.textContent = 'Resultado educativo de afinidad de estilo. Puedes guardar la tarjeta como PNG.';
+    const download=document.createElement('button');download.type='button';download.className='quiz-primary-btn';download.textContent='Descargar tarjeta PNG';download.onclick=()=>saveInvestorProfilePNG(canvas,profile.id);
 
     box.appendChild(title);
     box.appendChild(canvas);
-    box.appendChild(help);
+    box.appendChild(help);box.appendChild(download);
 
     area.appendChild(box);
 
@@ -2824,45 +2808,8 @@ async function createInvestorProfileCanvas(profile) {
   return canvas;
 }
 
-function getInvestorProfileCardCopy(profile) {
-  const copy = {
-    calidad: {
-      reference: 'Warren Buffett',
-      quote: 'Es mucho mejor comprar una empresa maravillosa a un precio justo, que una empresa justa a un precio maravilloso.',
-      chips: ['Paciencia', 'Calidad', 'Largo plazo']
-    },
-    crecimiento: {
-      reference: 'Peter Lynch',
-      quote: 'A largo plazo, hay una correlación del 100% entre el éxito de la empresa y el éxito de sus acciones.',
-      chips: ['Crecimiento', 'Observación', 'Sentido común']
-    },
-    contrarian: {
-      reference: 'Michael Burry',
-      quote: 'La pregunta más importante que hay que hacerse antes de comprar una acción es por qué no está bien valorada por el mercado.',
-      chips: ['Independencia', 'Análisis', 'Convicción']
-    },
-    valor: {
-      reference: 'Benjamin Graham',
-      quote: 'El precio es lo que pagas, el valor es lo que obtienes de vuelta.',
-      chips: ['Valor', 'Disciplina', 'Seguridad']
-    },
-    indexado: {
-      reference: 'John Bogle',
-      quote: 'No busques la aguja en el pajar. ¡Simplemente compra el pajar!',
-      chips: ['Constancia', 'Diversificación', 'Paciencia']
-    },
-    dividendos: {
-      reference: 'John D. Rockefeller',
-      quote: '¿Saben qué es lo único que me da placer? Ver llegar mis dividendos.',
-      chips: ['Dividendos', 'Paciencia', 'Ingresos']
-    }
-  };
-
-  return copy[profile.id] || {
-    reference: profile.inspired || 'un enfoque de inversión',
-    quote: profile.short || 'Invierto con criterio, paciencia y disciplina.',
-    chips: profile.strengths ? profile.strengths.slice(0, 3) : ['Disciplina', 'Paciencia', 'Criterio']
-  };
+function getInvestorProfileCardCopy(profile){
+ return {reference:profile.inspired,quote:profile.short,chips:profile.strengths.slice(0,3)};
 }
 
 function drawImageCoverZoom(ctx, img, x, y, size, zoom = 1.7, offsetY = 0) {
@@ -2941,7 +2888,7 @@ function drawInvestorProfileCard(ctx, profile, width, height, profileImage) {
   ctx.fillStyle = 'rgba(244,199,106,.94)';
   ctx.font = '800 30px Inter, Arial, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('MI PERFIL DE INVERSOR', width / 2, 175);
+  ctx.fillText('MI AFINIDAD DE ESTILO', width / 2, 175);
 
   // Título del perfil
   ctx.fillStyle = '#FFF8EA';
@@ -3017,9 +2964,9 @@ if (profileImage) {
 
   // Caja de frase
   const quoteBoxX = 110;
-  const quoteBoxY = referenceEndY + 340 + 50;
+  const quoteBoxY = Math.min(referenceEndY + (profileImage?390:110), 870);
   const quoteBoxW = width - 220;
-  const quoteBoxH = 225;
+  const quoteBoxH = 210;
 
   ctx.beginPath();
   roundRect(ctx, quoteBoxX, quoteBoxY, quoteBoxW, quoteBoxH, 34);
@@ -3064,7 +3011,7 @@ wrapCanvasText(
   ctx.fillStyle = 'rgba(255,255,255,.58)';
   ctx.font = '700 24px Inter, Arial, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('MIS FORTALEZAS', width / 2, quoteBoxY + quoteBoxH + 62);
+  ctx.fillText('RASGOS DEL ESTILO', width / 2, quoteBoxY + quoteBoxH + 62);
 
   const chips = cardCopy.chips.slice(0, 3);
   const chipGap = 16;
@@ -3094,6 +3041,7 @@ wrapCanvasText(
 
     chipX += chipW + chipGap;
   });
+  ctx.font='500 22px Inter, Arial, sans-serif';ctx.fillStyle='#d0dcf2';ctx.textAlign='center';ctx.fillText('Test educativo · tesinversion.com',width/2,height-100);
 }function roundRect(ctx, x, y, width, height, radius) {
   const r = Math.min(radius, width / 2, height / 2);
 
@@ -3110,6 +3058,9 @@ wrapCanvasText(
 }
 
 // Mantengo esta función por compatibilidad si quedó algún botón viejo llamándola.
+function saveInvestorProfilePNG(canvas,id){
+ canvas.toBlob(blob=>{if(!blob){alert('No se pudo generar la imagen.');return;}const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='perfil-inversor-'+id+'.png';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');
+}
 function downloadInvestorProfileCard() {
   showInvestorProfileCardPreview();
 }
@@ -3145,7 +3096,7 @@ function startQuizLevel(level, options = {}) {
     return;
   }
 
-  const questions = shuffleQuizItems(bank).slice(0, QUIZ_QUESTIONS_PER_TEST);
+  const questions = shuffleQuizItems(bank).slice(0, QUIZ_QUESTIONS_PER_TEST).map(q=>{const order=shuffleQuizItems(q.options.map((text,index)=>({text,index})));return {...q,options:order.map(o=>o.text),correct:order.findIndex(o=>o.index===q.correct)};});
 
   activeQuiz = {
     level: level,
@@ -3159,16 +3110,17 @@ function startQuizLevel(level, options = {}) {
 }
 
 function selectQuizAnswer(questionIndex, optionIndex) {
-  if (!activeQuiz || activeQuiz.submitted) return;
+  if (!activeQuiz || activeQuiz.submitted || !Number.isInteger(questionIndex) || !Number.isInteger(optionIndex) || !activeQuiz.questions[questionIndex]?.options[optionIndex]) return;
 
   activeQuiz.answers[questionIndex] = optionIndex;
   activeQuiz.warning = '';
 
   renderActiveQuiz(false);
+  document.querySelector('#quiz-question-'+questionIndex+' .quiz-option.is-selected')?.focus({preventScroll:true});
 }
 
 function submitQuiz() {
-  if (!activeQuiz) return;
+  if (!activeQuiz || activeQuiz.submitted) return;
 
   const unanswered = activeQuiz.answers.findIndex(answer => answer === null);
 
@@ -3194,7 +3146,7 @@ function submitQuiz() {
   setTimeout(() => {
     const result = document.getElementById('quizResult');
     if (result) {
-      result.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      result.focus({preventScroll:true});result.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth', block: 'start' });
     }
   }, 100);
 }
@@ -3224,7 +3176,7 @@ html += '</div>';
     html += renderQuizResult();
   } else {
     html += '<div class="quiz-submit-box">';
-    html += '<div class="quiz-warning">' + (activeQuiz.warning ? escapeHTML(activeQuiz.warning) : 'Selecciona una respuesta en cada pregunta para ver tu resultado.') + '</div>';
+    html += '<div class="quiz-warning" role="status">' + (activeQuiz.warning ? escapeHTML(activeQuiz.warning) : 'Selecciona una respuesta en cada pregunta para ver tu resultado.') + '</div>';
     html += '<div>';
     html += '<button class="quiz-secondary-btn" type="button" onclick="showQuiz()">Elegir otro nivel</button> ';
     html += '<button class="quiz-primary-btn" type="button" onclick="submitQuiz()">Ver resultado</button>';
@@ -3272,7 +3224,7 @@ function renderQuizQuestion(question, questionIndex) {
       classes += ' is-wrong';
     }
 
-    html += '<button class="' + classes + '" type="button" onclick="selectQuizAnswer(' + questionIndex + ',' + optionIndex + ')">';
+    html += '<button class="' + classes + '" type="button" aria-pressed="' + (selectedAnswer===optionIndex?'true':'false') + '"' + (activeQuiz.submitted?' disabled':'') + ' onclick="selectQuizAnswer(' + questionIndex + ',' + optionIndex + ')">';
     html += '<strong>' + String.fromCharCode(65 + optionIndex) + '.</strong> ' + escapeHTML(option);
     html += '</button>';
   });
@@ -3283,15 +3235,15 @@ function renderQuizQuestion(question, questionIndex) {
   return html;
 }
 
+function scoreKnowledgeQuiz(questions,answers){return questions.reduce((n,q,i)=>n+(answers[i]===q.correct?1:0),0);}
+
 function renderQuizResult() {
   const total = activeQuiz.questions.length;
-  const score = activeQuiz.questions.reduce((count, question, index) => {
-    return count + (activeQuiz.answers[index] === question.correct ? 1 : 0);
-  }, 0);
+  const score = scoreKnowledgeQuiz(activeQuiz.questions,activeQuiz.answers);
 
   let html = '';
 
-  html += '<div class="quiz-result" id="quizResult">';
+  html += '<div class="quiz-result" id="quizResult" tabindex="-1">';
   html += '<div class="quiz-result-score">Resultado: ' + score + '/' + total + '</div>';
   html += '<div class="quiz-result-message">' + escapeHTML(getQuizResultMessage(score, total)) + '</div>';
 

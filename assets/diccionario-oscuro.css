@@ -193,3 +193,6 @@ body.ai-dictionary{--dict-blue:#a5caff;--dict-green:#91e5bf;--dict-violet:#d0b8f
 .ai-dictionary .formula-card-actions a{display:inline-flex;align-items:center;gap:5px;max-width:100%;white-space:normal}
 .ai-dictionary .formula-card-actions button{white-space:normal}
 @media(max-width:600px){.ai-dictionary .formula-filters{grid-template-columns:minmax(0,1fr)}}
+
+/* D05 — accessible quiz state and transparent profile scoring. */
+.ai-dictionary .quiz-option{min-height:44px;overflow-wrap:anywhere}.ai-dictionary .quiz-option:focus-visible{outline:2px solid #f5ca80;outline-offset:3px}.ai-dictionary .quiz-option:disabled{opacity:1;cursor:default}.ai-dictionary .profile-method-note,.ai-dictionary .profile-score-details p{font-size:13px;line-height:1.6;color:#d0dcf2}.ai-dictionary .profile-score-details{border:1px solid #6079a6;border-radius:12px;padding:12px;margin:14px 0}.ai-dictionary .profile-score-details summary{cursor:pointer;min-height:36px;color:#f5ca80}.ai-dictionary .profile-score-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;border-top:1px solid #465779;padding:9px 0;font-size:13px}.ai-dictionary .profile-card-preview-img{max-width:100%;height:auto}.ai-dictionary #quizResult,.ai-dictionary #profileResult{scroll-margin-top:110px}

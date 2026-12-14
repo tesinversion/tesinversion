@@ -193,6 +193,29 @@ for(const width of widths){
     report.functional.push(d04);if(Object.entries(d04).filter(([k])=>!['route','width','block'].includes(k)).some(([,v])=>!v))report.issues.push(d04);
 
     await page.evaluate(()=>showQuiz());await page.waitForTimeout(100);await audit('test');
+    let quizOK=true;
+    for(const level of ['basico','intermedio','avanzado']){
+      await page.evaluate(l=>startQuizLevel(l),level);
+      const qs=await page.evaluate(()=>activeQuiz.questions.map(q=>q.correct));
+      await page.getByRole('button',{name:'Ver resultado',exact:true}).click();
+      quizOK=quizOK&&qs.length===5&&(await page.locator('.quiz-warning').innerText()).includes('pregunta 1');
+      for(let i=0;i<qs.length;i++)await page.locator('#quiz-question-'+i+' .quiz-option').nth(qs[i]).click();
+      await page.getByRole('button',{name:'Ver resultado',exact:true}).click();
+      quizOK=quizOK&&(await page.locator('.quiz-result-score').innerText()).includes('5/5')&&(await page.locator('.quiz-review-item.is-correct').count())===5&&(await page.locator('.quiz-option:disabled').count())===20;
+    }
+    await page.evaluate(()=>startInvestorProfileTest());
+    await page.getByRole('button',{name:'Ver mi perfil',exact:true}).click();
+    const incomplete=(await page.locator('.quiz-warning').innerText()).includes('pregunta 1');
+    for(let i=0;i<12;i++)await page.locator('#profile-question-'+i+' .quiz-option').first().click();
+    await page.getByRole('button',{name:'Ver mi perfil',exact:true}).click();
+    const profileOK=await page.locator('#profileResult').isVisible()&&(await page.locator('.profile-score-row').count())===6&&(await page.locator('.profile-method-note').innerText()).includes('No constituye asesoramiento');
+    await page.getByRole('button',{name:'Generar tarjeta para compartir',exact:true}).click();
+    await page.locator('#profileCardPreviewArea canvas').waitFor({state:'visible'});
+    const canvasOK=await page.locator('#profileCardPreviewArea canvas').evaluate(c=>c.width===1080&&c.height===1350&&c.toDataURL('image/png').startsWith('data:image/png'));
+    const downloadPromise=page.waitForEvent('download',{timeout:8000});await page.getByRole('button',{name:'Descargar tarjeta PNG',exact:true}).click();const download=await downloadPromise;
+    const png=download.suggestedFilename().endsWith('.png');
+    const d05={route,width,block:'D05',quizOK,incomplete,profileOK,canvasOK,png};report.functional.push(d05);if(Object.entries(d05).filter(([k])=>!['route','width','block'].includes(k)).some(([,v])=>!v))report.issues.push(d05);
+
     await page.evaluate(()=>showFavorites());await page.waitForTimeout(100);await audit('favoritos');
     await page.goto(root+'/diccionario/#term=operating-leases');await page.waitForTimeout(400);await audit('termino');
    }
