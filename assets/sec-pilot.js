@@ -61,7 +61,7 @@
  document.addEventListener('change',e=>{if(active&&['company','year','period','currency','scale'].includes(e.target.id)){clearSource('Cambió el contexto: verifica las cifras manualmente.');const tag=document.querySelector('.tag');if(tag)tag.textContent='Datos manuales · revisar';}});
  document.addEventListener('ai-calc-data-replaced',e=>{clearSource('Importación SEC anterior descartada.');const tag=document.querySelector('.tag');if(tag)tag.textContent=e.detail==='reset'?'Datos de ejemplo · editable':e.detail==='csv'?'Datos CSV · editables':'Datos manuales · editables';});
  const query=$('secLiveQuery'),search=$('secLiveSearch'),companies=$('secLiveCompany'),reports=$('secLiveReport'),result=$('secLivePreview'),apply=$('secLiveApply'),source=$('secReport');
- let epoch=0,busy=false,companyList=[],reportList=[],entry=null,client=null,unsubscribe=null,entryUser=null;
+ let epoch=0,busy=false,companyList=[],reportList=[],entry=null,client=null,unsubscribe=null,entryUser=null,sessionUser=null;
  const liveHost=host==='deploy-preview-7--fabulous-tulumba-30323b.netlify.app'&&location.protocol==='https:';
  function options(select,items,placeholder,value,label){select.replaceChildren(create('option',placeholder));select.firstChild.value='';for(const item of items){const o=create('option',label(item));o.value=value(item);select.append(o);}}
  function sync(){search.disabled=busy||!query.value.trim()||!liveHost;companies.disabled=busy||!companyList.length;reports.disabled=busy||!reportList.length;apply.disabled=busy||!reports.value||(!!entry&&!countFields(entry));apply.textContent=entry?'Confirmar importación':'Importar datos';}
@@ -71,9 +71,9 @@
  invalidate(0);
  async function auth(){
   if(!window.AIAccountSession)throw Error('Inicia sesión para consultar SEC.');
-  if(!client){client=await window.AIAccountSession.getClient();if(!unsubscribe){const sub=client.auth.onAuthStateChange(e=>{if(e==='SIGNED_OUT'||e==='SIGNED_IN'){invalidate(0);notify('La sesión cambió. Vuelve a buscar la empresa.');}});unsubscribe=sub.data.subscription;}}
+  if(!client){client=await window.AIAccountSession.getClient();if(!unsubscribe){const sub=client.auth.onAuthStateChange((e,s)=>{const next=s?.user?.id||null;if(e==='SIGNED_OUT'||(e==='SIGNED_IN'&&sessionUser&&next!==sessionUser)){sessionUser=next;invalidate(0);notify('La sesión cambió. Vuelve a buscar la empresa.');}});unsubscribe=sub.data.subscription;}}
   const {data,error}=await client.auth.getSession();if(error||!data.session?.access_token||!data.session?.user?.id)throw Error('Inicia sesión para consultar SEC.');
-  return {token:data.session.access_token,id:data.session.user.id};
+  sessionUser=data.session.user.id;return {token:data.session.access_token,id:sessionUser};
  }
  async function call(params){const a=await auth();const res=await fetch('/api/sec-account?'+new URLSearchParams(params),{headers:{Authorization:'Bearer '+a.token},cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(25000)});
   let data;try{data=await res.json();}catch{throw Error('Consulta SEC no disponible. Puedes usar Manual o Importar CSV.');}
