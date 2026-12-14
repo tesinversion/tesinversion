@@ -236,11 +236,12 @@ for(const width of widths){
     await tab.locator('#term-roic [data-fav-id]').click();
     await page.waitForFunction(()=>document.querySelector('#dictionary-saved-count')?.textContent==='0 términos');
     const crossTab=(await page.locator('#dictionary-saved-list .favorites-empty').count())===1;await tab.close();
+    await page.evaluate(()=>toggleFavorite('ebitda'));
     await page.locator('[data-saved-filter="learned"]').click();
     page.once('dialog',d=>d.dismiss());await page.getByRole('button',{name:'Reiniciar progreso',exact:true}).click();
     const cancelReset=(await page.locator('#learningProgressText').innerText()).includes('1 de 169');
     page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Reiniciar progreso',exact:true}).click();
-    const reset=(await page.locator('#learningProgressText').innerText()).includes('0 de 169')&&(await page.locator('#dictionary-saved-list .term-card').count())===0;
+    const reset=(await page.locator('#learningProgressText').innerText()).includes('0 de 169')&&(await page.locator('#dictionary-saved-list .term-card').count())===0&&await page.evaluate(()=>JSON.parse(localStorage.getItem('dictionaryFavorites')).includes('ebitda'));
     const d06={route,width,block:'D06',savedLocal,restoredLocal,indexProgress,learnedView,pending,favoriteView,crossTab,cancelReset,reset};
     report.functional.push(d06);if(Object.entries(d06).filter(([k])=>!['route','width','block'].includes(k)).some(([,v])=>!v))report.issues.push(d06);
     await page.evaluate(()=>showFavorites());await page.waitForTimeout(100);await audit('favoritos');

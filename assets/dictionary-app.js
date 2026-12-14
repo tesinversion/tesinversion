@@ -3456,7 +3456,7 @@ if (options.updateHash !== false) {
     header = '<div class="view-header"><h1>Todos los términos</h1><p>' + TERMS.length + ' términos</p></div>';
   }
   header = '<div class="dictionary-category-nav"><button type="button" class="dictionary-intro-button" onclick="showIndex();window.scrollTo(0,0)">← Volver al índice</button></div>' + header;
-  content.innerHTML = header + getLearningProgressHTML() + '<div class="terms-list" id="termsList">' + terms.map(t => renderCard(t)).join('') + '</div>' + getFooterHTML();
+  content.innerHTML = header + getLearningProgressHTML() + getDictionaryLocalStatusHTML() + '<div class="terms-list" id="termsList">' + terms.map(t => renderCard(t)).join('') + '</div>' + getFooterHTML();
 refreshLearnedUI();
   window.scrollTo(0, 0);
 }
@@ -3805,7 +3805,7 @@ function resetLearnedTerms(event) {
   reloadLearnedTerms();
   if (!learnedTermIds.size) return;
 
-  const confirmReset = confirm('¿Seguro que quieres reiniciar tu progreso de términos entendidos?');
+  const confirmReset = confirm('¿Seguro que quieres reiniciar tu progreso de términos entendidos? Tus favoritos se conservarán.');
 
   if (!confirmReset) return;
 
@@ -4339,7 +4339,7 @@ function doSearch(q) {
   return;
 }
 
-  content.innerHTML = '<div class="search-hd"><h2>Resultados para "' + escapeHTML(q) + '"</h2><p>' + matches.length + ' términos encontrados</p></div><div class="terms-list">' + matches.map(t => renderCard(t)).join('') + '</div>' + getFooterHTML();
+  content.innerHTML = '<div class="search-hd"><h2>Resultados para "' + escapeHTML(q) + '"</h2><p>' + matches.length + ' términos encontrados</p></div>' + getDictionaryLocalStatusHTML() + '<div class="terms-list">' + matches.map(t => renderCard(t)).join('') + '</div>' + getFooterHTML();
 }
 
 document.addEventListener('click', e => {
