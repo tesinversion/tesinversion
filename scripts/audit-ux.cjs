@@ -173,6 +173,42 @@ for(const width of widths){
  }
  await context.close();
 }
+// H07 production-host simulation. All remote requests are intercepted.
+const privacyContext=await browser.newContext({viewport:{width:390,height:844}});
+const privacyPage=await privacyContext.newPage();let googleRequests=0;
+try{
+ await privacyPage.route('**/*',async route=>{
+  const url=new URL(route.request().url());
+  if(url.hostname==='tesinversion.com'){
+   const local=await privacyContext.request.get(root+url.pathname+url.search);
+   return route.fulfill({response:local});
+  }
+  if(url.hostname==='www.googletagmanager.com'&&url.pathname==='/gtag/js'){
+   googleRequests++;return route.fulfill({status:200,contentType:'application/javascript',body:'window.__analyticsStubLoaded=true;'});
+  }
+  return route.abort();
+ });
+ await privacyPage.goto('https://tesinversion.com/',{waitUntil:'domcontentloaded'});
+ const initial=googleRequests===0&&await privacyPage.evaluate(()=>window['ga-disable-G-VCZWBBCFV7']===true);
+ await privacyPage.locator('#ai-cookie-banner [data-cookie="reject"]').click();
+ const rejected=googleRequests===0;
+ await privacyPage.getByRole('button',{name:'Preferencias de cookies',exact:true}).click();
+ await privacyPage.locator('#ai-cookie-analytics').check();
+ await privacyPage.locator('#ai-cookie-settings [data-cookie="save"]').click();
+ await privacyPage.waitForFunction(()=>window.__analyticsStubLoaded===true);
+ const accepted=googleRequests===1&&await privacyPage.evaluate(()=>window['ga-disable-G-VCZWBBCFV7']===false);
+ await privacyPage.evaluate(()=>{document.cookie='_ga=GA1.test; Path=/';});
+ await privacyPage.getByRole('button',{name:'Preferencias de cookies',exact:true}).click();
+ await privacyPage.locator('#ai-cookie-settings [data-cookie="reject"]').click();
+ const revoked=await privacyPage.evaluate(()=>{const n=window.dataLayer?.length||0;window.gtag?.('event','test_after_revoke');return window['ga-disable-G-VCZWBBCFV7']===true&&!document.cookie.includes('_ga=')&&(window.dataLayer?.length||0)===n;});
+ await privacyPage.goto('https://tesinversion.com/diccionario/',{waitUntil:'domcontentloaded'});
+ const crossPage=googleRequests===1&&await privacyPage.evaluate(()=>window['ga-disable-G-VCZWBBCFV7']===true);
+ const cfg=JSON.parse(fs.readFileSync('data/site-layout.json','utf8'));
+ const staticGate=cfg.pages.every(p=>!fs.readFileSync(p.path,'utf8').includes('googletagmanager.com/gtag/js'));
+ const privacyProduction={block:'H07-production-simulated',initial,rejected,accepted,revoked,crossPage,staticGate};
+ report.functional.push(privacyProduction);if(Object.entries(privacyProduction).filter(([k])=>k!=='block').some(([,v])=>!v))report.issues.push(privacyProduction);
+}catch(e){report.issues.push({block:'H07-production-simulated',error:String(e)});}
+await privacyContext.close();
 await browser.close();
 fs.writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2));
 console.log('VIEWS '+report.views.length+' FUNCTIONAL '+report.functional.length+' ISSUES '+report.issues.length);

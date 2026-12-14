@@ -106,7 +106,7 @@ function clearAnalyticsCookies(){try{for(const item of document.cookie.split(';'
 function apply(){
  const enabled=production&&current?.analytics===true;
  window[disableKey]=!enabled;
- if(!enabled){if(script){script.remove();script=null;}if(initialized){window.dataLayer=[];initialized=false;}clearAnalyticsCookies();return;}
+ if(!enabled){if(script){script.remove();script=null;}if(initialized){if(Array.isArray(window.dataLayer))window.dataLayer.length=0;initialized=false;}clearAnalyticsCookies();return;}
  if(initialized)return;
  window.dataLayer=window.dataLayer||[];
  window.gtag=function(){if(current?.analytics===true&&production&&!window[disableKey])window.dataLayer.push(arguments)};
