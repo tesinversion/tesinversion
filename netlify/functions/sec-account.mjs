@@ -1,4 +1,5 @@
 // C08.2 — authenticated calculator pilot. No public or production access.
+// 2026-12-14: rebuild preview after owner configured the account activation environment variables; authorization logic unchanged.
 import clientModule from '../../lib/sec-client.cjs';
 import serviceModule from '../../lib/sec-service.cjs';
 import gateModule from '../../lib/sec-gate-v2.cjs';
