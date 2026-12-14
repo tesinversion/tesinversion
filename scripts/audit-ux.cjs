@@ -275,6 +275,21 @@ for(const width of widths){
     const mobileJump=width<=720?await page.locator('.ai-mobile-result').isVisible():true;
     const resultItem={route,width,initial,invalidPreserved,clear,reset,mobileJump};
     report.functional.push(resultItem);if(!invalidPreserved||!clear||!reset||!mobileJump)report.issues.push(resultItem);
+    if(route==='/calculadoras/roic/'){
+     await page.locator('#manualTab').click();
+     await page.locator('#ebit').fill('-200');
+     const negative=(await result.innerText()).startsWith('-')&&(await page.locator('.intro .tag').innerText()).includes('manuales');
+     await page.locator('#tax').fill('101');const invalidTax=(await result.innerText()).trim()==='—'&&(await page.locator('#status').innerText()).includes('0–100%');
+     await page.locator('#reset').click();await page.locator('#invest').fill('');const missingInvest=(await result.innerText()).trim()==='—';
+     await page.locator('#reset').click();await page.locator('#period').selectOption('Q2');const quarter=(await result.innerText())===initial&&(await page.locator('#resultPeriod').innerText()).includes('Q2');
+     await page.locator('#currency').selectOption('EUR');const unit=(await page.locator('#resultContext').innerText()).includes('EUR');
+     await page.locator('#reset').click();await page.locator('#importTab').click();
+     await page.locator('#file').setInputFiles({name:'roic.csv',mimeType:'text/csv',buffer:Buffer.from('campo,valor\nebit,150\ntax,20\nequity,500\nshort,100\nlong,200\ninvest,0')});
+     await page.waitForFunction(()=>document.getElementById('fileStatus').textContent.includes('Importado.'));
+     const csv=(await result.innerText())==='15,0%'&&(await page.locator('#company').inputValue())==='Datos importados';
+     await page.locator('#reset').click();await page.locator('#manualTab').click();
+     const c02={route,width,block:'C02',negative,invalidTax,missingInvest,quarter,unit,csv};report.functional.push(c02);if(Object.entries(c02).filter(([k])=>!['route','width','block'].includes(k)).some(([,v])=>!v))report.issues.push(c02);
+    }
     if(route==='/calculadoras/roic/'||route==='/calculadoras/ebitda/'){
      const original=await page.locator('#ebit').inputValue();await page.locator('#secTab').click();
      await page.locator('#secQuery').fill('Microsoft');await page.locator('#secApply').waitFor({state:'visible'});await page.waitForFunction(()=>!document.getElementById('secApply').disabled);

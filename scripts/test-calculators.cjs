@@ -19,7 +19,7 @@ r=g(134902,200966,2023,2025);check('años',r.years,2);check('CAGR',r.cagr,((2009
 const {wcMetrics:wc}=api('working-capital',['wcMetrics']);
 r=wc(5718,39777,69860,416161);check('activos comerciales',r.assets,45495);check('WC operativo',r.wc,-24365);check('WC/ventas',r.ratio,-24365/416161*100);check('WC negativo',r.band,'negative');check('ventas cero',wc(2,3,1,0).ratio,null);check('saldo inválido',wc(-1,3,1,10).wc,null);
 const s=inline('roic'),dom=new Map();const doc={getElementById(id){if(!dom.has(id))dom.set(id,{value:'',textContent:'',style:{}});return dom.get(id);}};
-const roic=new Function('document','AICalcCommon',s.slice(0,s.indexOf('function mode('))+';return {calc,items,sample};')(doc,AICalcCommon);
+const roic=new Function('document','AICalcCommon',s.slice(0,s.indexOf('function mode('))+';return {calc,items,sample,roicMetrics,roicCSV};')(doc,AICalcCommon);
 function setRoic(overrides={}){for(const [k,v] of Object.entries({...roic.sample,...Object.fromEntries(roic.items.map(([k,l,h,v])=>[k,v])),...overrides}))doc.getElementById(k).value=String(v);roic.calc();}
 const get=id=>doc.getElementById(id).textContent;
 const pf=new Intl.NumberFormat('es-ES',{minimumFractionDigits:1,maximumFractionDigits:2});
@@ -32,6 +32,21 @@ setRoic({ebit:-200});check('ROIC negativo',get('roic'),pf.format(-150/1160*100)+
 setRoic({tax:101});check('tasa inválida',get('roic'),'—');
 setRoic({ebit:''});check('EBIT faltante',get('roic'),'—');
 setRoic({equity:-1200});check('capital no positivo',get('roic'),'—');
+setRoic({equity:-100,short:200,long:300,invest:0});check('Patrimonio negativo con capital positivo',get('roic'),pf.format(150/400*100)+'%');
+setRoic({tax:100});check('Tasa 100%',get('roic'),pf.format(0)+'%');
+setRoic({tax:0});check('Tasa cero',get('roic'),pf.format(200/1160*100)+'%');
+setRoic({tax:-1});check('Tasa negativa no admitida',get('roic'),'—');
+setRoic({short:-1});check('Deuda inválida sin subtotal',get('debtTotal'),'—');check('Deuda inválida sin ROIC',get('roic'),'—');
+setRoic({invest:''});check('Valores negociables faltantes no son cero',get('roic'),'—');
+setRoic({period:'Q2'});check('ROIC trimestral sin anualizar',get('roic'),pf.format(150/1160*100)+'%');
+setRoic({year:2025.5});check('Año fraccionario',get('roic'),'—');
+check('Motor ROIC: Ferrari',roic.roicMetrics(2109.716,22.5,3914.742,930.961,1791.112,0).roic,2109.716*.775/6636.815*100);
+check('Motor ROIC: desbordamiento',Number.isNaN(roic.roicMetrics(1e308,0,1e-300,0,0,0).roic),true);
+const roicCsv='campo,valor\nebit,200\ntax,25\nequity,850\nshort,80\nlong,300\ninvest,70';
+check('CSV ROIC válido',roic.roicCSV(roicCsv).invest,70);
+throws('CSV ROIC sin valores negociables',()=>roic.roicCSV(roicCsv.replace('\ninvest,70','')));
+throws('CSV ROIC hexadecimal',()=>roic.roicCSV(roicCsv.replace('ebit,200','ebit,0xc8')));
+throws('CSV ROIC capital cero',()=>roic.roicCSV(roicCsv.replace('invest,70','invest,1230')));
 function throws(label,fn){let failed=false;try{fn()}catch(e){failed=true;}check(label,failed,true);}
 check('Número manual vacío',Number.isNaN(AICalcCommon.readNumber({value:''})),true);
 check('Número manual cero',AICalcCommon.readNumber({value:'0'}),0);
