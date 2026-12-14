@@ -193,6 +193,8 @@ for(const width of widths){
     report.functional.push(d04);if(Object.entries(d04).filter(([k])=>!['route','width','block'].includes(k)).some(([,v])=>!v))report.issues.push(d04);
 
     await page.evaluate(()=>showQuiz());await page.waitForTimeout(100);await audit('test');
+    await page.goto(root+'/diccionario/#test-basico',{waitUntil:'domcontentloaded'});
+    const directQuiz=await page.locator('.quiz-question-card').count()===5&&await page.evaluate(()=>location.hash==='#test-basico');
     let quizOK=true;
     for(const level of ['basico','intermedio','avanzado']){
       await page.evaluate(l=>startQuizLevel(l),level);
@@ -214,7 +216,7 @@ for(const width of widths){
     const canvasOK=await page.locator('#profileCardPreviewArea canvas').evaluate(c=>c.width===1080&&c.height===1350&&c.toDataURL('image/png').startsWith('data:image/png'));
     const downloadPromise=page.waitForEvent('download',{timeout:8000});await page.getByRole('button',{name:'Descargar tarjeta PNG',exact:true}).click();const download=await downloadPromise;
     const png=download.suggestedFilename().endsWith('.png');
-    const d05={route,width,block:'D05',quizOK,incomplete,profileOK,canvasOK,png};report.functional.push(d05);if(Object.entries(d05).filter(([k])=>!['route','width','block'].includes(k)).some(([,v])=>!v))report.issues.push(d05);
+    const d05={route,width,block:'D05',directQuiz,quizOK,incomplete,profileOK,canvasOK,png};report.functional.push(d05);if(Object.entries(d05).filter(([k])=>!['route','width','block'].includes(k)).some(([,v])=>!v))report.issues.push(d05);
 
     await page.evaluate(()=>showFavorites());await page.waitForTimeout(100);await audit('favoritos');
     await page.goto(root+'/diccionario/#term=operating-leases');await page.waitForTimeout(400);await audit('termino');

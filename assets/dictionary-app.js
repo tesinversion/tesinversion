@@ -2384,8 +2384,9 @@ let activeProfileTest = null;
 let lastProfileResult = null;
 
 function startInvestorProfileTest(options = {}) {
-  clearTermHash();
-  clearAppRouteHash();
+  closeAc();saveLastAppView('quiz');currentView='quiz';currentCat=null;syncMobileCategorySelect('quiz');
+  document.querySelectorAll('.cat-btn,.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById('btnQuiz')?.classList.add('active');
+  if(options.updateHash!==false){clearTermHash();clearAppRouteHash();}
 
   if (options.updateHash !== false) {
     updateAppRouteHash('perfil');
@@ -2641,7 +2642,7 @@ function getInvestorProfileShareText(profile) {
   const cardCopy = getInvestorProfileCardCopy(profile);
 
   return 'Mi afinidad de estilo (test educativo): ' + profile.title + '.\n\n' +
-    'Mi estilo de inversión se parece al de: ' + cardCopy.reference + '.\n\n' +
+    'Referencia de estilo: ' + cardCopy.reference + '.\n\n' +
     cardCopy.quote + '\n\n' +
     'Mis fortalezas: ' + cardCopy.chips.join(' · ');
 }
@@ -2911,7 +2912,7 @@ function drawInvestorProfileCard(ctx, profile, width, height, profileImage) {
 
   const introEndY = wrapCanvasText(
     ctx,
-    'Mi estilo se parece al de:',
+    'Referencia de estilo:',
     width / 2,
     titleEndY + 32,
     760,
@@ -2980,7 +2981,7 @@ if (profileImage) {
 ctx.fillStyle = 'rgba(244,199,106,.52)';
 ctx.font = '700 86px Georgia, serif';
 ctx.textAlign = 'left';
-ctx.fillText('“', quoteBoxX + 42, quoteBoxY + 82);
+// Descripción editorial propia, no cita atribuida.
 
 // Texto de la frase
 ctx.fillStyle = '#FFFFFF';
@@ -3001,11 +3002,7 @@ wrapCanvasText(
   ctx.fillStyle = 'rgba(244,199,106,.52)';
   ctx.font = '700 86px Georgia, serif';
   ctx.textAlign = 'right';
-  ctx.fillText(
-    '”',
-    quoteBoxX + quoteBoxW - 28,
-    quoteBoxY + quoteBoxH - 18
-  );
+  // Sin comillas de atribución.
 
   // Fortalezas
   ctx.fillStyle = 'rgba(255,255,255,.58)';
@@ -3068,8 +3065,9 @@ function downloadInvestorProfileCard() {
 function startQuizLevel(level, options = {}) {
   const bank = QUIZ_QUESTIONS[level] || [];
 
-  clearTermHash();
-  clearAppRouteHash();
+  closeAc();saveLastAppView('quiz');currentView='quiz';currentCat=null;syncMobileCategorySelect('quiz');
+  document.querySelectorAll('.cat-btn,.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById('btnQuiz')?.classList.add('active');
+  if(options.updateHash!==false){clearTermHash();clearAppRouteHash();}
 
   if (options.updateHash !== false) {
     if (level === 'basico') updateAppRouteHash('testBasico');
