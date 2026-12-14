@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - test/f06-integracion-imagenes-20261210
+      - test/home-calculadoras-f06-20261209
     paths:
       - 'lib/sec-client.cjs'
       - 'scripts/sec-live-pilot.cjs'
@@ -14,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   pilot:
-    if: github.ref == 'refs/heads/test/f06-integracion-imagenes-20261210'
+    if: github.ref == 'refs/heads/test/f06-integracion-imagenes-20261210' || github.ref == 'refs/heads/test/home-calculadoras-f06-20261209'
     runs-on: ubuntu-24.04
     timeout-minutes: 4
     steps:
