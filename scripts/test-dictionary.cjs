@@ -19,6 +19,7 @@ test('62 fórmulas',()=>assert.equal(formula.length,62));
 test('Sintaxis de JavaScript',()=>assert.doesNotThrow(()=>new vm.Script(app)));
 for(const t of source)test('Nombre exacto: '+t.id,()=>assert.equal(search.getSearchResults(t.es)[0]?.id,t.id));
 for(const [q,id] of [['ROIC','roic'],['EBITDA','ebitda'],['accion','accion'],['Intrinsic Value','intrinseco'],['arrendamientos operativos','operating-leases']])test('Búsqueda: '+q,()=>assert.equal(search.getSearchResults(q)[0]?.id,id));
+for(const [q,id] of [['CAGR','cagr'],['flujo de caja libre','fcf'],['  Ganancia neta  ','beneficio-neto'],['Return on Invested Capital','roic'],['Net Debt','deudaneta']])test('Alias o sigla exacta: '+q,()=>assert.equal(search.getSearchResults(q)[0]?.id,id));
 test('Consulta vacía',()=>assert.equal(search.getSearchResults('').length,0));
 test('Sin coincidencia',()=>assert.equal(search.getSearchResults('zzzzzz-no-existe').length,0));
 test('Normalización',()=>assert.equal(search.normalizeForSearch('  ACCIÓN  '),'accion'));

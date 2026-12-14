@@ -528,7 +528,10 @@ function shouldOpenAppRouteDirectly() {
   return Boolean(getAppRouteFromHash());
 }
 
+function clearSearchQuery(){const url=new URL(location.href);if(url.searchParams.has('q')){url.searchParams.delete('q');history.replaceState(null,'',url.href);}}
+
 function updateAppRouteHash(route) {
+  clearSearchQuery();
   const newHash = APP_ROUTES[route];
 
   if (!newHash) return;
@@ -539,6 +542,7 @@ function updateAppRouteHash(route) {
 }
 
 function updateCategoryHash(catKey) {
+  clearSearchQuery();
   if (!catKey) return;
 
   const newHash = catKey === 'all'
@@ -624,6 +628,7 @@ return false;
 }
 
 function updateUrlForTerm(id) {
+  clearSearchQuery();
 
   if (!id) return;
 
@@ -4203,55 +4208,38 @@ function searchMatches(t, query) {
   return words.every(word => searchableText.includes(word));
 }
 
+// Normalize the immutable catalogue once, not on every keystroke.
+const searchIndex = new Map();
+function getIndexedTerm(t) {
+  if (!searchIndex.has(t.id)) {
+    const es=normalizeForSearch(t.es), en=normalizeForSearch(t.en);
+    const aliases=(t.aliases||[]).map(normalizeForSearch);
+    const englishWords=en.split(/[^a-z]+/).filter(Boolean);
+    const acronym=englishWords.length>=3&&englishWords.length<=8?englishWords.map(w=>w[0]).join(''):'';
+    const primary=[es,en,...aliases,acronym].join(' ');
+    const secondary=getSecondarySearchableText(t);
+    searchIndex.set(t.id,{es,en,aliases,acronym,primary,secondary,full:primary+' '+secondary});
+  }
+  return searchIndex.get(t.id);
+}
 function scoreTermSearch(t, query) {
-  const words = getSearchWords(query);
-
-  if (!words.length) return -1;
-
-  const fullText = getSearchableText(t);
-  const esText = normalizeForSearch(t.es);
-  const enText = normalizeForSearch(t.en);
-  const aliasText = normalizeForSearch((t.aliases || []).join(' '));
-  const primaryText = getPrimarySearchableText(t);
-  const secondaryText = getSecondarySearchableText(t);
-  const normalizedQuery = normalizeForSearch(query);
-
-  const allWordsMatch = words.every(word => fullText.includes(word));
-
-  if (!allWordsMatch) return -1;
-
-  let score = 0;
-
-  if (esText === normalizedQuery) score += 1000;
-  if (enText === normalizedQuery) score += 900;
-  if (aliasText.includes(normalizedQuery)) score += 80;
-
-  words.forEach(word => {
-    if (esText.startsWith(word)) {
-      score += 60;
-    } else if (esText.includes(word)) {
-      score += 45;
-    }
-
-    if (enText.startsWith(word)) {
-      score += 45;
-    } else if (enText.includes(word)) {
-      score += 30;
-    }
-
-    if (aliasText.includes(word)) {
-      score += 28;
-    }
-
-    if (primaryText.includes(word)) {
-      score += 18;
-    }
-
-    if (secondaryText.includes(word)) {
-      score += 8;
-    }
-  });
-
+  const q=normalizeForSearch(query), words=getSearchWords(q);
+  if(!words.length)return -1;
+  const x=getIndexedTerm(t);
+  if(!words.every(w=>x.full.includes(w)))return -1;
+  // Exact names outrank aliases, derived initials and mentions in other definitions.
+  if(x.es===q)return 10000;
+  if(x.en===q)return 9000;
+  if(x.aliases.includes(q))return 8000;
+  if(x.acronym&&x.acronym===q)return 7000;
+  let score=0;
+  for(const word of words){
+    if(x.es.startsWith(word))score+=60;else if(x.es.includes(word))score+=45;
+    if(x.en.startsWith(word))score+=45;else if(x.en.includes(word))score+=30;
+    if(x.aliases.some(a=>a.includes(word)))score+=28;
+    if(x.primary.includes(word))score+=18;
+    if(x.secondary.includes(word))score+=8;
+  }
   return score;
 }
 
@@ -4295,65 +4283,62 @@ function highlight(text, query) {
   );
 }
 
-searchInput.addEventListener('input', () => {
-  clearTimeout(searchTimeout);
-  searchTimeout = setTimeout(() => {
-    const q = searchInput.value.trim();
-    searchClear.style.display = q ? 'flex' : 'none';
-    if (q.length < 1) { autocomplete.style.display = 'none'; acIdx = -1; return; }
-    const matches = getSearchResults(q).slice(0, 8);
-   if (!matches.length) {
-  autocomplete.innerHTML = renderAutocompleteNoResults(q);
-  autocomplete.style.display = 'block';
-  return;
+const searchStatus=document.getElementById('dictionary-search-status');
+function announceSearch(message){if(searchStatus)searchStatus.textContent=message;}
+function renderSearchOptions(){
+  const q=searchInput.value.trim().slice(0,120);
+  searchClear.style.display=q?'flex':'none';
+  acIdx=-1;searchInput.removeAttribute('aria-activedescendant');
+  if(!q){closeAc();announceSearch('');return;}
+  const matches=getSearchResults(q).slice(0,8);
+  const fuzzy=matches.length===0;
+  const options=fuzzy?getFuzzySuggestions(q,4):matches;
+  autocomplete.innerHTML=options.length?options.map((t,i)=>{
+    const c=CATS[t.cat];
+    return '<div class="ac-item" role="option" aria-selected="false" id="dictionary-option-'+i+'" data-id="'+escapeHTML(t.id)+'"><span class="ac-name"><span class="ac-es">'+highlight(t.es,q)+'</span><span class="ac-en">'+escapeHTML(getShortEnglishName(t))+'</span>'+(fuzzy?'<span class="ac-correction">Quizás te referías a</span>':'')+'</span><span class="ac-badge" aria-hidden="true" style="background:'+escapeHTML(c.bg)+';color:'+escapeHTML(c.color)+'">'+escapeHTML(c.icon)+'</span></div>';
+  }).join(''):'<div class="ac-item ac-item-empty" role="option" aria-disabled="true" aria-selected="false">No encontramos coincidencias. Pulsa Buscar para ver más opciones.</div>';
+  autocomplete.style.display='block';
+  searchInput.setAttribute('aria-expanded','true');
+  announceSearch(options.length?(fuzzy?'Sugerencias de escritura: ':'Coincidencias: ')+options.length:'Sin coincidencias');
 }
-    autocomplete.innerHTML = matches.map((t, i) => {
-  const c = CATS[t.cat];
-
-  return "<div class=\"ac-item\" data-id=\"" + escapeHTML(t.id) + "\" onmousedown=\"selectTerm('" + escapeHTML(t.id) + "')\">" +
-    '<span class="ac-es">' + highlight(t.es, q) + '</span>' +
-    '<span class="ac-en">' + escapeHTML(getShortEnglishName(t)) + '</span>' +
-    '<span class="ac-badge" style="background:' + escapeHTML(c.bg) + ';color:' + escapeHTML(c.color) + '">' + escapeHTML(c.icon) + '</span>' +
-    '</div>';
-}).join('');
-    acIdx = -1;
-    autocomplete.style.display = 'block';
-  }, 120);
+searchInput.addEventListener('input',()=>{
+  closeAc();
+  searchClear.style.display=searchInput.value.trim()?'flex':'none';
+  searchTimeout=setTimeout(renderSearchOptions,90);
 });
-
-searchInput.addEventListener('keydown', e => {
-  const items = autocomplete.querySelectorAll('.ac-item[data-id]');
-  if (e.key === 'ArrowDown') { acIdx = Math.min(acIdx + 1, items.length - 1); updateAc(items); e.preventDefault(); }
-  else if (e.key === 'ArrowUp') { acIdx = Math.max(acIdx - 1, -1); updateAc(items); e.preventDefault(); }
-  else if (e.key === 'Enter') {
-    if (acIdx >= 0 && items[acIdx]) { selectTerm(items[acIdx].dataset.id); }
-    else { doSearch(searchInput.value.trim()); }
+searchInput.addEventListener('focus',()=>{if(searchInput.value.trim())renderSearchOptions();});
+searchInput.addEventListener('keydown',e=>{
+  if(e.isComposing)return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    if(searchInput.getAttribute('aria-expanded')!=='true'&&searchInput.value.trim())renderSearchOptions();
+    const items=autocomplete.querySelectorAll('.ac-item[data-id]');
+    if(!items.length)return;
+    acIdx=e.key==='ArrowDown'?Math.min(acIdx+1,items.length-1):Math.max(acIdx-1,-1);
+    updateAc(items);e.preventDefault();
+  }else if(e.key==='Enter'){
+    const items=autocomplete.querySelectorAll('.ac-item[data-id]');
+    if(searchInput.getAttribute('aria-expanded')==='true'&&acIdx>=0&&items[acIdx])selectTerm(items[acIdx].dataset.id);
+    else doSearch(searchInput.value.trim());
     e.preventDefault();
-  }
-  else if (e.key === 'Escape') { closeAc(); }
+  }else if(e.key==='Escape'||e.key==='Tab'){closeAc();}
 });
-
-function updateAc(items) {
-  items.forEach((el, i) => el.classList.toggle('hi', i === acIdx));
+autocomplete.addEventListener('mousedown',e=>{if(e.target.closest('[data-id]'))e.preventDefault();});
+autocomplete.addEventListener('click',e=>{const option=e.target.closest('[data-id]');if(option&&autocomplete.contains(option))selectTerm(option.dataset.id);});
+document.getElementById('dictionary-search-submit').addEventListener('click',()=>doSearch(searchInput.value.trim()));
+function updateAc(items){
+  items.forEach((el,i)=>{el.classList.toggle('hi',i===acIdx);el.setAttribute('aria-selected',String(i===acIdx));});
+  if(acIdx>=0&&items[acIdx]){searchInput.setAttribute('aria-activedescendant',items[acIdx].id);items[acIdx].scrollIntoView({block:'nearest'});}
+  else searchInput.removeAttribute('aria-activedescendant');
 }
-
-function closeAc() {
-  autocomplete.style.display = 'none';
-  acIdx = -1;
+function closeAc(){
+  clearTimeout(searchTimeout);autocomplete.style.display='none';autocomplete.innerHTML='';acIdx=-1;
+  searchInput.setAttribute('aria-expanded','false');searchInput.removeAttribute('aria-activedescendant');
 }
-
-function clearSearch() {
-  searchInput.value = '';
-  searchClear.style.display = 'none';
-  closeAc();
-  showIndex();
+function clearSearch(){
+  searchInput.value='';searchClear.style.display='none';closeAc();announceSearch('');showIndex();searchInput.focus();
 }
-
-function selectTerm(id) {
-  closeAc();
-  searchInput.value = '';
-  searchClear.style.display = 'none';
-  goToTerm(id);
+function selectTerm(id){
+  closeAc();searchInput.value='';searchClear.style.display='none';announceSearch('');goToTerm(id);
 }
 
 function openSuggestedTerm(id) {
@@ -4372,16 +4357,19 @@ function openSuggestedTerm(id) {
 
 function doSearch(q) {
   closeAc();
-
-  if (!q) return;
+  q=String(q||'').trim().slice(0,120);
+  if (!q) { announceSearch('Escribe un concepto financiero.');searchInput.focus();return; }
+  searchInput.value=q;searchClear.style.display='flex';
 
   currentView = 'search';
   currentCat = null;
 
-  clearTermHash();
+  clearTermHash();clearAppRouteHash();
+  const url=new URL(location.href);url.searchParams.set('q',q);url.hash='';history.replaceState(null,'',url.href);
   syncMobileCategorySelect('search');
 
   const matches = getSearchResults(q);
+  announceSearch(matches.length+' términos encontrados');
   const content = document.getElementById('mainContent');
 
   document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));

@@ -144,3 +144,17 @@ body.ai-dictionary{--dict-blue:#a5caff;--dict-green:#91e5bf;--dict-violet:#d0b8f
 .ai-dictionary #welcome .welcome-title{overflow-wrap:anywhere}
 .ai-dictionary #welcome .welcome-back-cover-btn{min-height:44px}
 @media(max-width:740px){.ai-dictionary .dictionary-index-head{grid-template-columns:minmax(0,1fr);gap:12px}.ai-dictionary .dictionary-intro-button{justify-self:start}.ai-dictionary .dictionary-index-stats{gap:6px}.ai-dictionary .dictionary-index-stats span{padding:7px 9px}.ai-dictionary .idx-link{padding:10px 9px}}
+
+/* D02 — search controls, keyboard and touch-friendly suggestions. */
+.ai-dictionary #app .search-input{padding-right:92px;padding-left:14px;min-height:48px}
+.ai-dictionary #app .s-icon{display:none}
+.ai-dictionary #app .s-clear{right:48px;width:40px;height:40px;border-radius:9px}
+.ai-dictionary .dictionary-search-submit{position:absolute;right:3px;top:50%;transform:translateY(-50%);width:44px;height:42px;border:0;border-radius:10px;background:#253b61;color:#f1f5ff;display:grid;place-items:center;cursor:pointer}
+.ai-dictionary .dictionary-search-submit:focus-visible,.ai-dictionary .s-clear:focus-visible{outline:2px solid #f5ca80;outline-offset:1px}
+.ai-dictionary .autocomplete{max-height:min(340px,42dvh);overscroll-behavior:contain}
+.ai-dictionary .ac-item{min-height:48px;padding:10px 12px;gap:8px;box-sizing:border-box}
+.ai-dictionary .ac-name{display:flex;flex:1;flex-direction:column;min-width:0;gap:3px;overflow-wrap:anywhere}
+.ai-dictionary .ac-es mark{color:#f5ca80;background:transparent}
+.ai-dictionary .ac-correction{font-size:11px;color:#f5ca80}
+.ai-dictionary .ac-item.hi{outline:2px solid #a5caff;outline-offset:-2px}
+.ai-dictionary .dictionary-search-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
