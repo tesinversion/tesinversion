@@ -38,26 +38,34 @@ let acIdx = -1;
 let dictionaryValidated = false;
 let favoriteTermIds = new Set();
 
-function loadFavorites() {
-  try {
-    const storedFavorites = JSON.parse(localStorage.getItem('dictionaryFavorites') || '[]');
-
-    favoriteTermIds = new Set(
-      storedFavorites.filter(id => TERMS.some(term => term.id === id))
-    );
-  } catch (error) {
-    favoriteTermIds = new Set();
-  }
+// D06: preserve the two existing local storage keys; no account or network dependency.
+const localDictionaryIssues=new Set();
+const localDictionaryPending=new Set();
+const FAVORITES_STORAGE_KEY='dictionaryFavorites';
+function validDictionaryIds(values){
+ if(!Array.isArray(values))return [];
+ const known=new Set(TERMS.map(t=>t.id));
+ return [...new Set(values.filter(id=>typeof id==='string'&&known.has(id)))];
 }
-
-function saveFavorites() {
-  try {
-    localStorage.setItem('dictionaryFavorites', JSON.stringify([...favoriteTermIds]));
-  } catch (error) {
-    // localStorage may be unavailable in some browsers or private windows.
-  }
+function readDictionaryIds(key){
+ try{
+  const raw=localStorage.getItem(key);
+  const values=raw===null?[]:JSON.parse(raw);
+  localDictionaryIssues.delete(key);
+  return validDictionaryIds(values);
+ }catch{localDictionaryIssues.add(key);return null;}
 }
-
+function writeDictionaryIds(key,ids){
+ try{localStorage.setItem(key,JSON.stringify(validDictionaryIds([...ids])));localDictionaryIssues.delete(key);localDictionaryPending.delete(key);return true;}
+ catch{localDictionaryIssues.add(key);localDictionaryPending.add(key);return false;}
+}
+function loadFavorites(){
+ if(localDictionaryPending.has(FAVORITES_STORAGE_KEY))return;
+ const values=readDictionaryIds(FAVORITES_STORAGE_KEY);
+ if(values!==null)favoriteTermIds=new Set(values);
+ else if(!localDictionaryPending.has(FAVORITES_STORAGE_KEY))favoriteTermIds=new Set();
+}
+function saveFavorites(){return writeDictionaryIds(FAVORITES_STORAGE_KEY,favoriteTermIds);}
 function isFavoriteTerm(id) {
   return favoriteTermIds.has(id);
 }
@@ -99,6 +107,8 @@ function toggleFavorite(id, event) {
     event.stopPropagation();
   }
 
+  if(!TERMS.some(t=>t.id===id))return;
+  loadFavorites();
   if (favoriteTermIds.has(id)) {
     favoriteTermIds.delete(id);
   } else {
@@ -109,9 +119,8 @@ function toggleFavorite(id, event) {
   refreshFavoriteButtons();
 refreshLearnedUI();
 
-  if (currentView === 'favorites') {
-    showFavorites();
-  }
+  if (currentView === 'favorites') refreshSavedList(true);
+  refreshDictionaryLocalStatus();
 }
 let termCardFocusRaf = null;
 let termCardFocusInitialized = false;
@@ -3326,6 +3335,29 @@ syncMobileCategorySelect('formulas');
   updateBackToTopVisibility();
 }
 
+let savedFilter='favorites';
+function getSavedTerms(filter){return TERMS.filter(t=>filter==='learned'?isLearnedTerm(t.id):filter==='pending'?!isLearnedTerm(t.id):isFavoriteTerm(t.id));}
+function refreshDictionaryLocalStatus(){
+ const message=localDictionaryIssues.size?'No pudimos leer o guardar todos tus datos en este navegador. Los cambios podrían perderse al cerrar la página.':'Tus favoritos y avances se guardan en este navegador, no en una cuenta ni en otros dispositivos.';
+ document.querySelectorAll('[data-dictionary-local-status]').forEach(el=>el.textContent=message);
+}
+function getDictionaryLocalStatusHTML(){return '<p class="dictionary-local-status" data-dictionary-local-status role="status">'+(localDictionaryIssues.size?'No pudimos leer o guardar todos tus datos. Los cambios podrían perderse al cerrar la página.':'Tus favoritos y avances se guardan en este navegador, no en una cuenta ni en otros dispositivos.')+'</p>';}
+function refreshSavedList(restoreFocus=false){
+ const list=document.getElementById('dictionary-saved-list');
+ if(!list)return;
+ const active=document.activeElement;
+ const activeId=active?.getAttribute('data-fav-id')||active?.getAttribute('data-learned-id');
+ const focusKind=active?.hasAttribute('data-fav-id')?'data-fav-id':'data-learned-id';
+ const rows=getSavedTerms(savedFilter);
+ const counts={favorites:favoriteTermIds.size,learned:getLearningStats().learned,pending:TERMS.length-getLearningStats().learned};
+ document.querySelectorAll('[data-saved-filter]').forEach(b=>{const key=b.dataset.savedFilter;b.setAttribute('aria-pressed',String(key===savedFilter));b.querySelector('span').textContent=String(counts[key]);});
+ document.getElementById('dictionary-saved-count').textContent=rows.length+' términos';
+ const empty=savedFilter==='favorites'?'Todavía no tienes favoritos. Toca el corazón de una ficha para guardarla.':savedFilter==='learned'?'Todavía no has marcado términos como entendidos.':'Has marcado todos los términos como entendidos.';
+ list.innerHTML=rows.length?'<div class="terms-list">'+rows.map(renderCard).join('')+'</div>':'<div class="favorites-empty"><h2>'+escapeHTML(empty)+'</h2><button type="button" onclick="showIndex()">Explorar diccionario</button></div>';
+ refreshFavoriteButtons();refreshLearnedUI();refreshDictionaryLocalStatus();
+ if(restoreFocus&&activeId){const next=[...list.querySelectorAll('['+focusKind+']')].find(b=>b.getAttribute(focusKind)===activeId);(next||document.querySelector('[data-saved-filter][aria-pressed="true"]'))?.focus({preventScroll:true});}
+}
+function setSavedFilter(filter){if(!['favorites','learned','pending'].includes(filter))return;savedFilter=filter;refreshSavedList();}
 function showFavorites(options = {}) {
 saveLastAppView('favorites');
   closeAc();
@@ -3333,8 +3365,7 @@ saveLastAppView('favorites');
   currentView = 'favorites';
   currentCat = null;
 
-  clearTermHash();
-clearAppRouteHash();
+  if(options.updateHash!==false){clearTermHash();clearAppRouteHash();}
 
 if (options.updateHash !== false) {
   updateAppRouteHash('guardados');
@@ -3350,34 +3381,12 @@ if (options.updateHash !== false) {
     favoritesButton.classList.add('active');
   }
 
-  const content = document.getElementById('mainContent');
-  const favoriteTerms = TERMS.filter(term => favoriteTermIds.has(term.id));
-
-  if (!favoriteTerms.length) {
-    content.innerHTML =
-      '<div class="favorites-empty">' +
-        '<div class="favorites-empty-icon">♡</div>' +
-        '<h3>Todavía no tienes favoritos</h3>' +
-        '<p>Cuando encuentres un concepto que quieras consultar después, toca el corazón de su tarjeta para agregarlo a favoritos.</p>' +
-        '<button type="button" onclick="showIndex()">Explorar diccionario</button>' +
-      '</div>';
-
-    updateBackToTopVisibility();
-    return;
-  }
-
-  content.innerHTML =
-    '<div class="view-header">' +
-      '<h2>Mis favoritos</h2>' +
-      '<p>' + favoriteTerms.length + ' término' + (favoriteTerms.length === 1 ? '' : 's') + ' en favoritos.</p>' +
-    '</div>' +
-    '<div class="terms-list">' +
-      favoriteTerms.map(renderCard).join('') +
-    '</div>' +
-    getFooterHTML();
-
-  refreshFavoriteButtons();
-  updateBackToTopVisibility();
+  savedFilter=['favorites','learned','pending'].includes(options.filter)?options.filter:'favorites';
+  const content=document.getElementById('mainContent');
+  content.innerHTML='<div class="view-header"><h1>Mis favoritos y aprendizaje</h1><p>Organiza los conceptos que quieres consultar y los que ya entendiste.</p></div>'+getLearningProgressHTML()+getDictionaryLocalStatusHTML()+
+   '<div class="dictionary-saved-filters" role="group" aria-label="Filtrar conceptos guardados">'+[['favorites','Favoritos'],['learned','Entendidos'],['pending','Pendientes']].map(([id,label])=>'<button type="button" data-saved-filter="'+id+'" aria-pressed="false" onclick="setSavedFilter(\''+id+'\')">'+label+' <span></span></button>').join('')+'</div>'+
+   '<p id="dictionary-saved-count" role="status"></p><div id="dictionary-saved-list"></div>'+getFooterHTML();
+  refreshSavedList();updateBackToTopVisibility();
 }
 function showIndex(options = {}) {
 saveLastAppView('index');
@@ -3396,6 +3405,7 @@ setActiveBtn('index');
   const content = document.getElementById('mainContent');
   const stats = getDictionaryStats();
   let html = '<div class="view-header dictionary-index-head"><div><h1>Diccionario del Inversor</h1><p>Encuentra el concepto que buscas. ' + stats.termsCount + ' términos organizados en ' + stats.categoriesCount + ' categorías, con ejemplos y fórmulas cuando corresponden.</p></div><button type="button" class="dictionary-intro-button" onclick="openDictionaryIntro()">Conoce el diccionario</button><div class="dictionary-index-stats" aria-label="Contenido disponible"><span><strong>' + stats.termsCount + '</strong> términos</span><span><strong>' + stats.categoriesCount + '</strong> categorías</span><span><strong>' + stats.formulasCount + '</strong> fórmulas</span></div></div>';
+  html += getLearningProgressHTML()+getDictionaryLocalStatusHTML();
   html += '<div class="index-grid">';
   Object.entries(CATS).forEach(([key, c]) => {
     const catTerms = TERMS.filter(t => t.cat === key);
@@ -3413,6 +3423,7 @@ setActiveBtn('index');
   html += '</div>';
   html += getFooterHTML();
   content.innerHTML = html;
+  refreshLearningProgress();
 }
 
 // ── SHOW ALL / CAT ──
@@ -3682,26 +3693,13 @@ const LEARNED_STORAGE_KEY = 'adi_learned_terms_v1';
 
 let learnedTermIds = new Set(loadLearnedTermIds());
 
-function loadLearnedTermIds() {
-  try {
-    const raw = localStorage.getItem(LEARNED_STORAGE_KEY);
-    const parsed = JSON.parse(raw || '[]');
-
-    return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
-  } catch (error) {
-    console.warn('No se pudo cargar el progreso de términos entendidos:', error);
-    return [];
-  }
+function loadLearnedTermIds(){return readDictionaryIds(LEARNED_STORAGE_KEY)||[];}
+function saveLearnedTermIds(){return writeDictionaryIds(LEARNED_STORAGE_KEY,learnedTermIds);}
+function reloadLearnedTerms(){
+ if(localDictionaryPending.has(LEARNED_STORAGE_KEY))return;
+ const values=readDictionaryIds(LEARNED_STORAGE_KEY);
+ if(values!==null)learnedTermIds=new Set(values);
 }
-
-function saveLearnedTermIds() {
-  try {
-    localStorage.setItem(LEARNED_STORAGE_KEY, JSON.stringify(Array.from(learnedTermIds)));
-  } catch (error) {
-    console.warn('No se pudo guardar el progreso de términos entendidos:', error);
-  }
-}
-
 function isLearnedTerm(id) {
   return learnedTermIds.has(String(id));
 }
@@ -3726,8 +3724,8 @@ function getLearningProgressHTML() {
   return (
     '<div class="learning-progress">' +
       '<div class="learning-progress-top">' +
-        '<div class="learning-progress-text" id="learningProgressText">' + getLearningProgressText() + '</div>' +
-        '<button class="learning-progress-reset" type="button" onclick="resetLearnedTerms(event)">Reiniciar progreso</button>' +
+        '<div class="learning-progress-text" id="learningProgressText" role="status">' + getLearningProgressText() + '</div>' +
+        '<div class="dictionary-progress-actions"><button class="learning-progress-reset" type="button" onclick="showFavorites({filter:\'learned\'})">Ver entendidos</button><button class="learning-progress-reset" type="button" onclick="resetLearnedTerms(event)">Reiniciar progreso</button></div>' +
       '</div>' +
       '<div class="learning-progress-bar" role="progressbar" aria-label="Términos entendidos" aria-valuemin="0" aria-valuemax="' + stats.total + '" aria-valuenow="' + stats.learned + '">' +
         '<div class="learning-progress-fill" id="learningProgressFill" style="width:' + stats.percent + '%"></div>' +
@@ -3742,6 +3740,7 @@ function refreshLearningProgress() {
   const text = document.getElementById('learningProgressText');
   const fill = document.getElementById('learningProgressFill');
   const progressBar = document.querySelector('.learning-progress-bar[role="progressbar"]');
+  document.querySelectorAll('.learning-progress-reset[onclick^="resetLearnedTerms"]').forEach(b=>b.disabled=stats.learned===0);
 
   if (text) {
     text.textContent = getLearningProgressText();
@@ -3783,7 +3782,8 @@ function toggleLearnedTerm(id, event) {
   }
 
   id = String(id);
-
+  if(!TERMS.some(t=>t.id===id))return;
+  reloadLearnedTerms();
   if (learnedTermIds.has(id)) {
     learnedTermIds.delete(id);
   } else {
@@ -3792,6 +3792,8 @@ function toggleLearnedTerm(id, event) {
 
   saveLearnedTermIds();
   refreshLearnedUI();
+  if(currentView==='favorites'&&savedFilter!=='favorites')refreshSavedList(true);
+  refreshDictionaryLocalStatus();
 }
 
 function resetLearnedTerms(event) {
@@ -3800,6 +3802,7 @@ function resetLearnedTerms(event) {
     event.stopPropagation();
   }
 
+  reloadLearnedTerms();
   if (!learnedTermIds.size) return;
 
   const confirmReset = confirm('¿Seguro que quieres reiniciar tu progreso de términos entendidos?');
@@ -3809,6 +3812,8 @@ function resetLearnedTerms(event) {
   learnedTermIds.clear();
   saveLearnedTermIds();
   refreshLearnedUI();
+  if(currentView==='favorites')refreshSavedList(false);
+  refreshDictionaryLocalStatus();
 }
 
 // ── RENDER CARD ──
@@ -4359,6 +4364,13 @@ window.addEventListener('hashchange', () => {
   openAppRouteFromHash();
 });
 
+// D06: update other open tabs on change, without overwriting unsaved in-memory changes.
+window.addEventListener('storage',e=>{
+ if(e.key!==null&&e.key!==FAVORITES_STORAGE_KEY&&e.key!==LEARNED_STORAGE_KEY)return;
+ loadFavorites();reloadLearnedTerms();
+ if(currentView==='favorites')refreshSavedList(true);
+ else{refreshFavoriteButtons();refreshLearnedUI();refreshDictionaryLocalStatus();}
+});
 // ── INIT ──
 buildCoverCats();
 updateDynamicCopy();

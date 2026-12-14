@@ -218,6 +218,31 @@ for(const width of widths){
     const png=download.suggestedFilename().endsWith('.png');
     const d05={route,width,block:'D05',directQuiz,quizOK,incomplete,profileOK,canvasOK,png};report.functional.push(d05);if(Object.entries(d05).filter(([k])=>!['route','width','block'].includes(k)).some(([,v])=>!v))report.issues.push(d05);
 
+    await page.goto(root+'/diccionario/#term=roic',{waitUntil:'domcontentloaded'});
+    const favBtn=page.locator('#term-roic [data-fav-id]'),learnBtn=page.locator('#term-roic [data-learned-id]');
+    await favBtn.click();await learnBtn.click();
+    const savedLocal=await page.evaluate(()=>JSON.parse(localStorage.getItem('dictionaryFavorites')).includes('roic')&&JSON.parse(localStorage.getItem('adi_learned_terms_v1')).includes('roic'));
+    await page.reload({waitUntil:'domcontentloaded'});
+    const restoredLocal=(await favBtn.getAttribute('aria-pressed'))==='true'&&(await learnBtn.getAttribute('aria-pressed'))==='true';
+    await page.evaluate(()=>showIndex());
+    const indexProgress=(await page.locator('#learningProgressText').innerText()).includes('1 de 169');
+    await page.getByRole('button',{name:'Ver entendidos',exact:true}).click();
+    const learnedView=(await page.locator('#dictionary-saved-list .term-card').count())===1&&(await page.locator('#term-roic').count())===1;
+    await page.locator('[data-saved-filter="pending"]').click();
+    const pending=(await page.locator('#dictionary-saved-list .term-card').count())===168;
+    await page.locator('[data-saved-filter="favorites"]').click();
+    const favoriteView=(await page.locator('#dictionary-saved-list .term-card').count())===1;
+    const tab=await context.newPage();await tab.goto(root+'/diccionario/#term=roic',{waitUntil:'domcontentloaded'});
+    await tab.locator('#term-roic [data-fav-id]').click();
+    await page.waitForFunction(()=>document.querySelector('#dictionary-saved-count')?.textContent==='0 términos');
+    const crossTab=(await page.locator('#dictionary-saved-list .favorites-empty').count())===1;await tab.close();
+    await page.locator('[data-saved-filter="learned"]').click();
+    page.once('dialog',d=>d.dismiss());await page.getByRole('button',{name:'Reiniciar progreso',exact:true}).click();
+    const cancelReset=(await page.locator('#learningProgressText').innerText()).includes('1 de 169');
+    page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Reiniciar progreso',exact:true}).click();
+    const reset=(await page.locator('#learningProgressText').innerText()).includes('0 de 169')&&(await page.locator('#dictionary-saved-list .term-card').count())===0;
+    const d06={route,width,block:'D06',savedLocal,restoredLocal,indexProgress,learnedView,pending,favoriteView,crossTab,cancelReset,reset};
+    report.functional.push(d06);if(Object.entries(d06).filter(([k])=>!['route','width','block'].includes(k)).some(([,v])=>!v))report.issues.push(d06);
     await page.evaluate(()=>showFavorites());await page.waitForTimeout(100);await audit('favoritos');
     await page.goto(root+'/diccionario/#term=operating-leases');await page.waitForTimeout(400);await audit('termino');
    }

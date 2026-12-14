@@ -10,7 +10,7 @@ const cats=JSON.parse(app.match(/const CATS = (\{[^\n]+\});/)[1]);
 const search=new Function('TERMS','CATS',cut('function normalizeForSearch','function getShortEnglishName')+';return {getSearchResults,normalizeForSearch};')(source,cats);
 const formula=new Function('TERMS',cut('function getFormulaTerms','function copyFormula')+';return getFormulaTerms();')(source);
 const storage=new Map(),localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)};
-const fav=new Function('TERMS','localStorage','let favoriteTermIds=new Set();'+cut('function loadFavorites','function updateFavoriteButton')+';return {loadFavorites,saveFavorites,isFavoriteTerm,add:id=>favoriteTermIds.add(id),remove:id=>favoriteTermIds.delete(id)};')(source,localStorage);
+const fav=new Function('TERMS','localStorage','let favoriteTermIds=new Set();'+cut('const localDictionaryIssues','function updateFavoriteButton')+';return {loadFavorites,saveFavorites,isFavoriteTerm,add:id=>favoriteTermIds.add(id),remove:id=>favoriteTermIds.delete(id)};')(source,localStorage);
 const ids=source.map(t=>t.id);
 test('JSON y JS coinciden',()=>assert.equal(JSON.stringify(sandbox.window.DICTIONARY_TERMS),JSON.stringify(source)));
 test('169 conceptos y IDs únicos',()=>{assert.equal(source.length,169);assert.equal(new Set(ids).size,169)});
@@ -39,4 +39,9 @@ test('Banco de 60 preguntas y respuestas válidas',()=>{for(const [level,qs] of 
 const profileAPI=new Function(cut('const INVESTOR_PROFILES =','let activeProfileTest')+cut('function scoreInvestorProfile','function renderInvestorProfileTest')+';return {PROFILE_QUESTIONS,INVESTOR_PROFILES,scoreInvestorProfile};')();
 test('12 preguntas de perfil y seis estilos',()=>{assert.equal(profileAPI.PROFILE_QUESTIONS.length,12);assert.equal(Object.keys(profileAPI.INVESTOR_PROFILES).length,6);for(const p of Object.values(profileAPI.INVESTOR_PROFILES))assert.ok(p.terms.every(id=>ids.includes(id)));});
 test('Perfil normalizado y empate sin prioridad arbitraria',()=>{const q=[{options:[{scores:{calidad:2,dividendos:1}},{scores:{crecimiento:2}}]}];const r=profileAPI.scoreInvestorProfile(q,[0]);assert.equal(r.primary.id,'mixto');assert.equal(r.affinity.calidad,1);assert.equal(r.affinity.dividendos,1);});
+const localAPI=new Function('TERMS','localStorage','let favoriteTermIds=new Set();'+cut('const localDictionaryIssues','function updateFavoriteButton')+';return {validDictionaryIds,readDictionaryIds,writeDictionaryIds,localDictionaryIssues,localDictionaryPending};')(source,localStorage);
+test('Datos anteriores: filtrar duplicados e IDs desconocidos',()=>assert.deepEqual(localAPI.validDictionaryIds(['roic','roic',null,1,'no-existe','ebitda']),['roic','ebitda']));
+test('Conservar formato local existente',()=>{assert.ok(localAPI.writeDictionaryIds('adi_learned_terms_v1',new Set(['roic','ebitda','invalid'])));assert.deepEqual(JSON.parse(storage.get('adi_learned_terms_v1')),['roic','ebitda']);});
+const blocked=new Function('TERMS','localStorage','let favoriteTermIds=new Set();'+cut('const localDictionaryIssues','function updateFavoriteButton')+';return {loadFavorites,saveFavorites,isFavoriteTerm,add:id=>favoriteTermIds.add(id),localDictionaryPending};')(source,{getItem(){throw Error('blocked')},setItem(){throw Error('blocked')}});
+test('Sin almacenamiento: conservar cambios en memoria sin afirmar guardado',()=>{blocked.loadFavorites();blocked.add('roic');assert.equal(blocked.saveFavorites(),false);blocked.loadFavorites();assert.ok(blocked.isFavoriteTerm('roic'));assert.ok(blocked.localDictionaryPending.has('dictionaryFavorites'));});
 console.log('TOTAL '+passed+' pruebas superadas');
