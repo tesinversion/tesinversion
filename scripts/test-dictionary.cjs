@@ -27,4 +27,8 @@ test('Favoritos: cargar y filtrar',()=>{storage.set('dictionaryFavorites',JSON.s
 test('Favoritos: guardar',()=>{fav.add('ebitda');fav.saveFavorites();assert.ok(JSON.parse(storage.get('dictionaryFavorites')).includes('ebitda'));});
 test('Favoritos: quitar',()=>{fav.remove('roic');fav.saveFavorites();assert.ok(!JSON.parse(storage.get('dictionaryFavorites')).includes('roic'));});
 test('Favoritos: recuperar almacenamiento corrupto',()=>{storage.set('dictionaryFavorites','invalid');fav.loadFavorites();assert.ok(!fav.isFavoriteTerm('ebitda'));});
+const related=new Function('TERMS',cut('const RELATED_TERMS =','function renderRelatedTerms')+';return {getRelatedTerms,RELATED_TERMS};')(source);
+test('169 fichas con definición, inglés y ejemplo',()=>assert.ok(source.every(t=>t.definition?.trim()&&t.en?.trim()&&t.example?.trim())));
+test('Relaciones válidas, sin duplicados ni referencias a sí mismas',()=>{for(const t of source){const links=related.getRelatedTerms(t);assert.ok(links.length<=4);assert.equal(new Set(links.map(x=>x.id)).size,links.length);assert.ok(links.every(x=>x.id!==t.id&&ids.includes(x.id)));}});
+test('Referencias manuales existentes',()=>{for(const [id,links] of Object.entries(related.RELATED_TERMS)){assert.ok(ids.includes(id));assert.ok(links.every(x=>ids.includes(x)));}});
 console.log('TOTAL '+passed+' pruebas superadas');

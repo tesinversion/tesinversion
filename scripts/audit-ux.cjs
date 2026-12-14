@@ -158,6 +158,26 @@ for(const width of widths){
     const cleared=await page.evaluate(()=>!new URL(location.href).searchParams.has('q')&&!!document.querySelector('.index-grid'));
     const d02={route,width,block:'D02',exact,keyboard,opensTerm,closes,typo,submitted,reloadSearch,cleared};
     report.functional.push(d02);if(Object.entries(d02).filter(([k])=>!['route','width','block'].includes(k)).some(([,v])=>!v))report.issues.push(d02);
+    const catCounts=await page.evaluate(()=>Object.entries(CATS).map(([k])=>[k,TERMS.filter(t=>t.cat===k).length]));
+    let categories=true;
+    for(const [k,count] of catCounts){await page.evaluate(k=>showAllCat(k),k);categories=categories&&(await page.locator('#termsList article.term-card').count())===count;}
+    await page.goto(root+'/diccionario/#term=roic',{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>document.activeElement?.id==='term-roic');
+    const direct=await page.evaluate(()=>location.hash==='#term=roic'&&!!document.querySelector('#term-roic h3#term-title-roic'));
+    const sections=await page.locator('#term-roic').evaluate(e=>!!e.querySelector('.tc-def p')&&!!e.querySelector('.tc-example p')&&!!e.querySelector('.tc-formula-text'));
+    await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>document.activeElement?.id==='term-roic');
+    const reload=await page.evaluate(()=>location.hash==='#term=roic');
+    const relatedBtn=page.locator('#term-roic .tc-related-btn').first();
+    const relatedId=await page.evaluate(()=>getRelatedTerms(TERMS.find(t=>t.id==='roic'))[0].id);
+    await relatedBtn.click();await page.waitForURL(u=>u.hash==='#term='+relatedId);
+    const related=await page.locator('#term-'+relatedId).count()===1;
+    await page.getByRole('button',{name:'Volver al índice',exact:false}).click();
+    const returnIndex=await page.locator('.index-grid').isVisible();
+    await page.evaluate(()=>showAllCat('all'));
+    const all=await page.locator('#termsList article.term-card').count()===169;
+    const unique=await page.evaluate(()=>new Set([...document.querySelectorAll('#termsList .term-card')].map(x=>x.id)).size===169);
+    const d03={route,width,block:'D03',categories,direct,sections,reload,related,returnIndex,all,unique};
+    report.functional.push(d03);if(Object.entries(d03).filter(([k])=>!['route','width','block'].includes(k)).some(([,v])=>!v))report.issues.push(d03);
     await page.evaluate(()=>showFormulas());await page.waitForTimeout(100);await audit('formulas');
     await page.evaluate(()=>showQuiz());await page.waitForTimeout(100);await audit('test');
     await page.evaluate(()=>showFavorites());await page.waitForTimeout(100);await audit('favoritos');

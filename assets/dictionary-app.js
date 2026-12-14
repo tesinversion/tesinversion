@@ -511,7 +511,7 @@ if (decodedHash === '#todos') return 'categoria:all';
 if (decodedHash.startsWith('#categoria-')) {
   const catKey = decodedHash.replace('#categoria-', '').trim();
 
-  if (CATS[catKey]) {
+  if (Object.prototype.hasOwnProperty.call(CATS,catKey)) {
     return 'categoria:' + catKey;
   }
 }
@@ -674,10 +674,10 @@ function fallbackCopyText(text, button) {
   textarea.select();
 
   try {
-    document.execCommand('copy');
-    showCopiedState(button);
+    if(document.execCommand('copy'))showCopiedState(button);
+    else window.prompt('Copia este enlace:',text);
   } catch (error) {
-    console.warn('No se pudo copiar el enlace automáticamente:', text);
+    window.prompt('Copia este enlace:',text);
   }
 
   document.body.removeChild(textarea);
@@ -705,8 +705,6 @@ function copyTermLink(id, event) {
 
   const button = event ? event.currentTarget : null;
   const url = getTermUrl(id);
-
-  updateUrlForTerm(id);
 
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(url)
@@ -3459,6 +3457,8 @@ setActiveBtn('index');
 
 // ── SHOW ALL / CAT ──
 function showAllCat(catKey, options = {}) {
+  if(catKey!=='all'&&!Object.prototype.hasOwnProperty.call(CATS,catKey)){showIndex();return;}
+  closeAc();
   saveLastAppView('cat', catKey);
 
   currentView = 'cat';
@@ -3480,10 +3480,11 @@ if (options.updateHash !== false) {
   let header = '';
   if (catKey !== 'all') {
     const c = CATS[catKey];
-    header = '<div class="cat-hd"><span class="cat-hd-icon">' + c.icon + '</span><h2 class="cat-hd-label">' + c.label + '</h2><span class="cat-hd-count">(' + terms.length + ' términos)</span></div>';
+    header = '<div class="cat-hd"><span class="cat-hd-icon" aria-hidden="true">' + c.icon + '</span><h1 class="cat-hd-label">' + escapeHTML(c.label) + '</h1><span class="cat-hd-count">(' + terms.length + ' términos)</span></div>';
   } else {
-    header = '<div class="view-header"><h2>Todos los términos</h2><p>' + TERMS.length + ' términos</p></div>';
+    header = '<div class="view-header"><h1>Todos los términos</h1><p>' + TERMS.length + ' términos</p></div>';
   }
+  header = '<div class="dictionary-category-nav"><button type="button" class="dictionary-intro-button" onclick="showIndex();window.scrollTo(0,0)">← Volver al índice</button></div>' + header;
   content.innerHTML = header + getLearningProgressHTML() + '<div class="terms-list" id="termsList">' + terms.map(t => renderCard(t)).join('') + '</div>' + getFooterHTML();
 refreshLearnedUI();
   window.scrollTo(0, 0);
@@ -3495,24 +3496,22 @@ function goToTerm(id, options = {}) {
 
   if (!term) return;
 
-  showAllCat(term.cat, { clearHash: false });
+  showAllCat(term.cat, { clearHash: false, updateHash: false });
 
   if (options.updateHash !== false) {
     updateUrlForTerm(id);
   }
 
-  setTimeout(() => {
+  requestAnimationFrame(() => {
     const el = document.getElementById('term-' + id);
-
-    if (el) {
-      el.scrollIntoView({
-        behavior: options.instant ? 'auto' : 'smooth',
-        block: 'center'
-      });
-
-      highlightTermCard(id);
-    }
-  }, 100);
+    if (!el || getTermIdFromHash() !== id) return;
+    el.focus({preventScroll:true});
+    el.scrollIntoView({
+      behavior: options.instant || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      block: 'start'
+    });
+    highlightTermCard(id);
+  });
 }
 
 // ── RELATED TERMS ──
@@ -3575,7 +3574,7 @@ function getManualRelatedTerms(term, limit = 4) {
     .filter(Boolean)
     .filter(item => item.id !== term.id);
 
-  return relatedTerms.slice(0, limit);
+  return [...new Map(relatedTerms.map(t=>[t.id,t])).values()].slice(0, limit);
 }
 
 function getAutomaticRelatedTerms(term, limit = 4) {
@@ -3856,11 +3855,11 @@ function resetLearnedTerms(event) {
 function renderCard(t) {
   const c = CATS[t.cat];
 
-let html = '<div class="term-card' + (isLearnedTerm(t.id) ? ' term-learned' : '') + '" id="term-' + escapeHTML(t.id) + '" style="border-left-color:' + escapeHTML(c.color) + '">';
+let html = '<article class="term-card' + (isLearnedTerm(t.id) ? ' term-learned' : '') + '" id="term-' + escapeHTML(t.id) + '" tabindex="-1" aria-labelledby="term-title-' + escapeHTML(t.id) + '" style="border-left-color:' + escapeHTML(c.color) + '">';
 
 html += '<div class="tc-head">';
 
-  html += '<div class="tc-titles"><div class="tc-es">' + escapeHTML(t.es) + '</div>';
+  html += '<div class="tc-titles"><h3 class="tc-es" id="term-title-' + escapeHTML(t.id) + '">' + escapeHTML(t.es) + '</h3>';
 
   if (t.en) {
     html += '<div class="tc-en">' + escapeHTML(t.en) + '</div>';
@@ -3872,13 +3871,13 @@ html += '<div class="tc-actions">';
 html += '<button class="tc-fav-btn' + (isFavoriteTerm(t.id) ? ' is-favorite' : '') + '" type="button" data-fav-id="' + escapeHTML(t.id) + '" onclick="toggleFavorite(\'' + escapeHTML(t.id) + '\', event)" aria-pressed="' + (isFavoriteTerm(t.id) ? 'true' : 'false') + '" title="' + (isFavoriteTerm(t.id) ? 'Quitar de favoritos' : 'Agregar a favoritos') + '" aria-label="' + (isFavoriteTerm(t.id) ? 'Quitar de favoritos' : 'Agregar a favoritos') + '">' + (isFavoriteTerm(t.id) ? '♥' : '♡') + '</button>';
 html += '<button class="tc-link-btn" type="button" onclick="copyTermLink(\'' + escapeHTML(t.id) + '\', event)" title="Copiar enlace directo" aria-label="Copiar enlace directo">🔗</button>';
 html += '<button class="tc-learned-btn' + (isLearnedTerm(t.id) ? ' is-learned' : '') + '" type="button" data-learned-id="' + escapeHTML(t.id) + '" onclick="toggleLearnedTerm(\'' + escapeHTML(t.id) + '\', event)" aria-pressed="' + (isLearnedTerm(t.id) ? 'true' : 'false') + '" title="' + (isLearnedTerm(t.id) ? 'Marcar como pendiente' : 'Marcar como entendido') + '" aria-label="' + (isLearnedTerm(t.id) ? 'Marcar como pendiente' : 'Marcar como entendido') + '">' + (isLearnedTerm(t.id) ? '✓ Entendido' : 'Lo entendí') + '</button>';
-html += '<span class="tc-badge" style="background:' + escapeHTML(c.bg) + ';color:' + escapeHTML(c.color) + '">' + escapeHTML(c.icon) + ' ' + escapeHTML(c.label) + '</span>';
+html += '</div><div class="tc-category-row"><span class="tc-badge" style="background:' + escapeHTML(c.bg) + ';color:' + escapeHTML(c.color) + '">' + escapeHTML(c.icon) + ' ' + escapeHTML(c.label) + '</span>';
 html += '</div>';
 
 html += '</div>';
 
   if (t.aliases && t.aliases.length) {
-    html += '<div class="tc-aliases">' + t.aliases.map(a => '<span class="tc-alias">' + escapeHTML(a) + '</span>').join('') + '</div>';
+    html += '<div class="tc-aliases"><span class="tc-alias-label">También conocido como:</span>' + t.aliases.map(a => '<span class="tc-alias">' + escapeHTML(a) + '</span>').join('') + '</div>';
   }
 
   html += '<div class="tc-def-label">Definición</div><div class="tc-def tc-rich-text">' + formatRichText(t.definition, 'definition') + '</div>';
@@ -3904,7 +3903,7 @@ html += '</div>';
 
   html += renderRelatedTerms(t);
 
-html += '</div>';
+html += '</article>';
 
 return html;
 }
