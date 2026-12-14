@@ -13,6 +13,7 @@ env.SEC_ACCOUNT_ENABLED='false';await check('off by default',req(),503);env.SEC_
 env.SEC_ACCOUNT_ALLOWED_IDS='';await check('no allowlist',req(),503);env.SEC_ACCOUNT_ALLOWED_IDS='bad';await check('bad allowlist',req(),503);env.SEC_ACCOUNT_ALLOWED_IDS=id;
 await check('production blocked',req('action=status',token,'https://tesinversion.com'),503);
 await check('missing token',req('action=status',''),401);
+await check('catalog without session',req('action=catalog',''),401);
 await check('old private token rejected',req('action=status','Bearer '+'x'.repeat(40)),401);
 await check('POST rejected',req('action=status',token,host,'POST'),405);
 await check('cross origin rejected',req('action=status',token,host,'GET',{origin:'https://example.com'}),403);
@@ -27,7 +28,9 @@ user.is_anonymous=false;user.email_confirmed_at=null;await check('unverified ema
 user.email_confirmed_at='2026-12-10T00:00:00Z';user.role='anon';await check('wrong role',req(),403,{auth:1});user.role='authenticated';
 const status=await check('verified status no SEC',req(),200,{auth:1});assert.equal((await status.json()).enabled,true);
 await check('verified search',req('action=search&q=AAPL'),200,{auth:1,dispatch:1});
+await check('verified catalog',req('action=catalog'),200,{auth:1,dispatch:1});
+await check('catalog rejects parameters',req('action=catalog&q=AAPL'),400);
 await check('verified reports',req('action=reports&cik=320193'),200,{auth:1,dispatch:1});
 await check('verified import',req('action=import&cik=320193&accession=0000320193-25-000079&calculator=ebitda'),200,{auth:1,dispatch:1});
-user.id=other;await check('recheck auth on warm instance',req('action=search&q=AAPL'),403,{auth:1});
+user.id=other;await check('recheck auth on warm instance',req('action=search&q=AAPL'),403,{auth:1});await check('catalog unauthorized account',req('action=catalog'),403,{auth:1});
 console.log('SEC ACCOUNT '+n+' pruebas de autorización y aislamiento superadas');
