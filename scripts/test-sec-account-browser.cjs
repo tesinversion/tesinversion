@@ -32,22 +32,30 @@ const fact=(value,tag)=>({state:'imported',value,original:value,unit:'USD',scale
    });
    await page.goto(host+'/calculadoras/'+mode+'/');
    const original=await page.locator('#ebit').inputValue();
-   await page.locator('#secTab').click();await page.locator('#secLive summary').click();assert.equal(calls.length,0);
-   await page.locator('#secLiveQuery').fill('AAPL');await page.locator('#secLiveSearch').click();await page.waitForFunction(()=>!document.getElementById('secLiveReports').disabled);
-   await page.locator('#secLiveReports').click();await page.waitForFunction(()=>!document.getElementById('secLiveRead').disabled);
-   await page.locator('#secLiveRead').click();await page.waitForFunction(()=>!document.getElementById('secLiveApply').disabled);
+   await page.locator('#secTab').click();assert.equal(calls.length,0);
+   assert.equal(await page.locator('#secQuery,#secApply,#secLive').count(),0);
+   assert.equal(await page.locator('#secUndo').isVisible(),false);
+   await page.locator('#secLiveQuery').fill('AAPL');await page.locator('#secLiveSearch').click();await page.waitForFunction(()=>!document.getElementById('secLiveApply').disabled);
+   assert.deepEqual(calls,['search','reports']);assert.equal(await page.locator('#secReport').isVisible(),true);
+   await page.locator('#secLiveApply').click();await page.waitForFunction(()=>document.getElementById('secLiveApply').textContent==='Confirmar importación'&&!document.getElementById('secLiveApply').disabled);
    assert.equal(await page.locator('#ebit').inputValue(),original);
    page.once('dialog',d=>d.dismiss());await page.locator('#secLiveApply').click();assert.equal(await page.locator('#ebit').inputValue(),original);
    page.once('dialog',d=>d.accept());await page.locator('#secLiveApply').click();await page.waitForFunction(()=>document.getElementById('ebit').value==='133050');
    assert.equal(await page.locator(mode==='ebitda'?'#da':'#tax').inputValue(),'');assert.match(await page.locator('.intro .tag').innerText(),/SEC dinámicos/);
+   assert.equal(await page.locator('#secUndo').isVisible(),true);
+   assert.match(await page.locator('#secSummary').innerText(),/Pendientes/);
+   await page.locator('#ebit').fill('123');await page.locator('#secSources summary').click();assert.match(await page.locator('#secFields').innerText(),/Editado manualmente/);
+   await page.locator('[data-field="ebit"]').click();assert.equal(await page.locator('#ebit').inputValue(),'133050');
    await page.locator('#secUndo').click();assert.equal(await page.locator('#ebit').inputValue(),original);
-   // Simulated delayed response cannot overwrite edited data or re-enable stale apply.
-   delay=true;await page.locator('#secLiveRead').click();await page.waitForFunction(()=>document.getElementById('secLiveStatus').textContent==='Consultando…');
+   assert.equal(await page.locator('#secUndo').isVisible(),false);
+   // Simulated delayed response cannot overwrite edited data or enable stale confirmation.
+   delay=true;await page.locator('#secLiveApply').click();await page.waitForFunction(()=>document.getElementById('secStatus').textContent==='Consultando SEC…');
    for(let i=0;i<100&&!release;i++)await new Promise(r=>setTimeout(r,10));assert.ok(release);
    await page.locator('#ebit').fill('123');release();delay=false;await page.waitForTimeout(100);
-   assert.equal(await page.locator('#ebit').inputValue(),'123');assert.equal(await page.locator('#secLiveApply').isDisabled(),true);
-   disabled=true;await page.locator('#secLiveSearch').click();await page.waitForFunction(()=>document.getElementById('secLiveStatus').textContent.includes('no disponible'));
+   assert.equal(await page.locator('#ebit').inputValue(),'123');assert.equal(await page.locator('#secLivePreview').isVisible(),false);assert.equal(await page.locator('#secLiveApply').innerText(),'Importar datos');
+   disabled=true;await page.locator('#secLiveSearch').click();await page.waitForFunction(()=>document.getElementById('secStatus').textContent.includes('no disponible'));
    assert.equal(await page.locator('#ebit').inputValue(),'123');
+   assert.equal(await page.locator('#secLiveApply').isDisabled(),true);
    await page.close();console.log('SEC ACCOUNT BROWSER '+mode+' ok');
   }
  }finally{await browser.close();}
