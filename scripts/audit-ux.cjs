@@ -49,6 +49,12 @@ for(const width of widths){
     const heroCheck={route,width,block:'H02',...heroData,resourceJump,subscribe,calc};
     report.functional.push(heroCheck);if(Object.entries(heroCheck).filter(([k])=>!['route','width','block'].includes(k)).some(([,v])=>!v))report.issues.push(heroCheck);
 
+    const cards=page.locator('#explorar .cards > .card');
+    const resources=await cards.evaluateAll(es=>es.map(e=>{const a=e.querySelector('.small-link'),r=e.getBoundingClientRect(),ar=a.getBoundingClientRect();return {title:e.querySelector('h3').textContent,href:a.getAttribute('href'),target:ar.height>=44,fit:ar.right<=r.right+1&&ar.left>=r.left-1,decorative:e.querySelector('.card-art').getAttribute('aria-hidden')==='true',status:e.querySelector('.status').textContent,links:e.querySelectorAll('a').length};}));
+    const expected=['/diccionario/','/calculadoras/','/escaner/','https://tesinversion.substack.com/'];
+    const destinations=await Promise.all(expected.slice(0,3).map(async href=>(await context.request.get(root+href)).status()===200));
+    const cardCheck={route,width,block:'H03',count:resources.length===4,order:resources.every((x,i)=>x.href===expected[i]),targets:resources.every(x=>x.target&&x.fit&&x.links===1),decorative:resources.every(x=>x.decorative),availability:resources[2]?.status.includes('En pruebas')===true,destinations:destinations.every(Boolean)};
+    report.functional.push(cardCheck);if(Object.entries(cardCheck).filter(([k])=>!['route','width','block'].includes(k)).some(([,v])=>!v))report.issues.push(cardCheck);
     const toggle=page.locator('.ai-menu-toggle'),nav=page.locator('.ai-site-nav');
     const mobile=width<=1050;const visible=await toggle.isVisible();
     const initialNav=await nav.isVisible();let linksVisible=true,closed=true,active=false;
