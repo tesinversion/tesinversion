@@ -29,3 +29,13 @@ body .ai-sec-sources ul{padding:0;margin:8px 0 0;list-style:none}
 body .ai-sec-sources .ai-sec-field{display:grid;gap:5px;padding:10px 0;border-top:1px solid var(--ai-border);min-width:0;overflow-wrap:anywhere}
 body .ai-sec-sources .ai-sec-restore{justify-self:start}
 body .ai-sec-sources small,body .ai-sec-sources .ai-sec-state{font-size:12px;color:var(--ai-muted)}
+
+/* C08.2 unified search and import. */
+body .ai-sec-panel .ai-sec-search{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin:5px 0 8px}
+body .ai-sec-panel .ai-sec-search input{margin:0;min-width:0}
+body .ai-sec-panel .ai-sec-search button{white-space:nowrap;margin:0}
+body .ai-sec-panel button.ai-sec-primary:not(:disabled){background:#286b58;border:1px solid #286b58;color:#fff;border-radius:9px;padding:10px 16px;font-weight:650}
+body .ai-sec-panel button.ai-sec-primary:disabled{border:1px solid var(--ai-border);border-radius:9px;padding:10px 16px}
+body .ai-sec-panel #secLivePreview:not([hidden]){margin:12px 0;padding:12px;border:1px solid var(--ai-border);border-radius:8px;font-size:13px;overflow-wrap:anywhere}
+body .ai-sec-panel #secLivePreview ul{padding-left:18px;margin:6px 0 0;line-height:1.5}
+body .ai-sec-panel #secReport[hidden],body .ai-sec-panel #secLivePreview[hidden]{display:none!important}
