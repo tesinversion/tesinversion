@@ -306,11 +306,12 @@ for(const width of widths){
      await page.locator('#reset').click();await page.locator('#manualTab').click();
      const c03={route,width,block:'C03',missingDA,zeroRevenue,negative,quarter,contextLabel,csv};report.functional.push(c03);if(Object.entries(c03).filter(([k])=>!['route','width','block'].includes(k)).some(([,v])=>!v))report.issues.push(c03);
     }
-    if(route==='/calculadoras/roic/'||route==='/calculadoras/ebitda/'){
-     const original=await page.locator('#ebit').inputValue();await page.locator('#secTab').click();
+    if(['/calculadoras/roic/','/calculadoras/ebitda/','/calculadoras/posicion-financiera/','/calculadoras/beneficio-neto/','/calculadoras/cagr/','/calculadoras/working-capital/'].includes(route)){
+     const field=route.includes('posicion-financiera')?'#cash':route.includes('cagr')?'#final':route.includes('working-capital')?'#sales':'#ebit';
+     const original=await page.locator(field).inputValue();await page.locator('#secTab').click();
      const singleFlow=(await page.locator('#secLiveQuery').count())===1&&(await page.locator('#secQuery,#secApply,#secLive').count())===0;
      const clean=(await page.locator('#secLiveApply').innerText())==='Importar datos'&&!(await page.locator('#secUndo').isVisible())&&!(await page.locator('#secJump').isVisible())&&!(await page.locator('#secLivePreview').isVisible());
-     const preserved=(await page.locator('#ebit').inputValue())===original;
+     const preserved=(await page.locator(field).inputValue())===original;
      await audit('sec');
      await page.locator('#manualTab').click();
      const check={route,width,singleFlow,clean,preserved};report.functional.push(check);if(Object.entries(check).filter(([k])=>!['route','width'].includes(k)).some(([,v])=>!v))report.issues.push(check);
@@ -358,6 +359,7 @@ try{
  const privacyProduction={block:'H07-production-simulated',initial,rejected,accepted,revoked,crossPage,staticGate};
  report.functional.push(privacyProduction);if(Object.entries(privacyProduction).filter(([k])=>k!=='block').some(([,v])=>!v))report.issues.push(privacyProduction);
 }catch(e){report.issues.push({block:'H07-production-simulated',error:String(e)});}
+await privacyPage.unrouteAll({behavior:'wait'});
 await privacyContext.close();
 await browser.close();
 fs.writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2));
