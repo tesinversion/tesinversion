@@ -78,6 +78,18 @@ for(const width of widths){
     const free=await page.locator('#recurso-gratuito').evaluate(e=>({link:e.querySelector('a').href==='https://tesinversion.substack.com/p/pdf-plantilla-gratuita-25-preguntas',access:e.querySelector('.resource-access').textContent.includes('suscribirte gratis'),target:e.querySelector('a').getBoundingClientRect().height>=44}));
     const readingCheck={route,width,block:'H05',count:readingCards.length===3,order:readingCards.every((x,i)=>x.href===articleLinks[i]),cards:readingCards.every(x=>x.title&&x.decorative&&x.fit&&x.target&&x.oneLink),archive:(await page.locator('#articulos .section-head .small-link').getAttribute('href'))==='https://tesinversion.substack.com/archive',freeResource:free.link&&free.access&&free.target};
     report.functional.push(readingCheck);if(Object.entries(readingCheck).filter(([k])=>!['route','width','block'].includes(k)).some(([,v])=>!v))report.issues.push(readingCheck);
+    const subscription='https://tesinversion.substack.com/subscribe';
+    const newsletter=await page.locator('#newsletter').evaluate(e=>({labelled:e.getAttribute('aria-labelledby')===e.querySelector('h3').id,free:e.querySelector('.eyebrow').textContent.includes('gratuita'),destination:e.querySelector('a').href,oneLink:e.querySelectorAll('a').length===1,target:e.querySelector('a').getBoundingClientRect().height>=44,fit:e.scrollWidth<=e.clientWidth+2,noForm:e.querySelectorAll('form,input').length===0,external:e.querySelector('.newsletter-note').textContent.includes('Substack')}));
+    const allSubscribe=await page.locator('header .ai-newsletter,.hero .buttons a.outline,#newsletter a.pill').evaluateAll(es=>es.map(a=>a.href));
+    // Verify actual browser navigation, intercept external page so no subscription or tracking occurs.
+    const subPage=await context.newPage();let requested=false;
+    try{
+     await subPage.route(subscription,async route=>{requested=true;await route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><title>Subscription navigation test</title><p>External destination intercepted.</p>'});});
+     await subPage.goto(root+'/#newsletter',{waitUntil:'domcontentloaded'});
+     await Promise.all([subPage.waitForURL(subscription),subPage.locator('#newsletter a.pill').click()]);
+    }finally{await subPage.close();}
+    const subCheck={route,width,block:'H06',labelled:newsletter.labelled,free:newsletter.free,destination:newsletter.destination===subscription,oneLink:newsletter.oneLink,target:newsletter.target,fit:newsletter.fit,noForm:newsletter.noForm,external:newsletter.external,consistent:allSubscribe.length===3&&allSubscribe.every(x=>x===subscription),navigation:requested};
+    report.functional.push(subCheck);if(Object.entries(subCheck).filter(([k])=>!['route','width','block'].includes(k)).some(([,v])=>!v))report.issues.push(subCheck);
     const toggle=page.locator('.ai-menu-toggle'),nav=page.locator('.ai-site-nav');
     const mobile=width<=1050;const visible=await toggle.isVisible();
     const initialNav=await nav.isVisible();let linksVisible=true,closed=true,active=false;
