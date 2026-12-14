@@ -4,19 +4,42 @@ import clientModule from '../../lib/sec-client.cjs';
 import serviceModule from '../../lib/sec-service.cjs';
 import extraModule from '../../lib/sec-calculator-extra.cjs';
 import gateModule from '../../lib/sec-gate-v2.cjs';
+import {randomUUID} from 'node:crypto';
 const HOST='deploy-preview-7--fabulous-tulumba-30323b.netlify.app';
 const AUTH_URL='https://cdahthwehsffvvpjmery.supabase.co';
 const PUBLIC_KEY='sb_publishable_1ECISQduGZiDnbQXN8w9ew_E5yvE4WV';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const respond=(data,status=200,extra={})=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex',...extra}});
 const err=(code,error,status,extra)=>respond({code,error},status,extra);
-export function createHandler({env=process.env,fetcher=(...a)=>globalThis.fetch(...a),makeDispatch=()=>extraModule.createAccountService(clientModule.createClient({beforeRequest:gateModule.createGateV2({url:env.SEC_SUPABASE_URL,key:env.SEC_SUPABASE_SECRET_KEY})}))}={}){
+// Only the verified Auth user ID is sent to this server-only RPC.
+function makeQuotaRpc(env,fetcher){
+ const url=String(env.SEC_SUPABASE_URL||'').replace(/\/$/,'');
+ if(url!==AUTH_URL||!/^sb_secret_[A-Za-z0-9_-]{20,}$/.test(env.SEC_SUPABASE_SECRET_KEY||''))throw Error('quota config');
+ return async (user,action,token=null)=>{
+  const res=await fetcher(url+'/rest/v1/rpc/sec_account_quota_v1',{method:'POST',headers:{apikey:env.SEC_SUPABASE_SECRET_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_user:user,p_action:action,p_token:token}),signal:AbortSignal.timeout(3000),redirect:'error'});
+  if(!res.ok)throw Error('quota rpc');
+  const q=await res.json();
+  if(!['available','busy','daily_limit','reserved','consumed','released','unavailable'].includes(q?.status)||!Number.isFinite(Date.parse(q.reset_at)))throw Error('quota response');
+  return q;
+ };
+}
+const quotaView=q=>({limit:1,remaining:['available','released'].includes(q.status)?1:0,status:q.status,reset_at:q.reset_at});
+const fieldKeys={roic:['ebit','tax','equity','short','long','invest'],ebitda:['revenue','ebit','da'],'posicion-financiera':['short','long','cash','securities','opShort','opLong'],'beneficio-neto':['revenue','ebit','nonoperating','tax','discontinued','reported'],cagr:['initial','final'],'working-capital':['inventory','receivables','payables','sales']};
+const normalizeCik=x=>String(x||'').replace(/^0+/,'');
+function compatible(data,p){
+ const r=data?.report;
+ if(data?.calculator!==p.calculator||data.unit!=='USD'||data.scale!=='millones'||typeof data.company!=='string'||r?.accession!==p.accession||normalizeCik(r?.cik)!==normalizeCik(p.cik)||!data.fields)return false;
+ if(p.calculator==='cagr'&&(data.metric!=='Ingresos'||data.startReport?.accession!==p.startAccession||normalizeCik(data.startReport?.cik)!==normalizeCik(p.cik)))return false;
+ const keys=fieldKeys[p.calculator];if(!keys?.every(k=>Object.hasOwn(data.fields,k)))return false;
+ return keys.some(k=>{const f=data.fields[k],report=k==='initial'?data.startReport:r;return f?.state==='imported'&&Number.isFinite(f.value)&&f.value===f.original&&f.unit==='USD'&&f.scale==='millones'&&f.accession===report?.accession&&f.end===report?.end&&f.source===report?.url&&!report?.amendments?.length;});
+}
+export function createHandler({env=process.env,fetcher=(...a)=>globalThis.fetch(...a),makeDispatch=()=>extraModule.createAccountService(clientModule.createClient({beforeRequest:gateModule.createGateV2({url:env.SEC_SUPABASE_URL,key:env.SEC_SUPABASE_SECRET_KEY})})),makeQuota=()=>makeQuotaRpc(env,fetcher)}={}){
  let dispatch;
  return async function handler(request){
   const u=new URL(request.url);
   const ids=String(env.SEC_ACCOUNT_ALLOWED_IDS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
   if(u.protocol!=='https:'||u.hostname!==HOST||env.SEC_ACCOUNT_ENABLED!=='true'||!ids.length||ids.some(x=>!uuid.test(x)))return err('disabled','Consulta dinámica no habilitada en este piloto.',503);
-  if(request.method!=='GET')return err('method','Método no permitido.',405);
+  if(request.method!==(u.searchParams.get('action')==='import'?'POST':'GET'))return err('method','Método no permitido.',405);
   if(request.headers.get('sec-fetch-site')==='cross-site'||(request.headers.has('origin')&&request.headers.get('origin')!=='https://'+HOST))return err('origin','Origen no permitido.',403);
   const token=request.headers.get('authorization')||'';
   if(token.length>8192||!/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token))return err('session','Inicia sesión para consultar SEC.',401);
@@ -33,11 +56,34 @@ export function createHandler({env=process.env,fetcher=(...a)=>globalThis.fetch(
    user=await res.json();
   }catch{return err('auth_unavailable','No se pudo verificar la sesión. Tus cifras se conservan.',503);}
   if(!uuid.test(user?.id||'')||!user.email_confirmed_at||user.is_anonymous!==false||user.role!=='authenticated'||!ids.includes(user.id.toLowerCase()))return err('forbidden','Cuenta no autorizada para el piloto SEC.',403);
-  if(p.action==='status')return respond({enabled:true,scope:'FY-US-GAAP-USD',calculators:extraModule.CALCULATORS});
+  let quota, reservation=null;
   try{
+   if(p.action==='status'){
+    quota=makeQuota();const q=await quota(user.id,'status');if(!['available','busy','daily_limit'].includes(q.status))throw Error('quota unavailable');
+    return respond({enabled:true,scope:'FY-US-GAAP-USD',calculators:extraModule.CALCULATORS,quota:quotaView(q)});
+   }
+   if(p.action==='import'){
+    quota=makeQuota();const id=randomUUID();const q=await quota(user.id,'reserve',id);
+    if(q.status==='daily_limit')return respond({code:'account_daily_limit',error:'Has utilizado tu importación de hoy. Puedes continuar con Manual o CSV.',quota:quotaView(q)},429);
+    if(q.status==='busy')return respond({code:'account_busy',error:'Hay una importación de tu cuenta en curso.',quota:quotaView(q)},429,{'Retry-After':'2'});
+    if(q.status!=='reserved')throw Error('quota reserve');
+    reservation=id;
+   }
    dispatch ||= makeDispatch();
-   return respond(await dispatch(p));
+   const data=await dispatch(p);
+   if(p.action!=='import')return respond(data);
+   if(!compatible(data,p)){
+    const q=await quota(user.id,'release',reservation);reservation=null;
+    if(q.status!=='released')throw Error('quota release');
+    return respond({code:'no_compatible_data',error:'No se encontraron cifras compatibles. Tu cupo se conserva.',quota:quotaView(q)},422);
+   }
+   const q=await quota(user.id,'finish',reservation);
+   if(q.status!=='consumed')throw Error('quota finish');
+   reservation=null;
+   return respond({...data,quota:quotaView(q)});
   }catch(e){
+   // A release with the exact reservation ID can never undo a committed consumption.
+   if(reservation&&quota){try{await quota(user.id,'release',reservation);}catch{}}
    if(e instanceof serviceModule.InputError)return err('input',e.message,400);
    if(e instanceof gateModule.QuotaError&&e.code==='busy')return err('busy','Hay otras consultas en curso. Intenta nuevamente.',429,{'Retry-After':'2'});
    if(e instanceof gateModule.QuotaError&&e.code==='daily_limit')return err('daily_limit','Se alcanzó el cupo diario SEC. Usa manual o CSV.',429);

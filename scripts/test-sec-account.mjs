@@ -4,8 +4,8 @@ const host='https://deploy-preview-7--fabulous-tulumba-30323b.netlify.app';
 const id='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222';
 const env={SEC_ACCOUNT_ENABLED:'true',SEC_ACCOUNT_ALLOWED_IDS:id};
 const token='Bearer header.payload.signature';
-let authCalls=0,dispatchCalls=0,mode='ok',user={id,email_confirmed_at:'2026-12-10T00:00:00Z',is_anonymous:false,role:'authenticated'};
-const handler=createHandler({env,fetcher:async(url,opts)=>{authCalls++;assert.equal(url,'https://cdahthwehsffvvpjmery.supabase.co/auth/v1/user');assert.equal(opts.headers.Authorization,token);assert.ok(opts.headers.apikey.startsWith('sb_publishable_'));assert.equal(opts.redirect,'error');if(mode==='network')throw Error('network');if(mode==='invalid')return new Response('',{status:401});return Response.json(user);},makeDispatch:()=>async p=>{dispatchCalls++;return {action:p.action};}});
+let authCalls=0,dispatchCalls=0,mode='ok',quotaState='available',quotaToken=null,quotaFail=false,empty=false,dispatchFail=false,user={id,email_confirmed_at:'2026-12-10T00:00:00Z',is_anonymous:false,role:'authenticated'};
+const handler=createHandler({env,fetcher:async(url,opts)=>{authCalls++;assert.equal(url,'https://cdahthwehsffvvpjmery.supabase.co/auth/v1/user');assert.equal(opts.headers.Authorization,token);assert.ok(opts.headers.apikey.startsWith('sb_publishable_'));assert.equal(opts.redirect,'error');if(mode==='network')throw Error('network');if(mode==='invalid')return new Response('',{status:401});return Response.json(user);},makeQuota:()=>async(uid,action,t)=>{assert.equal(uid,id);if(quotaFail)throw Error('rpc');let status=quotaState;if(action==='reserve'&&quotaState==='available'){quotaState='busy';quotaToken=t;status='reserved';}else if(action==='finish'&&t===quotaToken){quotaState='daily_limit';status='consumed';}else if(action==='release'&&t===quotaToken&&quotaState==='busy'){quotaState='available';status='released';}return {status,reset_at:'2027-01-01T00:00:00Z'};},makeDispatch:()=>async p=>{dispatchCalls++;if(dispatchFail)throw Error('EDGAR');if(p.action!=='import')return {action:p.action};const report={cik:p.cik,accession:p.accession,end:'2025-09-27',url:'https://www.sec.gov/test',amendments:[]};const f={state:'imported',value:12,original:12,unit:'USD',scale:'millones',accession:p.accession,end:report.end,source:report.url};return {calculator:p.calculator,company:'Apple',unit:'USD',scale:'millones',report,fields:{revenue:empty?{state:'review'}:f,ebit:{state:'review'},da:{state:'review'}}};}});
 const req=(q='action=status',auth=token,url=host,method='GET',headers={})=>new Request(url+'/api/sec-account?'+q,{method,headers:{...headers,...(auth?{authorization:auth}:{})}});
 let n=0;
 async function check(name,request,expected,{auth=0,dispatch=0}={}){const a=authCalls,d=dispatchCalls;const r=await handler(request);assert.equal(r.status,expected,name);assert.equal(authCalls-a,auth,name+' auth calls');assert.equal(dispatchCalls-d,dispatch,name+' SEC dispatches');assert.equal(r.headers.get('cache-control'),'no-store');n++;return r;}
@@ -31,6 +31,14 @@ await check('verified search',req('action=search&q=AAPL'),200,{auth:1,dispatch:1
 await check('verified catalog',req('action=catalog'),200,{auth:1,dispatch:1});
 await check('catalog rejects parameters',req('action=catalog&q=AAPL'),400);
 await check('verified reports',req('action=reports&cik=320193'),200,{auth:1,dispatch:1});
-await check('verified import',req('action=import&cik=320193&accession=0000320193-25-000079&calculator=ebitda'),200,{auth:1,dispatch:1});
+const imp='action=import&cik=320193&accession=0000320193-25-000079&calculator=ebitda';const post=()=>req(imp,token,host,'POST');
+await check('GET import rejected',req(imp),405);
+quotaFail=true;await check('quota unavailable fails closed',post(),503,{auth:1});quotaFail=false;
+empty=true;await check('no compatible data releases',post(),422,{auth:1,dispatch:1});assert.equal(quotaState,'available');empty=false;
+dispatchFail=true;await check('failed EDGAR releases',post(),503,{auth:1,dispatch:1});assert.equal(quotaState,'available');dispatchFail=false;
+quotaState='busy';await check('concurrent reservation blocked',post(),429,{auth:1});quotaState='available';
+const imported=await check('verified import',post(),200,{auth:1,dispatch:1});assert.equal((await imported.json()).quota.remaining,0);assert.equal(quotaState,'daily_limit');
+await check('second import blocked before EDGAR',post(),429,{auth:1});
+await check('catalog remains available after consumption',req('action=catalog'),200,{auth:1,dispatch:1});
 user.id=other;await check('recheck auth on warm instance',req('action=search&q=AAPL'),403,{auth:1});await check('catalog unauthorized account',req('action=catalog'),403,{auth:1});
 console.log('SEC ACCOUNT '+n+' pruebas de autorización y aislamiento superadas');
