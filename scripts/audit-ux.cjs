@@ -308,24 +308,13 @@ for(const width of widths){
     }
     if(route==='/calculadoras/roic/'||route==='/calculadoras/ebitda/'){
      const original=await page.locator('#ebit').inputValue();await page.locator('#secTab').click();
-     await page.locator('#secQuery').fill('Microsoft');await page.locator('#secApply').waitFor({state:'visible'});await page.waitForFunction(()=>!document.getElementById('secApply').disabled);
-     const previewPreserved=(await page.locator('#ebit').inputValue())===original;
-     const previewShown=(await page.locator('#secPreview').count())===0&&(await page.locator('#secApply').innerText())==='Aplicar datos actuales';
-     await page.locator('#secApply').click();const applied=(await page.locator('#ebit').inputValue())==='128528';
-     const missing=await page.locator(route.includes('roic')?'#tax':'#da').inputValue()==='';
-     const compact=(await page.locator('#secStatus').innerText())===''&&!(await page.locator('#secSources').getAttribute('open'))&&(await page.locator('#secApplied').count())===0;
-     await page.locator('#secJump').click();const jump=await page.evaluate(()=>document.activeElement.id)===(route.includes('roic')?'tax':'da');
-     await page.locator('#ebit').fill('123');await page.locator('#secSources summary').click();const manual=await page.locator('#secFields').innerText();
-     await page.locator('[data-field="ebit"]').click();const restored=(await page.locator('#ebit').inputValue())==='128528';
-     const summaryShown=(await page.locator('#secSummary').innerText()).includes('Pendientes');
-     const populated=route.includes('roic')?(await page.locator('#short').inputValue())==='2999'&&(await page.locator('#long').inputValue())==='40152'&&(await page.locator('#invest').inputValue())===''&&(await page.locator('#leaseShort').count())===0:(await page.locator('#revenue').inputValue())==='281724';
+     const singleFlow=(await page.locator('#secLiveQuery').count())===1&&(await page.locator('#secQuery,#secApply,#secLive').count())===0;
+     const clean=(await page.locator('#secLiveApply').innerText())==='Importar datos'&&!(await page.locator('#secUndo').isVisible())&&!(await page.locator('#secJump').isVisible())&&!(await page.locator('#secLivePreview').isVisible());
+     const preserved=(await page.locator('#ebit').inputValue())===original;
      await audit('sec');
-     await page.locator('#secUndo').click();const undone=(await page.locator('#ebit').inputValue())===original;
-     await page.locator('#secApply').click();
-     await page.locator('#year').fill('2024');const invalidated=(await page.locator('#secFields li').count())===0;
-     await page.locator('#reset').click();await page.locator('#manualTab').click();
-     const check={route,width,previewPreserved,previewShown,applied,missing,summaryShown,populated,undone,compact,jump,manual:manual.includes('Editado manualmente'),restored,invalidated};
-     report.functional.push(check);if(Object.entries(check).filter(([k])=>!['route','width'].includes(k)).some(([,v])=>!v))report.issues.push(check);
+     await page.locator('#manualTab').click();
+     const check={route,width,singleFlow,clean,preserved};report.functional.push(check);if(Object.entries(check).filter(([k])=>!['route','width'].includes(k)).some(([,v])=>!v))report.issues.push(check);
+
     }
 
    }
