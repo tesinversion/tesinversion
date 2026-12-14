@@ -4,11 +4,14 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const host='https://deploy-preview-7--fabulous-tulumba-30323b.netlify.app';
 const report={cik:'320193',form:'10-K',accession:'0000320193-25-000079',end:'2025-09-27',url:'https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm',amendments:[]};
-const fact=(value,tag)=>({state:'imported',value,original:value,unit:'USD',scale:'millones',tag,end:report.end,accession:report.accession,source:report.url});
+const first={...report,accession:'0000320193-23-000106',end:'2023-09-30',url:'https://www.sec.gov/Archives/edgar/data/320193/000032019323000106/aapl-20230930.htm'};
+const fact=(value,tag,r=report)=>({state:'imported',value,original:value,unit:'USD',scale:'millones',tag,end:r.end,accession:r.accession,source:r.url});
 (async()=>{
  const browser=await chromium.launch({headless:true});
  try{
-  for(const mode of ['ebitda','roic']){
+  for(const mode of ['ebitda','roic','posicion-financiera','beneficio-neto','cagr','working-capital']){
+   const key=({ 'posicion-financiera':'cash',cagr:'final','working-capital':'sales'})[mode]||'ebit',amount=({'posicion-financiera':35934,cagr:416161,'working-capital':416161})[mode]||133050;
+   const pending=({ebitda:'da',roic:'tax','posicion-financiera':'short','beneficio-neto':'discontinued'})[mode];
    const page=await browser.newPage();let calls=[],disabled=false,delay=false,release;
    await page.route('**/*',async route=>{
     const u=new URL(route.request().url());
@@ -21,8 +24,17 @@ const fact=(value,tag)=>({state:'imported',value,original:value,unit:'USD',scale
      if(disabled)return route.fulfill({status:503,json:{code:'disabled'}});
      let json;
      if(action==='search')json={companies:[{cik:'0000320193',ticker:'AAPL',name:'Apple Inc.'}]};
-     else if(action==='reports')json={cik:'0000320193',reports:[report]};
-     else if(action==='import'){if(delay)await new Promise(r=>release=r);json={calculator:mode,company:'Apple Inc.',report,unit:'USD',scale:'millones',fields:mode==='ebitda'?{revenue:fact(416161,'Revenue'),ebit:fact(133050,'OperatingIncomeLoss'),da:{state:'review',value:null,reason:'Pendiente'}}:{ebit:fact(133050,'OperatingIncomeLoss'),equity:fact(73733,'StockholdersEquity'),invest:fact(18763,'MarketableSecuritiesCurrent'),short:{state:'review',reason:'Pendiente'},long:{state:'review',reason:'Pendiente'},tax:{state:'review',reason:'Pendiente'}}};}
+     else if(action==='reports')json={cik:'0000320193',reports:mode==='cagr'?[report,first]:[report]};
+     else if(action==='import'){if(delay)await new Promise(r=>release=r);const missing={state:'review',value:null,reason:'Pendiente'};const map={
+       ebitda:{revenue:fact(416161,'Revenue'),ebit:fact(133050,'OperatingIncomeLoss'),da:missing},
+       roic:{ebit:fact(133050,'OperatingIncomeLoss'),equity:fact(73733,'StockholdersEquity'),invest:fact(18763,'MarketableSecuritiesCurrent'),short:missing,long:missing,tax:missing},
+       'posicion-financiera':{short:missing,long:missing,cash:fact(35934,'Cash'),securities:fact(18763,'MarketableSecuritiesCurrent'),opShort:missing,opLong:missing},
+       'beneficio-neto':{revenue:fact(416161,'Revenue'),ebit:fact(133050,'OperatingIncomeLoss'),nonoperating:missing,tax:fact(10000,'IncomeTaxExpenseBenefit'),discontinued:missing,reported:missing},
+       cagr:{initial:fact(383285,'Revenue',first),final:fact(416161,'Revenue')},
+       'working-capital':{inventory:fact(5718,'InventoryNet'),receivables:fact(39777,'AccountsReceivableNetCurrent'),payables:fact(69860,'AccountsPayableCurrent'),sales:fact(416161,'Revenue')}
+      };if(mode==='cagr')assert.equal(u.searchParams.get('startAccession'),first.accession);
+      json={calculator:mode,company:'Apple Inc.',report,unit:'USD',scale:'millones',fields:map[mode],...(mode==='cagr'?{startReport:first,metric:'Ingresos'}:{})};}
+
      else return route.fulfill({status:400,json:{}});
      return route.fulfill({json});
     }
@@ -31,30 +43,30 @@ const fact=(value,tag)=>({state:'imported',value,original:value,unit:'USD',scale
     return route.fulfill({path:path.resolve(name)});
    });
    await page.goto(host+'/calculadoras/'+mode+'/');
-   const original=await page.locator('#ebit').inputValue();
+   const original=await page.locator('#'+key).inputValue();
    await page.locator('#secTab').click();assert.equal(calls.length,0);
    assert.equal(await page.locator('#secQuery,#secApply,#secLive').count(),0);
    assert.equal(await page.locator('#secUndo').isVisible(),false);
-   await page.locator('#secLiveQuery').fill('AAPL');await page.locator('#secLiveSearch').click();await page.waitForFunction(()=>!document.getElementById('secLiveApply').disabled);
+   await page.locator('#secLiveQuery').fill('AAPL');await page.locator('#secLiveSearch').click();if(mode==='cagr'){await page.waitForFunction(()=>!document.getElementById('secLiveStart').disabled);await page.locator('#secLiveStart').selectOption(first.accession);await page.locator('#secLiveReport').selectOption(report.accession);}await page.waitForFunction(()=>!document.getElementById('secLiveApply').disabled);
    assert.deepEqual(calls,['search','reports']);assert.equal(await page.locator('#secReport').isVisible(),true);
    await page.locator('#secLiveApply').click();await page.waitForFunction(()=>document.getElementById('secLiveApply').textContent==='Confirmar importación'&&!document.getElementById('secLiveApply').disabled);
-   assert.equal(await page.locator('#ebit').inputValue(),original);
-   page.once('dialog',d=>d.dismiss());await page.locator('#secLiveApply').click();assert.equal(await page.locator('#ebit').inputValue(),original);
-   page.once('dialog',d=>d.accept());await page.locator('#secLiveApply').click();await page.waitForFunction(()=>document.getElementById('ebit').value==='133050');
-   assert.equal(await page.locator(mode==='ebitda'?'#da':'#tax').inputValue(),'');assert.match(await page.locator('.intro .tag').innerText(),/SEC dinámicos/);
+   assert.equal(await page.locator('#'+key).inputValue(),original);
+   page.once('dialog',d=>d.dismiss());await page.locator('#secLiveApply').click();assert.equal(await page.locator('#'+key).inputValue(),original);
+   page.once('dialog',d=>d.accept());await page.locator('#secLiveApply').click();await page.waitForFunction(({k,v})=>document.getElementById(k).value===String(v),{k:key,v:amount});
+   if(pending)assert.equal(await page.locator('#'+pending).inputValue(),'');if(mode==='cagr'){assert.equal(await page.locator('#startYear').inputValue(),'2023');assert.equal(await page.locator('#endYear').inputValue(),'2025');assert.equal(await page.locator('#initial').inputValue(),'383285');assert.equal(await page.locator('#metric').inputValue(),'Ingresos');}assert.match(await page.locator('.intro .tag').innerText(),/SEC dinámicos/);
    assert.equal(await page.locator('#secUndo').isVisible(),true);
-   assert.match(await page.locator('#secSummary').innerText(),/Pendientes/);
-   await page.locator('#ebit').fill('123');await page.locator('#secSources summary').click();assert.match(await page.locator('#secFields').innerText(),/Editado manualmente/);
-   await page.locator('[data-field="ebit"]').click();assert.equal(await page.locator('#ebit').inputValue(),'133050');
-   await page.locator('#secUndo').click();assert.equal(await page.locator('#ebit').inputValue(),original);
+   if(pending)assert.match(await page.locator('#secSummary').innerText(),/Pendientes/);
+   await page.locator('#'+key).fill('123');await page.locator('#secSources summary').click();assert.match(await page.locator('#secFields').innerText(),/Editado manualmente/);
+   await page.locator('[data-field="'+key+'"]').click();assert.equal(await page.locator('#'+key).inputValue(),String(amount));
+   await page.locator('#secUndo').click();assert.equal(await page.locator('#'+key).inputValue(),original);
    assert.equal(await page.locator('#secUndo').isVisible(),false);
    // Simulated delayed response cannot overwrite edited data or enable stale confirmation.
    delay=true;await page.locator('#secLiveApply').click();await page.waitForFunction(()=>document.getElementById('secStatus').textContent==='Consultando SEC…');
    for(let i=0;i<100&&!release;i++)await new Promise(r=>setTimeout(r,10));assert.ok(release);
-   await page.locator('#ebit').fill('123');release();delay=false;await page.waitForTimeout(100);
-   assert.equal(await page.locator('#ebit').inputValue(),'123');assert.equal(await page.locator('#secLivePreview').isVisible(),false);assert.equal(await page.locator('#secLiveApply').innerText(),'Importar datos');
+   await page.locator('#'+key).fill('123');release();delay=false;await page.waitForTimeout(100);
+   assert.equal(await page.locator('#'+key).inputValue(),'123');assert.equal(await page.locator('#secLivePreview').isVisible(),false);assert.equal(await page.locator('#secLiveApply').innerText(),'Importar datos');
    disabled=true;await page.locator('#secLiveSearch').click();await page.waitForFunction(()=>document.getElementById('secStatus').textContent.includes('no disponible'));
-   assert.equal(await page.locator('#ebit').inputValue(),'123');
+   assert.equal(await page.locator('#'+key).inputValue(),'123');
    assert.equal(await page.locator('#secLiveApply').isDisabled(),true);
    await page.close();console.log('SEC ACCOUNT BROWSER '+mode+' ok');
   }
