@@ -1,6 +1,6 @@
 'use strict';
 const {createClient}=require('../lib/sec-client.cjs');
-const {reports,extract}=require('../lib/sec-facts.cjs');
+const {reports,extract,chooseReport}=require('../lib/sec-facts.cjs');
 const {extractExtra}=require('../lib/sec-calculator-extra.cjs');
 const fs=require('node:fs');
 const companies=[{ticker:'AAPL',cik:320193,end:'2025-09-27',expected:{revenue:416161,ebit:133050,da:11698}},{ticker:'MSFT',cik:789019,end:'2025-06-30',expected:{revenue:281724,ebit:128528}},{ticker:'META',cik:1326801,end:'2025-12-31',expected:{revenue:200966,ebit:83276,da:18616}}];
@@ -8,7 +8,11 @@ const companies=[{ticker:'AAPL',cik:320193,end:'2025-09-27',expected:{revenue:41
  const client=createClient(),results=[];
  for(const company of companies){
   const sub=await client.submissions(company.cik);
-  const chosen=reports(sub).filter(r=>r.form==='10-K'&&r.end===company.end);
+  const annual=reports(sub).filter(r=>r.form==='10-K');
+  const latest=annual.length?chooseReport(sub,annual[0].accession):null;
+  const today=new Date().toISOString().slice(0,10);
+  if(!latest||latest.filed>today||latest.end>latest.filed)throw Error(company.ticker+' fecha de informe reciente inválida');
+  const chosen=annual.filter(r=>r.end===company.end);
   if(chosen.length!==1)throw Error(company.ticker+' informe original no único');
   const facts=await client.facts(company.cik);
   const data=Object.fromEntries(['roic','ebitda'].map(calc=>[calc,extract(calc,sub,facts,chosen[0].accession)]));
@@ -23,7 +27,10 @@ const companies=[{ticker:'AAPL',cik:320193,end:'2025-09-27',expected:{revenue:41
    const f=data[mode]?.fields?.[field];
    extraChecks.push({mode,field,expected,actual:f?.value??null,state:f?.state||'review',match:f?.state==='imported'&&f.value===expected});
   }
-  const item={ticker:company.ticker,checks,extraChecks,data};
+  const latestFields=extract('ebitda',sub,facts,latest.accession).fields;
+  const availability={checkedAt:new Date().toISOString(),latest,annualCount:annual.length,latestFields:Object.fromEntries(Object.entries(latestFields).map(([k,v])=>[k,{state:v.state,value:v.value,tag:v.tag}]))};
+  console.log('SEC AVAILABILITY '+JSON.stringify({ticker:company.ticker,...availability}));
+  const item={ticker:company.ticker,availability,checks,extraChecks,data};
   results.push(item);
   console.log(JSON.stringify(item));
  }
