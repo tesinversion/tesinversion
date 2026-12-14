@@ -39,6 +39,8 @@ jobs:
         run: |
           npm install --no-save --ignore-scripts playwright@1.51.1 axe-core@4.10.3
           npx playwright install --with-deps chromium
+      - name: Integración SEC autenticada en navegador (simulada)
+        run: node scripts/test-sec-account-browser.cjs
       - name: Servidor local y auditoría
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/ux-http.log 2>&1 &
