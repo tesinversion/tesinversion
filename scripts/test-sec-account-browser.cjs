@@ -3,8 +3,10 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const host='https://deploy-preview-7--fabulous-tulumba-30323b.netlify.app';
-const report={cik:'320193',form:'10-K',accession:'0000320193-25-000079',end:'2025-09-27',url:'https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm',amendments:[]};
-const first={...report,accession:'0000320193-23-000106',end:'2023-09-30',url:'https://www.sec.gov/Archives/edgar/data/320193/000032019323000106/aapl-20230930.htm'};
+const report={cik:'320193',form:'10-K',accession:'0000320193-25-000079',end:'2025-09-27',filed:'2025-10-31',url:'https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm',amendments:[]};
+const first={...report,accession:'0000320193-23-000106',end:'2023-09-30',filed:'2023-11-03',url:'https://www.sec.gov/Archives/edgar/data/320193/000032019323000106/aapl-20230930.htm'};
+// Synthetic newer filing tests sorting; not a claim about the real 2026 filing.
+const newer={...report,accession:'0000320193-26-000099',end:'2026-09-26',filed:'2026-10-30',url:'https://www.sec.gov/Archives/edgar/data/320193/000032019326000099/aapl-20260926.htm'};
 const fact=(value,tag,r=report)=>({state:'imported',value,original:value,unit:'USD',scale:'millones',tag,end:r.end,accession:r.accession,source:r.url});
 (async()=>{
  const browser=await chromium.launch({headless:true});
@@ -24,7 +26,7 @@ const fact=(value,tag,r=report)=>({state:'imported',value,original:value,unit:'U
      if(disabled)return route.fulfill({status:503,json:{code:'disabled'}});
      let json;
      if(action==='search')json={companies:[{cik:'0000320193',ticker:'AAPL',name:'Apple Inc.'}]};
-     else if(action==='reports')json={cik:'0000320193',reports:mode==='cagr'?[report,first]:[report]};
+     else if(action==='reports')json={cik:'0000320193',reports:mode==='cagr'?[report,first,newer]:[report,newer]};
      else if(action==='import'){if(delay)await new Promise(r=>release=r);const missing={state:'review',value:null,reason:'Pendiente'};const map={
        ebitda:{revenue:fact(416161,'Revenue'),ebit:fact(133050,'OperatingIncomeLoss'),da:missing},
        roic:{ebit:fact(133050,'OperatingIncomeLoss'),equity:fact(73733,'StockholdersEquity'),invest:fact(18763,'MarketableSecuritiesCurrent'),short:missing,long:missing,tax:missing},
@@ -47,8 +49,8 @@ const fact=(value,tag,r=report)=>({state:'imported',value,original:value,unit:'U
    await page.locator('#secTab').click();assert.equal(calls.length,0);
    assert.equal(await page.locator('#secQuery,#secApply,#secLive').count(),0);
    assert.equal(await page.locator('#secUndo').isVisible(),false);
-   await page.locator('#secLiveQuery').fill('AAPL');await page.locator('#secLiveSearch').click();if(mode==='cagr'){await page.waitForFunction(()=>!document.getElementById('secLiveStart').disabled);await page.locator('#secLiveStart').selectOption(first.accession);await page.locator('#secLiveReport').selectOption(report.accession);}await page.waitForFunction(()=>!document.getElementById('secLiveApply').disabled);
-   assert.deepEqual(calls,['search','reports']);assert.equal(await page.locator('#secReport').isVisible(),true);
+   await page.locator('#secLiveQuery').fill('AAPL');await page.locator('#secLiveSearch').click();await page.waitForFunction(()=>!document.getElementById('secLiveReport').disabled);assert.match(await page.locator('#secLiveReport option').nth(1).innerText(),/FY 2026.*Más reciente/);if(mode==='cagr'){await page.locator('#secLiveStart').selectOption(first.accession);}await page.locator('#secLiveReport').selectOption(report.accession);await page.waitForFunction(()=>!document.getElementById('secLiveApply').disabled);
+   assert.deepEqual(calls,['search','reports']);assert.equal(await page.locator('#secReport').isVisible(),true);assert.match(await page.locator('#secReport').innerText(),/Cierre: 2025-09-27 · Presentado: 2025-10-31/);if(mode==='cagr')assert.match(await page.locator('#secReport').innerText(),/Cierre: 2023-09-30 · Presentado: 2023-11-03/);
    await page.locator('#secLiveApply').click();await page.waitForFunction(()=>document.getElementById('secLiveApply').textContent==='Confirmar importación'&&!document.getElementById('secLiveApply').disabled);
    assert.equal(await page.locator('#'+key).inputValue(),original);
    page.once('dialog',d=>d.dismiss());await page.locator('#secLiveApply').click();assert.equal(await page.locator('#'+key).inputValue(),original);
