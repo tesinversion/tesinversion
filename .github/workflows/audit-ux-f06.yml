@@ -34,6 +34,7 @@ jobs:
           node --check lib/sec-endpoint.mjs
           node --check netlify/functions/sec.mjs
           node scripts/test-sec-endpoint.mjs
+          node scripts/test-sec-account.mjs
       - name: Instalar herramientas de prueba
         run: |
           npm install --no-save --ignore-scripts playwright@1.51.1 axe-core@4.10.3
