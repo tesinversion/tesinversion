@@ -40,7 +40,7 @@
   refreshSummary();sourceTag();
  }
  function show(){panel.hidden=false;AICalcCommon.setCSVMode($,false);$('manualTab').classList.remove('active');$('manualTab').setAttribute('aria-pressed','false');tab.classList.add('active');tab.setAttribute('aria-pressed','true');}
- function hide(){invalidate(2);panel.hidden=true;tab.classList.remove('active');tab.setAttribute('aria-pressed','false');}
+ function hide(){closeSuggestions();invalidate(2);panel.hidden=true;tab.classList.remove('active');tab.setAttribute('aria-pressed','false');}
  tab.hidden=false;tab.addEventListener('click',show);$('manualTab').addEventListener('click',hide);$('importTab').addEventListener('click',hide);
  function applyEntry(entry,forceConfirm=false){
   if(!entry||!fields.every(k=>$(k)&&Object.hasOwn(entry.fields,k)))return;
@@ -63,20 +63,24 @@
  });
  document.addEventListener('change',e=>{if(active&&contextKeys.includes(e.target.id)){clearSource('Cambió el contexto: verifica las cifras manualmente.');const tag=document.querySelector('.tag');if(tag)tag.textContent='Datos manuales · revisar';}});
  document.addEventListener('ai-calc-data-replaced',e=>{clearSource('Importación SEC anterior descartada.');const tag=document.querySelector('.tag');if(tag)tag.textContent=e.detail==='reset'?'Datos de ejemplo · editable':e.detail==='csv'?'Datos CSV · editables':'Datos manuales · editables';});
- const query=$('secLiveQuery'),search=$('secLiveSearch'),companies=$('secLiveCompany'),reports=$('secLiveReport'),startSelect=$('secLiveStart'),result=$('secLivePreview'),apply=$('secLiveApply'),source=$('secReport');
- let epoch=0,busy=false,companyList=[],reportList=[],entry=null,client=null,unsubscribe=null,entryUser=null,sessionUser=null;
+ const query=$('secLiveQuery'),oldSearch=$('secLiveSearch'),oldCompanies=$('secLiveCompany'),reports=$('secLiveReport'),startSelect=$('secLiveStart'),result=$('secLivePreview'),apply=$('secLiveApply'),source=$('secReport');
+ let epoch=0,busy=false,selectedCompany=null,reportList=[],entry=null,client=null,unsubscribe=null,entryUser=null,sessionUser=null;
+ const searchWrap=query.parentElement;oldSearch?.remove();if(oldCompanies){const label=panel.querySelector('label[for="secLiveCompany"]');label?.remove();oldCompanies.remove();}
+ searchWrap.classList.add('ai-sec-autocomplete');query.setAttribute('role','combobox');query.setAttribute('aria-autocomplete','list');query.setAttribute('aria-expanded','false');query.setAttribute('aria-controls','secLiveSuggestions');
+ const suggestions=create('ul',undefined,'ai-sec-suggestions');suggestions.id='secLiveSuggestions';suggestions.setAttribute('role','listbox');suggestions.setAttribute('aria-label','Empresas sugeridas');suggestions.hidden=true;searchWrap.append(suggestions);
+ let catalog=null,catalogAt=0,catalogPending=null,catalogGeneration=0,suggestionEpoch=0,matches=[],highlight=-1,debounce=null;
  const liveHost=host==='deploy-preview-7--fabulous-tulumba-30323b.netlify.app'&&location.protocol==='https:';
  function options(select,items,placeholder,value,label){select.replaceChildren(create('option',placeholder));select.firstChild.value='';for(const item of items){const o=create('option',label(item));o.value=value(item);select.append(o);}}
- function sync(){search.disabled=busy||!query.value.trim()||!liveHost;companies.disabled=busy||!companyList.length;reports.disabled=busy||!reportList.length;if(startSelect)startSelect.disabled=busy||!reportList.length;const validStart=!startSelect||(startSelect.value&&reportList.find(r=>r.accession===startSelect.value)?.end<reportList.find(r=>r.accession===reports.value)?.end);apply.disabled=busy||!reports.value||!validStart||(!!entry&&!countFields(entry));apply.textContent=entry?'Confirmar importación':'Importar datos';}
+ function sync(){reports.disabled=busy||!reportList.length;if(startSelect)startSelect.disabled=busy||!reportList.length;const validStart=!startSelect||(startSelect.value&&reportList.find(r=>r.accession===startSelect.value)?.end<reportList.find(r=>r.accession===reports.value)?.end);apply.disabled=busy||!selectedCompany||!reports.value||!validStart||(!!entry&&!countFields(entry));apply.textContent=entry?'Confirmar importación':'Importar datos';}
  function resetEntry(){entry=null;entryUser=null;result.replaceChildren();result.hidden=true;}
  const validDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
  function reportLabel(r){return 'FY '+r.end.slice(0,4)+' · '+r.end+(r===reportList[0]?' · Más reciente':'')+(r.amendments?.length?' · revisar enmienda':'');}
  function showSource(){source.replaceChildren();const report=reportList.find(r=>r.accession===reports.value);source.hidden=!report;if(report){source.append(create('span','Fuente: SEC EDGAR'));const add=(r,label)=>{const line=create('span',label+' · Cierre: '+r.end+' · Presentado: '+r.filed+' · ','ai-sec-report-date');const a=create('a','Ver 10-K original');a.href=r.url;a.target='_blank';a.rel='noopener noreferrer';line.append(a);source.append(line);};add(report,startSelect?'Ejercicio final':'Informe anual');const first=startSelect&&reportList.find(r=>r.accession===startSelect.value);if(first)add(first,'Ejercicio inicial');}}
- function invalidate(level){epoch++;busy=false;resetEntry();if(level<=1){reportList=[];options(reports,[],'Selecciona un ejercicio',r=>r.accession,r=>r.end);if(startSelect)options(startSelect,[],'Selecciona el ejercicio inicial',r=>r.accession,r=>r.end);}if(level===0){companyList=[];options(companies,[],'Selecciona una empresa',x=>x.cik,x=>x.name);}showSource();sync();}
+ function invalidate(level){epoch++;busy=false;resetEntry();if(level<=1){reportList=[];options(reports,[],'Selecciona un ejercicio',r=>r.accession,r=>r.end);if(startSelect)options(startSelect,[],'Selecciona el ejercicio inicial',r=>r.accession,r=>r.end);}if(level===0){selectedCompany=null;closeSuggestions();}showSource();sync();}
  invalidate(0);
  async function auth(){
   if(!window.AIAccountSession)throw Error('Inicia sesión para consultar SEC.');
-  if(!client){client=await window.AIAccountSession.getClient();if(!unsubscribe){const sub=client.auth.onAuthStateChange((e,s)=>{const next=s?.user?.id||null;if(e==='SIGNED_OUT'||(e==='SIGNED_IN'&&sessionUser&&next!==sessionUser)){sessionUser=next;invalidate(0);notify('La sesión cambió. Vuelve a buscar la empresa.');}});unsubscribe=sub.data.subscription;}}
+  if(!client){client=await window.AIAccountSession.getClient();if(!unsubscribe){const sub=client.auth.onAuthStateChange((e,s)=>{const next=s?.user?.id||null;if(e==='SIGNED_OUT'||(e==='SIGNED_IN'&&sessionUser&&next!==sessionUser)){sessionUser=next;clearCatalog();invalidate(0);query.value='';notify('La sesión cambió. Vuelve a buscar la empresa.');}});unsubscribe=sub.data.subscription;}}
   const {data,error}=await client.auth.getSession();if(error||!data.session?.access_token||!data.session?.user?.id)throw Error('Inicia sesión para consultar SEC.');
   sessionUser=data.session.user.id;return {token:data.session.access_token,id:sessionUser};
  }
@@ -86,13 +90,35 @@
  }
  async function run(task){const current=++epoch;busy=true;sync();notify('Consultando SEC…');try{await task(()=>current===epoch);if(current===epoch)notify('');}catch(e){if(current===epoch)notify(e.message||'Consulta no disponible. Tus cifras se conservan.');}finally{if(current===epoch){busy=false;sync();}}}
  async function loadReports(cik,current){const {data}=await call({action:'reports',cik});if(!current())return;if(String(data.cik)!==cik)throw Error('Identidad no confirmada.');reportList=(data.reports||[]).filter(r=>r.form==='10-K'&&secLink(r.url)&&validDate(r.end)&&validDate(r.filed)&&r.filed>=r.end).sort((a,b)=>b.end.localeCompare(a.end)||b.filed.localeCompare(a.filed));options(reports,reportList,'Selecciona un ejercicio',r=>r.accession,reportLabel);if(reportList.length===1&&!startSelect)reports.value=reportList[0].accession;if(startSelect)options(startSelect,reportList,'Selecciona el ejercicio inicial',r=>r.accession,reportLabel);showSource();if(!reportList.length)throw Error('No hay informes 10-K compatibles.');}
- query.addEventListener('input',()=>{invalidate(0);notify('');});
- query.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();if(!search.disabled)search.click();}});
- companies.addEventListener('change',()=>{const cik=companies.value;invalidate(1);if(cik)run(current=>loadReports(cik,current));});
+ // The public ticker catalog is fetched once on demand through the authenticated
+ // endpoint and filtered in memory. No EDGAR request per keystroke.
+ function closeSuggestions(){suggestionEpoch++;if(debounce!==null){clearTimeout(debounce);debounce=null;}matches=[];highlight=-1;suggestions.replaceChildren();suggestions.hidden=true;query.setAttribute('aria-expanded','false');query.removeAttribute('aria-activedescendant');}
+ function clearCatalog(){catalogGeneration++;catalog=null;catalogAt=0;catalogPending=null;}
+ const normal=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+ async function getCatalog(){if(catalog&&Date.now()-catalogAt<3600000)return catalog;if(catalogPending)return catalogPending;
+  const generation=catalogGeneration;
+  const request=call({action:'catalog'}).then(({data})=>{if(generation!==catalogGeneration)throw Error('La sesión cambió.');if(!Array.isArray(data.companies)||data.companies.length>30000)throw Error('Catálogo SEC no disponible.');
+   const rows=data.companies.filter(x=>typeof x.ticker==='string'&&x.ticker.length<=32&&typeof x.name==='string'&&x.name.length<=300&&/^\d{10}$/.test(String(x.cik))).map(x=>({...x,nt:normal(x.ticker),nn:normal(x.name)}));catalog=rows;catalogAt=Date.now();return rows;
+  }).finally(()=>{if(catalogPending===request)catalogPending=null;});catalogPending=request;return request;
+ }
+ function mark(index){highlight=index;[...suggestions.children].forEach((el,i)=>{el.setAttribute('aria-selected',String(i===index));});const item=suggestions.children[index];if(item){query.setAttribute('aria-activedescendant',item.id);item.scrollIntoView({block:'nearest'});}else query.removeAttribute('aria-activedescendant');}
+ function selectMatch(item){if(!item)return;closeSuggestions();invalidate(0);selectedCompany=item;query.value=item.ticker+' · '+item.name;sync();run(current=>loadReports(item.cik,current));}
+ function displayMatches(rows,value){const q=normal(value);matches=rows.filter(x=>x.nt.includes(q)||x.nn.includes(q)).map(x=>({x,rank:x.nt===q?0:x.nn===q?1:x.nt.startsWith(q)?2:x.nn.startsWith(q)?3:4})).sort((a,b)=>a.rank-b.rank||a.x.ticker.localeCompare(b.x.ticker)).slice(0,8).map(x=>x.x);
+  suggestions.replaceChildren();highlight=-1;query.removeAttribute('aria-activedescendant');
+  for(const [i,item] of matches.entries()){const li=create('li');li.id='secLiveOption-'+i;li.setAttribute('role','option');li.setAttribute('aria-selected','false');li.append(create('strong',item.ticker),create('span',item.name));li.addEventListener('mousedown',e=>e.preventDefault());li.addEventListener('click',()=>selectMatch(item));suggestions.append(li);}
+  suggestions.hidden=!matches.length;query.setAttribute('aria-expanded',String(matches.length>0));notify(matches.length?'':'No se encontraron empresas con ese nombre o ticker.');
+ }
+ function scheduleSuggestions(){closeSuggestions();const value=query.value.trim();if(!liveHost||!value||selectedCompany)return;const current=suggestionEpoch;
+  const search=async()=>{debounce=null;if(current!==suggestionEpoch)return;try{if(!catalog||Date.now()-catalogAt>=3600000)notify('Cargando empresas…');const rows=await getCatalog();if(current!==suggestionEpoch||query.value.trim()!==value||document.activeElement!==query)return;displayMatches(rows,value);}catch(e){if(current===suggestionEpoch)notify(e.message||'No se pudieron cargar las empresas.');}};
+  if(catalog&&Date.now()-catalogAt<3600000)search();else debounce=setTimeout(search,220);
+ }
+ query.addEventListener('input',()=>{invalidate(0);notify('');scheduleSuggestions();});
+ query.addEventListener('focus',()=>{if(!selectedCompany)scheduleSuggestions();});
+ query.addEventListener('blur',()=>{closeSuggestions();});
+ query.addEventListener('keydown',e=>{if(e.key==='Escape'){closeSuggestions();return;}if(e.key==='ArrowDown'||e.key==='ArrowUp'){if(matches.length){e.preventDefault();mark(highlight<0?(e.key==='ArrowDown'?0:matches.length-1):(highlight+(e.key==='ArrowDown'?1:-1)+matches.length)%matches.length);}else if(!selectedCompany){e.preventDefault();scheduleSuggestions();}return;}if(e.key==='Enter'&&matches.length){e.preventDefault();selectMatch(matches[highlight<0?0:highlight]);}});
  reports.addEventListener('change',()=>{invalidate(2);notify('');});if(startSelect)startSelect.addEventListener('change',()=>{invalidate(2);notify('');});
- search.addEventListener('click',()=>{invalidate(0);run(async current=>{const {data}=await call({action:'search',q:query.value.trim()});if(!current())return;companyList=Array.isArray(data.companies)?data.companies:[];options(companies,companyList,'Selecciona una empresa',x=>x.cik,x=>x.ticker+' · '+x.name);if(!companyList.length)throw Error('No se encontraron coincidencias.');const exact=companyList.find(x=>x.ticker.toUpperCase()===query.value.trim().toUpperCase());if(companyList.length===1||exact){companies.value=(exact||companyList[0]).cik;await loadReports(companies.value,current);}});});
  apply.addEventListener('click',()=>{if(busy)return;if(entry){const selected=entry,owner=entryUser;run(async current=>{const a=await auth();if(!current())return;if(a.id!==owner){invalidate(0);notify('La sesión cambió. Vuelve a consultar.');return;}if(applyEntry(selected,true)){resetEntry();sync();}});return;}
-  const cik=companies.value,report=reportList.find(r=>r.accession===reports.value),first=startSelect&&reportList.find(r=>r.accession===startSelect.value);if(!report||(startSelect&&(!first||first.end>=report.end)))return;invalidate(2);run(async current=>{const {data,id}=await call({action:'import',cik,accession:report.accession,calculator:mode,...(first?{startAccession:first.accession}:{})});if(!current())return;
+  const cik=selectedCompany?.cik,report=reportList.find(r=>r.accession===reports.value),first=startSelect&&reportList.find(r=>r.accession===startSelect.value);if(!cik||!report||(startSelect&&(!first||first.end>=report.end)))return;invalidate(2);run(async current=>{const {data,id}=await call({action:'import',cik,accession:report.accession,calculator:mode,...(first?{startAccession:first.accession}:{})});if(!current())return;
    if(data.calculator!==mode||data.report?.accession!==report.accession||data.report?.end!==report.end||data.report?.filed!==report.filed||String(data.report?.cik).replace(/^0+/,'')!==cik.replace(/^0+/,'')||data.report?.url!==report.url||data.unit!=='USD'||data.scale!=='millones'||!data.fields||typeof data.company!=='string')throw Error('Identidad, período o unidad no confirmados.');
    if(first&&(data.metric!=='Ingresos'||data.startReport?.accession!==first.accession||data.startReport?.end!==first.end||data.startReport?.filed!==first.filed||data.startReport?.url!==first.url||String(data.startReport?.cik).replace(/^0+/,'')!==cik.replace(/^0+/,'')))throw Error('Ejercicio inicial no confirmado.');
    const verified={};for(const k of fields){const f=data.fields[k],r=k==='initial'?first:report,returned=k==='initial'?data.startReport:data.report;verified[k]=f?.state==='imported'&&Number.isFinite(f.value)&&f.value===f.original&&f.unit==='USD'&&f.scale==='millones'&&f.accession===r.accession&&f.end===r.end&&f.source===r.url&&!r.amendments?.length&&!returned.amendments?.length?f:{state:'review',value:null,reason:f?.state==='review'?String(f.reason||'Revisar informe'):'Procedencia no confirmada.'};}
@@ -103,5 +129,5 @@
  document.addEventListener('input',e=>{if([...contextKeys,...fields].includes(e.target.id))invalidate(2);});
  document.addEventListener('change',e=>{if(contextKeys.includes(e.target.id))invalidate(2);});
  document.addEventListener('ai-calc-data-replaced',()=>invalidate(2));
- window.addEventListener('storage',e=>{if(e.key==='ai-session-preview-v1'||e.key===null)invalidate(0);});
+ window.addEventListener('storage',e=>{if(e.key==='ai-session-preview-v1'||e.key===null){clearCatalog();invalidate(0);query.value='';}});
 })();
