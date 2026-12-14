@@ -501,9 +501,9 @@
       "Fondo de maniobra"
     ],
     "cat": "estados",
-    "formula": "Goodwill = Precio pagado por adquisición − Valor en libros del negocio comprado",
+    "formula": "Goodwill = Contraprestación transferida + Participaciones no controladoras + Valor razonable de participación previa − Activos netos identificables adquiridos (medidos a la fecha de adquisición)",
     "definition": "El goodwill es un activo intangible que aparece en el balance cuando una empresa compra otra por un precio superior al valor de sus activos netos. Representa el valor de elementos que no se pueden medir fácilmente, como la marca, la reputación, la base de clientes, el talento del equipo o las sinergias esperadas de la adquisición. El goodwill surge únicamente en procesos de compra entre empresas y refleja lo que el comprador está dispuesto a pagar de más por esos factores intangibles. A diferencia de otros activos, el goodwill no se reduce automáticamente con el tiempo. En su lugar, se revisa periódicamente y, si la empresa adquirida no cumple las expectativas, se debe registrar una pérdida por deterioro, lo que puede afectar significativamente los resultados. Para un inversor, un nivel elevado de goodwill en el balance puede ser una señal de alerta, ya que implica que gran parte del valor depende de estimaciones y no de activos tangibles.",
-    "example": "Una empresa compra otra por $500 millones, pero sus activos netos valen $300 millones. Los $200 millones de diferencia se registran como goodwill."
+    "example": "Si una empresa adquiere el 100% de otra por $500 millones, sin participación previa, y sus activos netos identificables se miden en $300 millones a la fecha de adquisición, el goodwill es $200 millones."
   },
   {
     "id": "intangibles",
@@ -572,7 +572,7 @@
       "PP&E"
     ],
     "cat": "estados",
-    "formula": "CAPEX mantenimiento ≈ Compra de PP&E (Property, Plant & Equipment)\nCAPEX expansión ≈ CAPEX total − Depreciación & Amortización",
+    "formula": "CAPEX total = CAPEX de mantenimiento + CAPEX de expansión (si se pueden distinguir)",
     "definition": "El CAPEX son las inversiones que una empresa realiza en activos de largo plazo que se utilizarán durante varios años para operar o hacer crecer el negocio. Incluye gastos en maquinaria, instalaciones, equipos, vehículos o software que no se consumen inmediatamente, sino que generan valor en el tiempo. A diferencia del OPEX, el CAPEX no se reconoce como gasto en el momento. Se registra como un activo en el balance y se va distribuyendo como gasto poco a poco mediante la depreciación. El CAPEX representa una salida real de dinero y aparece en el estado de flujo de caja dentro de las actividades de inversión. Es importante distinguir entre dos tipos de CAPEX: CAPEX de mantenimiento, el necesario para mantener el negocio funcionando al nivel actual, y CAPEX de expansión, el que se destina a crecer el negocio. Esta diferencia es clave para el inversor, porque no todo el CAPEX es igual: el de mantenimiento es obligatorio para sostener el negocio, mientras que el de expansión es el que puede generar crecimiento futuro.",
     "example": "Una empresa invierte $500.000 en maquinaria nueva para aumentar su producción → CAPEX de expansión. Otra empresa invierte $200.000 en reemplazar equipos antiguos para seguir operando → CAPEX de mantenimiento."
   },
@@ -626,7 +626,7 @@
       "BAII"
     ],
     "cat": "resultados",
-    "formula": "EBIT = EBITDA − Depreciación & Amortización\nMárgen EBIT (%) = (EBIT / Ventas) × 100",
+    "formula": "EBIT = EBITDA − Depreciación & Amortización\nMargen EBIT (%) = (EBIT / Ventas) × 100",
     "definition": "El EBIT es una medida de la rentabilidad operativa de una empresa antes de considerar los intereses de la deuda y los impuestos. Se calcula restando de los ingresos todos los costos y gastos operativos, incluyendo depreciación y amortización, pero sin incluir los gastos financieros ni los impuestos. El EBIT permite evaluar qué tan bien funciona el negocio en sí mismo, sin que influyan decisiones de financiamiento o factores fiscales. Es especialmente útil para comparar empresas entre sí, ya que elimina diferencias que no tienen que ver con la operación del negocio. Dentro del estado de resultados, el EBIT se encuentra después de los gastos operativos y antes de los intereses y los impuestos.",
     "example": "Si una empresa tiene $1.000 de ingresos y $700 en costos y gastos operativos, su EBIT es $300."
   },
@@ -638,7 +638,7 @@
       "Resultado bruto de explotación"
     ],
     "cat": "resultados",
-    "formula": "EBITDA = EBIT + Depreciación + Amortización\nMárgen EBITDA (%) = (EBITDA / Ventas) × 100",
+    "formula": "EBITDA = EBIT + Depreciación + Amortización\nMargen EBITDA (%) = (EBITDA / Ventas) × 100",
     "definition": "El EBITDA es una medida de rentabilidad que muestra cuánto genera un negocio antes de considerar intereses, impuestos, depreciación y amortización. Se puede entender como el beneficio operativo antes de gastos no monetarios, ya que excluye la depreciación y la amortización, que no representan salidas reales de efectivo en el período. Por eso, el EBITDA se utiliza como una aproximación al flujo de caja operativo bruto, permitiendo comparar empresas sin que influyan diferencias en su estructura de deuda, impuestos o activos. Es una métrica muy utilizada en valoraciones y análisis financiero, especialmente para comparar negocios entre sí. Sin embargo, tiene una limitación importante: al excluir la depreciación, ignora que los activos físicos se desgastan y eventualmente deben ser reemplazados con inversiones reales, por lo que no debe confundirse con el dinero real que genera una empresa.",
     "example": "Una empresa tiene un EBIT de $300 y $50 en depreciación y amortización. Su EBITDA es $350."
   },
@@ -706,9 +706,9 @@
       "Earnings per share"
     ],
     "cat": "resultados",
-    "formula": "EPS = Beneficio neto / Número de acciones diluidas en circulación",
-    "definition": "El EPS mide cuánto beneficio neto le corresponde a cada acción de una empresa. Es una de las métricas más utilizadas porque permite ver la rentabilidad desde la perspectiva del accionista individual. Existen dos versiones importantes: EPS básico, que considera solo las acciones actualmente en circulación, y EPS diluido, que incluye el efecto de acciones que podrían emitirse en el futuro. El EPS diluido es el más relevante, ya que muestra un escenario más conservador. El crecimiento del EPS a lo largo del tiempo suele ser una señal positiva, pero es importante analizar de dónde viene ese crecimiento, ya que puede deberse tanto a mejoras reales del negocio como a recompras de acciones.",
-    "example": "Si una empresa gana $200 y tiene 100 acciones, su EPS es $2."
+    "formula": "EPS básico = Beneficio atribuible a accionistas ordinarios / Promedio ponderado de acciones ordinarias en circulación\nEPS diluido = Beneficio atribuible ajustado por dilución / Promedio ponderado de acciones ajustado por dilución",
+    "definition": "El EPS mide cuánto beneficio neto le corresponde a cada acción de una empresa. Es una de las métricas más utilizadas porque permite ver la rentabilidad desde la perspectiva del accionista individual. Existen dos versiones importantes: EPS básico, que considera solo el promedio ponderado de acciones ordinarias en circulación durante el período, y EPS diluido, que incluye el efecto de instrumentos potencialmente dilutivos, cuando corresponda. El EPS diluido es el más relevante, ya que muestra un escenario más conservador. El crecimiento del EPS a lo largo del tiempo suele ser una señal positiva, pero es importante analizar de dónde viene ese crecimiento, ya que puede deberse tanto a mejoras reales del negocio como a recompras de acciones.",
+    "example": "Si una empresa genera $200 de beneficio atribuible a accionistas ordinarios y tiene un promedio ponderado de 100 acciones ordinarias durante el período, su EPS básico es $2."
   },
   {
     "id": "fcf",
@@ -1595,7 +1595,7 @@
       "Flujo operativo de REITs"
     ],
     "cat": "vehiculos",
-    "formula": "FFO = Beneficio neto + Depreciación y amortización de inmuebles − Ganancias por venta de propiedades",
+    "formula": "FFO ≈ Beneficio neto + D&A inmobiliaria − Ganancias por venta de inmuebles + Pérdidas por venta de inmuebles + Deterioros inmobiliarios aplicables ± Otros ajustes Nareit",
     "definition": "El FFO es una métrica utilizada principalmente para analizar REITs. Sirve para medir mejor la rentabilidad operativa recurrente de un REIT, ya que el beneficio neto contable puede dar una imagen distorsionada.\n\nLa razón principal es la depreciación. En contabilidad, los inmuebles se deprecian cada año, lo que reduce el beneficio neto. Pero en la práctica, muchos inmuebles bien ubicados y bien mantenidos no necesariamente pierden valor con el tiempo; incluso pueden apreciarse.\n\nPor eso, el FFO ajusta el beneficio neto sumando de vuelta la depreciación y amortización, y excluyendo ganancias puntuales por venta de propiedades. El FFO es una métrica clave porque permite evaluar cuánto genera realmente el negocio inmobiliario recurrente del REIT.\n\nEn los REITs, el múltiplo Precio/FFO suele usarse de forma parecida al P/E en empresas tradicionales.",
     "example": "Realty Income posee miles de propiedades alquiladas a largo plazo. Contablemente, esas propiedades generan depreciación cada año, lo que reduce el beneficio neto reportado. Pero eso no significa necesariamente que los edificios estén perdiendo valor económico real al mismo ritmo.\n\nPor eso, al analizar Realty Income, muchos inversores no se enfocan solo en el beneficio neto, sino en el FFO, porque refleja mejor el efectivo recurrente que generan las rentas de sus propiedades.\n\nLa idea clave es sencilla: en los REITs, el beneficio neto puede subestimar la capacidad real del negocio para generar ingresos distribuibles."
   },

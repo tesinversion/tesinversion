@@ -662,7 +662,7 @@ function highlightTermCard(id) {
   }, 1800);
 }
 
-function fallbackCopyText(text, button) {
+function fallbackCopyText(text, button, onCopied=showCopiedState) {
   const textarea = document.createElement('textarea');
 
   textarea.value = text;
@@ -674,7 +674,7 @@ function fallbackCopyText(text, button) {
   textarea.select();
 
   try {
-    if(document.execCommand('copy'))showCopiedState(button);
+    if(document.execCommand('copy'))onCopied(button);
     else window.prompt('Copia este enlace:',text);
   } catch (error) {
     window.prompt('Copia este enlace:',text);
@@ -1167,6 +1167,19 @@ function getFormulaTerms() {
   return TERMS.filter(term => term.formula && String(term.formula).trim());
 }
 
+const FORMULA_NOTES = {"roic":"En nuestra calculadora: NOPAT = EBIT × (1 − tasa impositiva efectiva); capital invertido = patrimonio + deuda financiera CP + LP − valores negociables de corto plazo. El efectivo no se resta del capital invertido y se excluyen los arrendamientos de la deuda utilizada.","deudaneta":"La calculadora incluye en la caja total efectivo, equivalentes y valores negociables de corto plazo. Excluye arrendamientos de la posición base y permite comparar por separado los operativos.","workingcapital":"Esta fórmula mide el capital de trabajo operativo comercial. El fondo de maniobra contable es activos corrientes menos pasivos corrientes. Usa ventas anuales para el porcentaje.","beneficio-neto":"La calculadora parte del EBIT, suma los resultados no operativos, resta el impuesto e incorpora operaciones discontinuadas netas de impuestos. El beneficio contable no equivale a efectivo.","pyg":"Esquema simplificado: antes de impuestos también pueden existir otros ingresos y gastos no operativos; incorpora operaciones discontinuadas cuando corresponda.","cagr":"Usa un valor inicial positivo y los años transcurridos (no el número de observaciones). Multiplica por 100 para expresarlo en porcentaje.","fcf":"Fórmula educativa habitual, no una definición universal. La metodología propia para el Escáner está pendiente de aprobación.","capex":"Las compras de PP&E pueden incluir mantenimiento y expansión. La depreciación y amortización no equivalen necesariamente al CAPEX de mantenimiento. Si no existe desglose, no se conoce la separación exacta.","goodwill":"Medición a la fecha de adquisición según NIIF 3. En una compra del 100% sin participación previa, se simplifica a precio menos activos netos identificables medidos a la fecha de adquisición.","eps":"Usa promedios ponderados del período, no las acciones al cierre. Ajusta el numerador diluido cuando corresponda y excluye efectos antidilutivos.","ffo":"Fórmula resumida: consulta la conciliación del REIT, incluidos los ajustes Nareit por participaciones no consolidadas y cambios de control aplicables.","affo":"No existe una definición única; consulta la conciliación de cada REIT y evita restar dos veces los mismos gastos.","peg-ratio":"Usa el crecimiento esperado expresado como número porcentual (30 para 30%), en un horizonte comparable. Si no es positivo, el indicador pierde utilidad.","cfo":"Método indirecto simplificado: un aumento de inventarios o cuentas por cobrar normalmente resta caja; un aumento de cuentas por pagar normalmente suma.","ev-fcf":"Para mantener coherencia, compara EV con flujo disponible para todos los proveedores de capital (FCFF). Si el flujo corresponde al accionista, utiliza un múltiplo de equity.","tasareinversion":"El crecimiento operativo estimado depende del retorno de nuevas inversiones y de una reinversión sostenible; el ROIC histórico no garantiza ese retorno.","fcfperaccion":"Usa acciones diluidas promedio del período y una definición consistente de FCF.","payoutratio":"Compara dividendos ordinarios y beneficio atribuible en períodos consistentes. Con beneficio nulo o negativo, la interpretación es limitada.","interest-coverage":"Un gasto de intereses nulo no permite calcular el cociente; un EBIT negativo requiere otra interpretación.","roe":"Usa beneficio y patrimonio atribuibles a los mismos titulares y un patrimonio promedio comparable.","roiic":"Un incremento del capital invertido igual a cero no permite calcular el cociente. Cambios negativos o extraordinarios requieren revisión.","arpu":"Utiliza ingresos y usuarios de la misma actividad y período; cuando sea posible, usa usuarios promedio.","amortizacion":"La fórmula corresponde al método lineal y supone valor residual cero; si existe valor residual, debe descontarse.","wacc":"Usa valores de mercado y tasas coherentes con el riesgo y la moneda de los flujos; el escudo fiscal depende de la deducibilidad de intereses.","sotp":"Resta deuda neta solo si los valores de las partes son valores empresariales; evita restarla nuevamente si son valores de equity."};
+const FORMULA_TOOLS = {"roic":["roic","Calcular ROIC"],"workingcapital":["working-capital","Calcular Working Capital"],"cagr":["cagr","Calcular CAGR"],"beneficio-neto":["beneficio-neto","Calcular beneficio neto"],"margenneto":["beneficio-neto","Calcular beneficio neto"],"pyg":["beneficio-neto","Calcular beneficio neto"],"deudaneta":["posicion-financiera","Calcular posición financiera"],"ebitda":["ebitda","Calcular EBITDA y márgenes"],"ebit":["ebitda","Calcular EBITDA y márgenes"],"margenoperativo":["ebitda","Calcular EBITDA y márgenes"]};
+function renderFormulaNote(term){const note=FORMULA_NOTES[term.id];return note?'<p class="formula-method-note">'+escapeHTML(note)+'</p>':'';}
+function renderFormulaTool(term,cls){const tool=FORMULA_TOOLS[term.id];return tool?'<a class="'+cls+'" href="/calculadoras/'+tool[0]+'/">'+escapeHTML(tool[1])+' <span aria-hidden="true">→</span></a>':'';}
+function filterFormulaTerms(query,category='all'){
+ const q=normalizeForSearch(query);
+ return getFormulaTerms().filter(t=>(category==='all'||t.cat===category)&&(!q||getSearchWords(q).every(w=>getIndexedTerm(t).primary.includes(w)||normalizeForSearch(t.formula).includes(w))));
+}
+function refreshFormulaList(){
+ const rows=filterFormulaTerms(document.getElementById('formula-query').value,document.getElementById('formula-category').value);
+ document.getElementById('formula-count').textContent=rows.length+' de '+getFormulaTerms().length+' fórmulas';
+ document.getElementById('formula-results').innerHTML=rows.length?rows.map(renderFormulaCard).join(''):'<p class="formula-no-results">No encontramos fórmulas con esos filtros.</p>';
+}
 function copyFormula(id, event) {
   if (event) {
     event.preventDefault();
@@ -1183,9 +1196,9 @@ function copyFormula(id, event) {
   if (navigator.clipboard && window.isSecureContext) {
     navigator.clipboard.writeText(formulaText)
       .then(() => showFormulaCopiedState(button))
-      .catch(() => fallbackCopyText(formulaText, button));
+      .catch(() => fallbackCopyText(formulaText, button, showFormulaCopiedState));
   } else {
-    fallbackCopyText(formulaText, button);
+    fallbackCopyText(formulaText, button, showFormulaCopiedState);
   }
 }
 
@@ -1211,10 +1224,10 @@ function renderFormulaCard(term) {
     icon: '•'
   };
 
-  let html = '<div class="formula-card">';
+  let html = '<article class="formula-card" data-formula-id="' + escapeHTML(term.id) + '" aria-labelledby="formula-title-' + escapeHTML(term.id) + '">';
   html += '<div class="formula-card-head">';
   html += '<div>';
-  html += '<div class="formula-card-title">' + escapeHTML(term.es) + '</div>';
+  html += '<h2 class="formula-card-title" id="formula-title-' + escapeHTML(term.id) + '">' + escapeHTML(term.es) + '</h2>';
   html += '<div class="formula-card-en">' + escapeHTML(term.en) + '</div>';
   html += '</div>';
   html += '<span class="formula-card-badge" style="background:' + escapeHTML(category.bg) + ';color:' + escapeHTML(category.color) + '">' + escapeHTML(category.icon) + ' ' + escapeHTML(category.label) + '</span>';
@@ -1225,18 +1238,14 @@ function renderFormulaCard(term) {
   html += '<div class="formula-card-text">' + escapeHTML(term.formula) + '</div>';
   html += '</div>';
 
+  html += renderFormulaNote(term);
   html += '<div class="formula-card-actions">';
-  if (term.id === "roic") html += '<a class="formula-action-btn" style="text-decoration:none" href="/calculadoras/roic/">Calcular ROIC →</a>';
-  if (term.id === "workingcapital") html += '<a class="formula-action-btn" style="text-decoration:none" href="/calculadoras/working-capital/">Calcular Working Capital →</a>';
-  if (term.id === "cagr") html += '<a class="formula-action-btn" style="text-decoration:none" href="/calculadoras/cagr/">Calcular CAGR →</a>';
-  if (["beneficio-neto","margenneto","pyg"].includes(term.id)) html += '<a class="formula-action-btn" style="text-decoration:none" href="/calculadoras/beneficio-neto/">Calcular beneficio neto →</a>';
-  if (term.id === "deudaneta") html += '<a class="formula-action-btn" style="text-decoration:none" href="/calculadoras/posicion-financiera/">Calcular posición financiera →</a>';
-  if (["ebitda","ebit","margenoperativo"].includes(term.id)) html += '<a class="formula-action-btn" style="text-decoration:none" href="/calculadoras/ebitda/">Calcular EBITDA y márgenes →</a>';
+  html += renderFormulaTool(term,'formula-action-btn');
   html += '<button class="formula-action-btn" type="button" onclick="goToTerm(\'' + escapeHTML(term.id) + '\')">Ver término</button>';
   html += '<button class="formula-action-btn" type="button" onclick="copyFormula(\'' + escapeHTML(term.id) + '\', event)">Copiar fórmula</button>';
   html += '</div>';
 
-  html += '</div>';
+  html += '</article>';
 
   return html;
 }
@@ -3355,10 +3364,11 @@ syncMobileCategorySelect('formulas');
 
   content.innerHTML =
     '<div class="view-header">' +
-      '<h2>Fórmulas</h2>' +
+      '<h1>Fórmulas</h1>' +
       '<p>' + formulaTerms.length + ' fórmula' + (formulaTerms.length === 1 ? '' : 's') + ' disponible' + (formulaTerms.length === 1 ? '' : 's') + ' en el diccionario.</p>' +
     '</div>' +
-    '<div class="formulas-list">' +
+    '<div class="formula-filters"><label>Buscar fórmula<input type="search" id="formula-query" maxlength="120" placeholder="Ej.: ROIC, margen, deuda" oninput="refreshFormulaList()"></label><label>Categoría<select id="formula-category" onchange="refreshFormulaList()"><option value="all">Todas las categorías</option>'+Object.entries(CATS).filter(([k])=>formulaTerms.some(t=>t.cat===k)).map(([k,c])=>'<option value="'+escapeHTML(k)+'">'+escapeHTML(c.label)+'</option>').join('')+'</select></label></div><p id="formula-count" role="status">'+formulaTerms.length+' de '+formulaTerms.length+' fórmulas</p>' +
+    '<div class="formulas-list" id="formula-results">' +
       formulaTerms.map(renderFormulaCard).join('') +
     '</div>' +
     getFooterHTML();
@@ -3883,19 +3893,14 @@ html += '</div>';
   html += '<div class="tc-def-label">Definición</div><div class="tc-def tc-rich-text">' + formatRichText(t.definition, 'definition') + '</div>';
 
   if (t.formula) {
-    html += '<div class="tc-formula"><div class="tc-formula-label">📐 Fórmula</div><div class="tc-formula-text">' + escapeHTML(t.formula) + '</div></div>';
+    html += '<div class="tc-formula"><div class="tc-formula-label">📐 Fórmula</div><div class="tc-formula-text">' + escapeHTML(t.formula) + '</div>' + renderFormulaNote(t) + '</div>';
   }
 
     if (t.example) {
     html += '<div class="tc-example"><div class="tc-example-label">💡 Ejemplo</div><div class="tc-example-text tc-rich-text">' + formatRichText(t.example, 'example') + '</div></div>';
   }
 
-  if (t.id === 'roic') html += '<a class="ai-tool-link" href="/calculadoras/roic/">Calcular ROIC →</a>';
-  if (t.id === 'workingcapital') html += '<a class="ai-tool-link" href="/calculadoras/working-capital/">Calcular Working Capital →</a>';
-  if (t.id === 'cagr') html += '<a class="ai-tool-link" href="/calculadoras/cagr/">Calcular CAGR →</a>';
-  if (['beneficio-neto','margenneto','pyg'].includes(t.id)) html += '<a class="ai-tool-link" href="/calculadoras/beneficio-neto/">Calcular beneficio neto →</a>';
-  if (t.id === 'deudaneta') html += '<a class="ai-tool-link" href="/calculadoras/posicion-financiera/">Calcular posición financiera →</a>';
-  if (['ebitda','ebit','margenoperativo'].includes(t.id)) html += '<a class="ai-tool-link" href="/calculadoras/ebitda/">Calcular EBITDA y márgenes →</a>';
+  html += renderFormulaTool(t,'ai-tool-link');
   const guide = window.SEO_PAGES && window.SEO_PAGES[t.id];
   if (guide) {
     html += '<a class="tc-guide-link" href="/' + escapeHTML(guide.slug) + '/">Leer la guía completa de ' + escapeHTML(t.es) + ' →</a>';

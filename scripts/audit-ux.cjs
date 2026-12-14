@@ -179,6 +179,19 @@ for(const width of widths){
     const d03={route,width,block:'D03',categories,direct,sections,reload,related,returnIndex,all,unique};
     report.functional.push(d03);if(Object.entries(d03).filter(([k])=>!['route','width','block'].includes(k)).some(([,v])=>!v))report.issues.push(d03);
     await page.evaluate(()=>showFormulas());await page.waitForTimeout(100);await audit('formulas');
+    const formulaCount=await page.locator('#formula-results article.formula-card').count()===62;
+    await page.locator('#formula-query').fill('ROIC');
+    const formulaFilter=await page.locator('[data-formula-id="roic"]').count()===1&&(await page.locator('#formula-results article.formula-card').count())<62;
+    await page.locator('#formula-category').selectOption('rentabilidad');
+    const categoryFilter=await page.evaluate(()=>[...document.querySelectorAll('#formula-results [data-formula-id]')].every(e=>TERMS.find(t=>t.id===e.dataset.formulaId).cat==='rentabilidad'));
+    const roicLink=await page.locator('[data-formula-id="roic"] a').getAttribute('href')==='/calculadoras/roic/';
+    await page.locator('#formula-query').fill('zzzz-no-existe');
+    const formulaEmpty=await page.locator('.formula-no-results').isVisible();
+    await page.locator('#formula-query').fill('');await page.locator('#formula-category').selectOption('all');
+    const restored=await page.locator('#formula-results article.formula-card').count()===62;
+    const d04={route,width,block:'D04',formulaCount,formulaFilter,categoryFilter,roicLink,formulaEmpty,restored};
+    report.functional.push(d04);if(Object.entries(d04).filter(([k])=>!['route','width','block'].includes(k)).some(([,v])=>!v))report.issues.push(d04);
+
     await page.evaluate(()=>showQuiz());await page.waitForTimeout(100);await audit('test');
     await page.evaluate(()=>showFavorites());await page.waitForTimeout(100);await audit('favoritos');
     await page.goto(root+'/diccionario/#term=operating-leases');await page.waitForTimeout(400);await audit('termino');

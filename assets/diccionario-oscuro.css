@@ -180,3 +180,16 @@ body.ai-dictionary{--dict-blue:#a5caff;--dict-green:#91e5bf;--dict-violet:#d0b8f
 .ai-dictionary .term-card:focus{outline:2px solid #f5ca80;outline-offset:3px}
 .ai-dictionary .term-card:focus:not(:focus-visible){outline:none}
 @media(max-width:740px){.ai-dictionary .term-card .tc-head{grid-template-columns:minmax(0,1fr)}.ai-dictionary .term-card .tc-titles{margin:0}.ai-dictionary .term-card .tc-actions{width:100%;justify-content:flex-start}.ai-dictionary .term-card .tc-fav-btn,.ai-dictionary .term-card .tc-link-btn{min-width:44px}.ai-dictionary .term-card .tc-rich-text p{font-size:14px}.ai-dictionary .cat-hd-count{margin-left:0}}
+
+/* D04 — formula catalogue filters and calculation notes. */
+.ai-dictionary .formula-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin:0 0 12px}
+.ai-dictionary .formula-filters label{display:grid;gap:6px;color:#d0dcf2;font-size:13px}
+.ai-dictionary .formula-filters input,.ai-dictionary .formula-filters select{min-width:0;width:100%;min-height:44px;border:1px solid #8494b4;border-radius:10px;background:#192c4d;color:#f1f5ff;font:14px var(--ai-font);padding:9px 12px;box-sizing:border-box}
+.ai-dictionary .formula-filters input:focus-visible,.ai-dictionary .formula-filters select:focus-visible{outline:2px solid #f5ca80;outline-offset:2px}
+.ai-dictionary #formula-count,.ai-dictionary .formula-no-results{color:#c4cee2;font-size:13px;margin:8px 0 16px}
+.ai-dictionary .formula-method-note{font-size:13px;line-height:1.6;color:#d0dcf2;margin:10px 0 0;overflow-wrap:anywhere}
+.ai-dictionary .formula-card-title{margin:0;overflow-wrap:anywhere}
+.ai-dictionary .formula-card-actions{flex-wrap:wrap}
+.ai-dictionary .formula-card-actions a{display:inline-flex;align-items:center;gap:5px;max-width:100%;white-space:normal}
+.ai-dictionary .formula-card-actions button{white-space:normal}
+@media(max-width:600px){.ai-dictionary .formula-filters{grid-template-columns:minmax(0,1fr)}}
