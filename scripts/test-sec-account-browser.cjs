@@ -25,7 +25,7 @@ const fact=(value,tag,r=report)=>({state:'imported',value,original:value,unit:'U
      const action=u.searchParams.get('action');calls.push(action);
      if(disabled)return route.fulfill({status:503,json:{code:'disabled'}});
      let json;
-     if(action==='search')json={companies:[{cik:'0000320193',ticker:'AAPL',name:'Apple Inc.'}]};
+     if(action==='catalog')json={companies:[{cik:'0000320193',ticker:'AAPL',name:'Apple Inc.'},{cik:'0000789019',ticker:'MSFT',name:'Microsoft Corporation'},{cik:'0000000001',ticker:'APP',name:'App Example Inc.'}]};
      else if(action==='reports')json={cik:'0000320193',reports:mode==='cagr'?[report,first,newer]:[report,newer]};
      else if(action==='import'){if(delay)await new Promise(r=>release=r);const missing={state:'review',value:null,reason:'Pendiente'};const map={
        ebitda:{revenue:fact(416161,'Revenue'),ebit:fact(133050,'OperatingIncomeLoss'),da:missing},
@@ -47,10 +47,14 @@ const fact=(value,tag,r=report)=>({state:'imported',value,original:value,unit:'U
    await page.goto(host+'/calculadoras/'+mode+'/');
    const original=await page.locator('#'+key).inputValue();
    await page.locator('#secTab').click();assert.equal(calls.length,0);
-   assert.equal(await page.locator('#secQuery,#secApply,#secLive').count(),0);
+   assert.equal(await page.locator('#secQuery,#secApply,#secLive,#secLiveCompany,#secLiveSearch').count(),0);
    assert.equal(await page.locator('#secUndo').isVisible(),false);
-   await page.locator('#secLiveQuery').fill('AAPL');await page.locator('#secLiveSearch').click();await page.waitForFunction(()=>!document.getElementById('secLiveReport').disabled);assert.match(await page.locator('#secLiveReport option').nth(1).innerText(),/FY 2026.*Más reciente/);if(mode==='cagr'){await page.locator('#secLiveStart').selectOption(first.accession);}await page.locator('#secLiveReport').selectOption(report.accession);await page.waitForFunction(()=>!document.getElementById('secLiveApply').disabled);
-   assert.deepEqual(calls,['search','reports']);assert.equal(await page.locator('#secReport').isVisible(),true);assert.match(await page.locator('#secReport').innerText(),/Cierre: 2025-09-27 · Presentado: 2025-10-31/);if(mode==='cagr')assert.match(await page.locator('#secReport').innerText(),/Cierre: 2023-09-30 · Presentado: 2023-11-03/);
+   const query=page.locator('#secLiveQuery');await query.fill('App');await page.locator('#secLiveSuggestions [role="option"]').filter({hasText:'Apple Inc.'}).waitFor({state:'visible'});assert.deepEqual(calls,['catalog']);assert.equal(await query.getAttribute('aria-expanded'),'true');assert.equal(await page.locator('#secLiveReport').isDisabled(),true);
+   await query.fill('AAP');await page.waitForFunction(()=>document.querySelectorAll('#secLiveSuggestions [role="option"]').length===1);await query.fill('AAPL');await page.waitForFunction(()=>document.querySelector('#secLiveSuggestions [role="option"]')?.textContent.includes('AAPL'));assert.deepEqual(calls,['catalog']);
+   await query.press('Escape');assert.equal(await page.locator('#secLiveSuggestions').isVisible(),false);await query.press('ArrowDown');await page.locator('#secLiveSuggestions [role="option"]').waitFor({state:'visible'});
+   if(mode==='ebitda'){await query.press('ArrowDown');assert.equal(await query.getAttribute('aria-activedescendant'),'secLiveOption-0');await query.press('Enter');}else{await page.locator('#secLiveSuggestions [role="option"]').filter({hasText:'Apple Inc.'}).click();}
+   assert.equal(await query.inputValue(),'AAPL · Apple Inc.');assert.equal(await page.locator('#secLiveSuggestions').isVisible(),false);await page.waitForFunction(()=>!document.getElementById('secLiveReport').disabled);assert.match(await page.locator('#secLiveReport option').nth(1).innerText(),/FY 2026.*Más reciente/);if(mode==='cagr'){await page.locator('#secLiveStart').selectOption(first.accession);}await page.locator('#secLiveReport').selectOption(report.accession);await page.waitForFunction(()=>!document.getElementById('secLiveApply').disabled);
+   assert.deepEqual(calls,['catalog','reports']);assert.equal(await page.locator('#secReport').isVisible(),true);assert.match(await page.locator('#secReport').innerText(),/Cierre: 2025-09-27 · Presentado: 2025-10-31/);if(mode==='cagr')assert.match(await page.locator('#secReport').innerText(),/Cierre: 2023-09-30 · Presentado: 2023-11-03/);
    await page.locator('#secLiveApply').click();await page.waitForFunction(()=>document.getElementById('secLiveApply').textContent==='Confirmar importación'&&!document.getElementById('secLiveApply').disabled);
    assert.equal(await page.locator('#'+key).inputValue(),original);
    page.once('dialog',d=>d.dismiss());await page.locator('#secLiveApply').click();assert.equal(await page.locator('#'+key).inputValue(),original);
@@ -67,7 +71,7 @@ const fact=(value,tag,r=report)=>({state:'imported',value,original:value,unit:'U
    for(let i=0;i<100&&!release;i++)await new Promise(r=>setTimeout(r,10));assert.ok(release);
    await page.locator('#'+key).fill('123');release();delay=false;await page.waitForTimeout(100);
    assert.equal(await page.locator('#'+key).inputValue(),'123');assert.equal(await page.locator('#secLivePreview').isVisible(),false);assert.equal(await page.locator('#secLiveApply').innerText(),'Importar datos');
-   disabled=true;await page.locator('#secLiveSearch').click();await page.waitForFunction(()=>document.getElementById('secStatus').textContent.includes('no disponible'));
+   disabled=true;await query.fill('AAPL');await page.locator('#secLiveSuggestions [role="option"]').filter({hasText:'Apple Inc.'}).click();await page.waitForFunction(()=>document.getElementById('secStatus').textContent.includes('no disponible'));
    assert.equal(await page.locator('#'+key).inputValue(),'123');
    assert.equal(await page.locator('#secLiveApply').isDisabled(),true);
    await page.close();console.log('SEC ACCOUNT BROWSER '+mode+' ok');
