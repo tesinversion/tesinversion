@@ -244,6 +244,11 @@ for(const width of widths){
     const reset=(await page.locator('#learningProgressText').innerText()).includes('0 de 169')&&(await page.locator('#dictionary-saved-list .term-card').count())===0&&await page.evaluate(()=>JSON.parse(localStorage.getItem('dictionaryFavorites')).includes('ebitda'));
     const d06={route,width,block:'D06',savedLocal,restoredLocal,indexProgress,learnedView,pending,favoriteView,crossTab,cancelReset,reset};
     report.functional.push(d06);if(Object.entries(d06).filter(([k])=>!['route','width','block'].includes(k)).some(([,v])=>!v))report.issues.push(d06);
+    await page.evaluate(()=>showIndex());
+    const guideURLs=await page.locator('.dictionary-guide-links a').evaluateAll(es=>es.map(e=>e.getAttribute('href')));
+    const guideChecks=await Promise.all(guideURLs.map(async href=>(await context.request.get(root+href)).status()===200));
+    const d07={route,width,block:'D07',fiveGuides:guideURLs.length===5&&new Set(guideURLs).size===5,guideDestinations:guideChecks.every(Boolean)};
+    report.functional.push(d07);if(Object.entries(d07).filter(([k])=>!['route','width','block'].includes(k)).some(([,v])=>!v))report.issues.push(d07);
     await page.evaluate(()=>showFavorites());await page.waitForTimeout(100);await audit('favoritos');
     await page.goto(root+'/diccionario/#term=operating-leases');await page.waitForTimeout(400);await audit('termino');
    }

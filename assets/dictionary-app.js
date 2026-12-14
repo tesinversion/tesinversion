@@ -3406,6 +3406,8 @@ setActiveBtn('index');
   const stats = getDictionaryStats();
   let html = '<div class="view-header dictionary-index-head"><div><h1>Diccionario del Inversor</h1><p>Encuentra el concepto que buscas. ' + stats.termsCount + ' términos organizados en ' + stats.categoriesCount + ' categorías, con ejemplos y fórmulas cuando corresponden.</p></div><button type="button" class="dictionary-intro-button" onclick="openDictionaryIntro()">Conoce el diccionario</button><div class="dictionary-index-stats" aria-label="Contenido disponible"><span><strong>' + stats.termsCount + '</strong> términos</span><span><strong>' + stats.categoriesCount + '</strong> categorías</span><span><strong>' + stats.formulasCount + '</strong> fórmulas</span></div></div>';
   html += getLearningProgressHTML()+getDictionaryLocalStatusHTML();
+  const guideEntries=Object.entries(window.SEO_PAGES||{}).filter(([id,g])=>TERMS.some(t=>t.id===id)&&/^[a-z0-9-]+$/.test(g.slug));
+  if(guideEntries.length)html+='<section class="dictionary-guides" aria-labelledby="dictionary-guides-title"><h2 id="dictionary-guides-title">Guías para profundizar</h2><div class="dictionary-guide-links">'+guideEntries.map(([id,g])=>'<a href="/'+escapeHTML(g.slug)+'/">'+escapeHTML(TERMS.find(t=>t.id===id).es)+' <span aria-hidden="true">→</span></a>').join('')+'</div></section>';
   html += '<div class="index-grid">';
   Object.entries(CATS).forEach(([key, c]) => {
     const catTerms = TERMS.filter(t => t.cat === key);
