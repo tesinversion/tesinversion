@@ -30,6 +30,26 @@ for(const width of widths){
     if(res.status()!==200||dimensions.scrollWidth>dimensions.width+2||dimensions.headerCount!==1||dimensions.footerCount!==1||errors.length||ax.length)report.issues.push(item);
     if(width===390||width===1440){const name=route.replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'inicio';await page.screenshot({path:output+'/'+name+'-'+view+'-'+width+'.png',fullPage:true,timeout:20000});}
    };
+   if(route==='/'){
+    const banner=page.locator('#ai-cookie-banner'),settings=page.locator('#ai-cookie-settings');
+    const initialChoice=await banner.isVisible();
+    const noAnalytics=()=>page.locator('script[src*="googletagmanager.com"]').count();
+    const before=(await noAnalytics())===0;
+    await banner.locator('[data-cookie="reject"]').click();
+    const rejected=!(await banner.isVisible())&&(await page.evaluate(()=>JSON.parse(localStorage.getItem('ai-cookie-consent-v1')).analytics))===false;
+    await page.reload({waitUntil:'domcontentloaded'});
+    const persists=!(await banner.isVisible())&&(await noAnalytics())===0;
+    await page.getByRole('button',{name:'Preferencias de cookies',exact:true}).click();
+    const configurable=await settings.isVisible()&&!(await settings.locator('#ai-cookie-analytics').isChecked());
+    await settings.locator('#ai-cookie-analytics').check();
+    await settings.locator('[data-cookie="save"]').click();
+    const accepted=(await page.evaluate(()=>JSON.parse(localStorage.getItem('ai-cookie-consent-v1')).analytics))===true&&(await noAnalytics())===0;
+    await page.getByRole('button',{name:'Preferencias de cookies',exact:true}).click();
+    await settings.locator('[data-cookie="reject"]').click();
+    const revoked=(await page.evaluate(()=>JSON.parse(localStorage.getItem('ai-cookie-consent-v1')).analytics))===false&&(await noAnalytics())===0;
+    const privacyCheck={route,width,block:'H07',initialChoice,before,rejected,persists,configurable,accepted,revoked};
+    report.functional.push(privacyCheck);if(Object.entries(privacyCheck).filter(([k])=>!['route','width','block'].includes(k)).some(([,v])=>!v))report.issues.push(privacyCheck);
+   }
    await audit('initial');
    if(route==='/'){
     const hero=page.locator('section.hero');

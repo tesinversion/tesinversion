@@ -90,3 +90,45 @@ nav.addEventListener('focusout',e=>{if(e.relatedTarget&&!nav.contains(e.relatedT
 links.addEventListener('click',e=>{if(e.target.closest('a'))close()});
 window.addEventListener('pageshow',()=>{check();close()});window.addEventListener('storage',e=>{if(e.key===key)check()});render();if(hasStored())check();
 })();
+
+/* H07 — shared privacy choice. No analytics before explicit acceptance. */
+(()=>{
+'use strict';
+const footer=document.querySelector('.ai-site-footer nav');
+if(!footer||document.getElementById('ai-cookie-banner'))return;
+const KEY='ai-cookie-consent-v1',VERSION=1,MAX_AGE=180*86400000,ID='G-VCZWBBCFV7';
+const production=location.protocol==='https:'&&['tesinversion.com','www.tesinversion.com'].includes(location.hostname);
+let current=null,script=null,initialized=false,previousFocus=null,storageOk=true;
+const disableKey='ga-disable-'+ID;
+window[disableKey]=true;
+function read(){try{const v=JSON.parse(localStorage.getItem(KEY)||'null');return v&&v.version===VERSION&&typeof v.analytics==='boolean'&&Number.isFinite(v.at)&&Date.now()-v.at>=0&&Date.now()-v.at<MAX_AGE?v:null}catch{storageOk=false;return null}}
+function clearAnalyticsCookies(){try{for(const item of document.cookie.split(';')){const name=item.split('=')[0].trim();if(!/^(_ga(?:_.*)?|_gid|_gat(?:_.*)?)$/.test(name))continue;for(const domain of ['',location.hostname,'.tesinversion.com'])document.cookie=name+'=; Max-Age=0; Path=/; SameSite=Lax'+(domain?'; Domain='+domain:'')}}catch{}}
+function apply(){
+ const enabled=production&&current?.analytics===true;
+ window[disableKey]=!enabled;
+ if(!enabled){if(script){script.remove();script=null;}if(initialized){window.dataLayer=[];initialized=false;}clearAnalyticsCookies();return;}
+ if(initialized)return;
+ window.dataLayer=window.dataLayer||[];
+ window.gtag=function(){if(current?.analytics===true&&production&&!window[disableKey])window.dataLayer.push(arguments)};
+ window.gtag('js',new Date());window.gtag('config',ID,{allow_google_signals:false,allow_ad_personalization_signals:false});
+ script=document.createElement('script');script.async=true;script.src='https://www.googletagmanager.com/gtag/js?id='+ID;document.head.append(script);initialized=true;
+}
+const manage=document.createElement('button');manage.type='button';manage.className='ai-cookie-manage';manage.textContent='Preferencias de cookies';footer.append(manage);
+const policy=document.createElement('button');policy.type='button';policy.className='ai-cookie-manage';policy.textContent='Privacidad';footer.append(policy);
+const banner=document.createElement('section');banner.id='ai-cookie-banner';banner.hidden=true;banner.setAttribute('aria-labelledby','ai-cookie-heading');
+banner.innerHTML='<div><h2 id="ai-cookie-heading">Tu privacidad importa</h2><p>Usamos almacenamiento necesario para el funcionamiento de la web. Con tu permiso, también usamos cookies de análisis. Puedes aceptar, rechazar las opcionales o configurar tus preferencias.</p></div><div class="ai-cookie-actions"><button type="button" data-cookie="reject">Rechazar</button><button type="button" data-cookie="accept">Aceptar</button><button type="button" data-cookie="custom" class="ai-cookie-quiet">Configurar</button></div>';
+document.body.append(banner);
+const dialog=document.createElement('dialog');dialog.id='ai-cookie-settings';dialog.setAttribute('aria-labelledby','ai-cookie-title');
+dialog.innerHTML='<div class="ai-cookie-head"><h2 id="ai-cookie-title">Preferencias de cookies y privacidad</h2><button type="button" data-cookie="close" aria-label="Cerrar">×</button></div><p>Puedes cambiar tu elección en cualquier momento.</p><div class="ai-cookie-category"><div><strong>Necesarias</strong><small>Guardan preferencias, favoritos y, cuando corresponde, la sesión. No se desactivan aquí.</small></div><span>Siempre activas</span></div><label class="ai-cookie-category"><div><strong>De análisis</strong><small>Google Analytics ayuda a conocer el uso de la web. Solo se activa con tu permiso en producción.</small></div><input type="checkbox" id="ai-cookie-analytics" aria-label="Permitir cookies de análisis"></label><p>En esta versión de prueba no se envían datos a Google Analytics. Tu elección se conserva en este navegador durante un máximo de 180 días.</p><p>Las suscripciones se realizan en Substack y sus servicios tienen sus propias condiciones. Para consultas sobre privacidad, escribe a <a href="mailto:info@tesinversion.com">info@tesinversion.com</a>.</p><p class="ai-cookie-draft">Información provisional; la política de privacidad completa está pendiente de revisión.</p><div class="ai-cookie-actions"><button type="button" data-cookie="save">Guardar preferencias</button><button type="button" data-cookie="reject">Rechazar</button></div><p id="ai-cookie-status" role="status"></p>';
+document.body.append(dialog);
+const checkbox=dialog.querySelector('#ai-cookie-analytics'),status=dialog.querySelector('#ai-cookie-status');
+function render(){banner.hidden=current!==null;status.textContent=storageOk?'':'Tu navegador no permite guardar esta elección entre visitas.';document.documentElement.dataset.aiAnalytics=current?.analytics===true?'accepted':current?'rejected':'undecided';}
+function open(){previousFocus=document.activeElement;checkbox.checked=current?.analytics===true;if(!dialog.open)dialog.showModal();}
+function choose(analytics){current={version:VERSION,analytics,at:Date.now()};try{localStorage.setItem(KEY,JSON.stringify(current));storageOk=true}catch{storageOk=false}apply();render();if(dialog.open)dialog.close();if(previousFocus?.isConnected&&!previousFocus.closest('[hidden]'))previousFocus.focus({preventScroll:true});else manage.focus({preventScroll:true});}
+function action(e){const key=e.target.closest('[data-cookie]')?.dataset.cookie;if(key==='accept')choose(true);else if(key==='reject')choose(false);else if(key==='custom')open();else if(key==='save')choose(checkbox.checked);else if(key==='close')dialog.close();}
+banner.addEventListener('click',action);dialog.addEventListener('click',action);manage.addEventListener('click',open);policy.addEventListener('click',open);dialog.addEventListener('close',()=>{if(previousFocus?.isConnected&&!previousFocus.closest('[hidden]'))previousFocus.focus({preventScroll:true});});
+current=read();apply();render();
+window.addEventListener('storage',e=>{if(e.key===KEY||e.key===null){current=read();apply();render();if(dialog.open)checkbox.checked=current?.analytics===true}});
+window.addEventListener('pageshow',()=>{if(storageOk){current=read();apply();render();}});
+document.addEventListener('click',e=>{if(!production||current?.analytics!==true||typeof window.gtag!=='function')return;const a=e.target.closest('a[href]');if(!a)return;let u;try{u=new URL(a.href)}catch{return}if(u.hostname!=='tesinversion.substack.com')return;window.gtag('event','newsletter_outbound_click',{placement:a.closest('header')?'header':a.closest('.hero')?'hero':a.closest('#articulos')?'articles':a.closest('#newsletter')?'newsletter':location.pathname,destination:u.pathname.includes('/subscribe')?'subscribe':u.pathname.includes('/archive')?'archive':'home'});});
+})();
