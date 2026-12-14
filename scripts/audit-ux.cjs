@@ -125,6 +125,16 @@ for(const width of widths){
    if(route==='/diccionario/'){
     const portraits=await page.evaluate(async()=>{const urls=Object.values(INVESTOR_PROFILE_IMAGES);return Promise.all(urls.map(async src=>{const im=await loadImage(src);return !!im&&im.naturalWidth>0;}));});if(portraits.length!==6||portraits.some(x=>!x))report.issues.push({route,width,error:'Fotografía no cargada'});
     await page.evaluate(()=>showApp());await page.waitForTimeout(100);await audit('indice');
+    const indexCheck=await page.locator('#mainContent').evaluate(e=>({title:e.querySelector('h1')?.textContent==='Diccionario del Inversor',categories:e.querySelectorAll('section.idx-section').length,terms:e.querySelectorAll('.idx-link').length,headings:e.querySelectorAll('.idx-section h2').length,stats:[...e.querySelectorAll('.dictionary-index-stats strong')].map(x=>Number(x.textContent))}));
+    const expectedStats=await page.evaluate(()=>getDictionaryStats());
+    await page.getByRole('button',{name:'Conoce el diccionario',exact:true}).click();
+    const welcomeVisible=await page.locator('#welcome').isVisible()&&!(await page.locator('#app').isVisible());
+    await audit('bienvenida');
+    await page.getByRole('button',{name:'Volver al índice',exact:false}).click();
+    const returned=await page.locator('#app').isVisible()&&await page.locator('.dictionary-intro-button').isVisible();
+    const d01={route,width,block:'D01',title:indexCheck.title,terms:indexCheck.terms===expectedStats.termsCount,categories:indexCheck.categories===expectedStats.categoriesCount,headings:indexCheck.headings===expectedStats.categoriesCount,stats:JSON.stringify(indexCheck.stats)===JSON.stringify([expectedStats.termsCount,expectedStats.categoriesCount,expectedStats.formulasCount]),welcomeVisible,returned};
+    report.functional.push(d01);if(Object.entries(d01).filter(([k])=>!['route','width','block'].includes(k)).some(([,v])=>!v))report.issues.push(d01);
+
     await page.evaluate(()=>showFormulas());await page.waitForTimeout(100);await audit('formulas');
     await page.evaluate(()=>showQuiz());await page.waitForTimeout(100);await audit('test');
     await page.evaluate(()=>showFavorites());await page.waitForTimeout(100);await audit('favoritos');

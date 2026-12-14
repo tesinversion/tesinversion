@@ -130,3 +130,17 @@ body.ai-dictionary{--dict-blue:#a5caff;--dict-green:#91e5bf;--dict-violet:#d0b8f
 @media(max-width:1180px){.ai-dictionary #app .mobile-cat-nav{background:#14254a}.ai-dictionary #app .mobile-cat-select{border-radius:12px;background:#0e1d3b}}
 @media(max-width:600px){.ai-dictionary #cover{padding:36px 16px 28px}.ai-dictionary .cover-title{font-size:clamp(34px,10vw,44px)}.ai-dictionary .cover-pill{padding:10px 14px}.ai-dictionary .cover-cats{gap:7px}.ai-dictionary .cover-cat{font-size:11px;padding:6px 10px}.ai-dictionary #app .content{padding:24px 16px 65px}.ai-dictionary #app .index-grid{gap:14px}.ai-dictionary .idx-section{padding:13px;border-radius:18px}.ai-dictionary .idx-section-hd{padding:10px 8px}.ai-dictionary .term-card,.ai-dictionary .formula-card{border-radius:19px;padding:18px 16px}.ai-dictionary .tc-formula,.ai-dictionary .formula-card-box{padding:13px}.ai-dictionary .quiz-level-icon{width:50px;height:50px;font-size:24px}}
 @media(prefers-reduced-motion:reduce){.ai-dictionary *,.ai-dictionary *::before,.ai-dictionary *::after{transition:none!important;animation:none!important}}
+
+/* D01 — index and optional introduction; retain approved navy theme. */
+.ai-dictionary .dictionary-index-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:14px 18px}
+.ai-dictionary .dictionary-intro-button{min-height:44px;border:1px solid #6881ad;background:#253b61;color:#f1f5ff;border-radius:10px;padding:10px 14px;font:600 13px/1.4 var(--ai-font);cursor:pointer;white-space:normal}
+.ai-dictionary .dictionary-index-stats{grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap;font-size:13px;color:#d0dcf2}
+.ai-dictionary .dictionary-index-stats span{border:1px solid #4f648b;background:#192e52;border-radius:10px;padding:8px 12px}
+.ai-dictionary .dictionary-index-stats strong{color:#f5ca80;font-variant-numeric:tabular-nums}
+.ai-dictionary .idx-section-hd h2.idx-label{font:650 13px/1.35 var(--ai-font);letter-spacing:0;margin:0;overflow-wrap:anywhere}
+.ai-dictionary .idx-link{overflow-wrap:anywhere;min-width:0}
+.ai-dictionary .idx-link span{display:block;margin:2px 0 0;line-height:1.35}
+.ai-dictionary .dictionary-intro-button:focus-visible,.ai-dictionary .idx-link:focus-visible{outline:2px solid #f5ca80;outline-offset:2px}
+.ai-dictionary #welcome .welcome-title{overflow-wrap:anywhere}
+.ai-dictionary #welcome .welcome-back-cover-btn{min-height:44px}
+@media(max-width:740px){.ai-dictionary .dictionary-index-head{grid-template-columns:minmax(0,1fr);gap:12px}.ai-dictionary .dictionary-intro-button{justify-self:start}.ai-dictionary .dictionary-index-stats{gap:6px}.ai-dictionary .dictionary-index-stats span{padding:7px 9px}.ai-dictionary .idx-link{padding:10px 9px}}

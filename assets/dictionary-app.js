@@ -908,15 +908,23 @@ function injectWelcomeBackButton() {
   button.id = 'welcomeBackToCover';
   button.className = 'welcome-back-cover-btn';
   button.type = 'button';
-  button.innerHTML = '← Volver a la portada';
+  button.innerHTML = '← Volver al índice';
 
   button.addEventListener('click', function () {
-    showCover();
+    showApp();
+    document.querySelector('.dictionary-intro-button')?.focus({preventScroll:true});
   });
 
   const welcomeInner = welcome.querySelector('.welcome-inner') || welcome;
 
   welcomeInner.insertAdjacentElement('afterbegin', button);
+}
+
+function openDictionaryIntro() {
+  clearTermHash();clearAppRouteHash();
+  showWelcome();
+  document.querySelector('#welcome .welcome-title')?.setAttribute('tabindex','-1');
+  document.querySelector('#welcome .welcome-title')?.focus({preventScroll:true});
 }
 
 function showWelcome() {
@@ -3423,20 +3431,21 @@ setActiveBtn('index');
   document.getElementById('btnIndex').classList.add('active');
   document.getElementById('btnAll').classList.remove('active');
   const content = document.getElementById('mainContent');
-  let html = '<div class="view-header"><h1>Diccionario del Inversor</h1><p>Encuentra el concepto que buscas. ' + TERMS.length + ' términos organizados en ' + Object.keys(CATS).length + ' categorías, con ejemplos y fórmulas cuando corresponden.</p></div>';
+  const stats = getDictionaryStats();
+  let html = '<div class="view-header dictionary-index-head"><div><h1>Diccionario del Inversor</h1><p>Encuentra el concepto que buscas. ' + stats.termsCount + ' términos organizados en ' + stats.categoriesCount + ' categorías, con ejemplos y fórmulas cuando corresponden.</p></div><button type="button" class="dictionary-intro-button" onclick="openDictionaryIntro()">Conoce el diccionario</button><div class="dictionary-index-stats" aria-label="Contenido disponible"><span><strong>' + stats.termsCount + '</strong> términos</span><span><strong>' + stats.categoriesCount + '</strong> categorías</span><span><strong>' + stats.formulasCount + '</strong> fórmulas</span></div></div>';
   html += '<div class="index-grid">';
   Object.entries(CATS).forEach(([key, c]) => {
     const catTerms = TERMS.filter(t => t.cat === key);
-    html += '<div class="idx-section">';
+    html += '<section class="idx-section" aria-labelledby="idx-heading-' + escapeHTML(key) + '">';
     html += '<div class="idx-section-hd" style="border-color:' + c.color + '">';
-    html += '<span class="idx-icon">' + c.icon + '</span>';
-    html += '<span class="idx-label" style="color:' + c.color + '">' + c.label + '</span>';
+    html += '<span class="idx-icon" aria-hidden="true">' + c.icon + '</span>';
+    html += '<h2 class="idx-label" id="idx-heading-' + escapeHTML(key) + '" style="color:' + c.color + '">' + escapeHTML(c.label) + '</h2>';
     html += '<span class="idx-count" style="color:' + c.color + '">' + catTerms.length + '</span>';
     html += '</div>';
     catTerms.forEach(t => {
       html += '<button class="idx-link" onclick="goToTerm(\'' + escapeHTML(t.id) + '\')">' + escapeHTML(t.es) + '<span>' + escapeHTML(getShortEnglishName(t)) + '</span></button>';
     });
-    html += '</div>';
+    html += '</section>';
   });
   html += '</div>';
   html += getFooterHTML();
