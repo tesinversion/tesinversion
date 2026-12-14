@@ -252,6 +252,14 @@ for(const width of widths){
     await page.evaluate(()=>showFavorites());await page.waitForTimeout(100);await audit('favoritos');
     await page.goto(root+'/diccionario/#term=operating-leases');await page.waitForTimeout(400);await audit('termino');
    }
+   if(route==='/calculadoras/'){
+    const catalog=await page.locator('.ai-catalog-grid .ai-catalog-card').evaluateAll(es=>es.map(e=>({href:e.getAttribute('href'),name:e.querySelector('h2').textContent,fit:e.scrollWidth<=e.clientWidth+2,cta:e.querySelector('.ai-catalog-card-bottom strong').getBoundingClientRect().height>=44,oneLink:!e.querySelector('a'),icon:e.querySelector('svg')?.getAttribute('aria-hidden')==='true'})));
+    const expected=['roic','ebitda','posicion-financiera','beneficio-neto','cagr','working-capital'].map(s=>'/calculadoras/'+s+'/');
+    const destinations=await Promise.all(expected.map(async href=>(await context.request.get(root+href)).status()===200));
+    const note=await page.locator('.ai-catalog-method').innerText();
+    const c01={route,width,block:'C01',count:catalog.length===6,order:JSON.stringify(catalog.map(x=>x.href))===JSON.stringify(expected),cards:catalog.every(x=>x.name&&x.fit&&x.cta&&x.oneLink&&x.icon),destinations:destinations.every(Boolean),method:note.includes('CSV')&&note.includes('SEC')&&note.includes('pruebas'),noDemoLink:await page.locator('.ai-catalog-intro a[href="/cuenta/"]').count()===0,roic:!(await page.locator('.ai-catalog-card').first().innerText()).includes('descontar el efectivo')};
+    report.functional.push(c01);if(Object.entries(c01).filter(([k])=>!['route','width','block'].includes(k)).some(([,v])=>!v))report.issues.push(c01);
+   }
    if(route.startsWith('/calculadoras/')&&route!=='/calculadoras/'){
     const result=page.locator('#resultados .big').first();
     const initial=await result.innerText();
