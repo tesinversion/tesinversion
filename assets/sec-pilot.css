@@ -39,3 +39,5 @@ body .ai-sec-panel button.ai-sec-primary:disabled{border:1px solid var(--ai-bord
 body .ai-sec-panel #secLivePreview:not([hidden]){margin:12px 0;padding:12px;border:1px solid var(--ai-border);border-radius:8px;font-size:13px;overflow-wrap:anywhere}
 body .ai-sec-panel #secLivePreview ul{padding-left:18px;margin:6px 0 0;line-height:1.5}
 body .ai-sec-panel #secReport[hidden],body .ai-sec-panel #secLivePreview[hidden]{display:none!important}
+
+body .ai-sec-panel .ai-sec-report-date{display:block;margin-top:3px;line-height:1.5}
