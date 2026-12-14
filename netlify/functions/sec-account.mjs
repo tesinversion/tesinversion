@@ -22,7 +22,7 @@ export function createHandler({env=process.env,fetcher=(...a)=>globalThis.fetch(
   if(token.length>8192||!/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token))return err('session','Inicia sesión para consultar SEC.',401);
   if(u.search.length>512||new Set(u.searchParams.keys()).size!==[...u.searchParams.keys()].length)return err('input','Consulta inválida.',400);
   const p=Object.fromEntries(u.searchParams);
-  const allowed={status:['action'],search:['action','q'],reports:['action','cik'],import:['action','cik','accession','calculator','startAccession']};
+  const allowed={status:['action'],search:['action','q'],catalog:['action'],reports:['action','cik'],import:['action','cik','accession','calculator','startAccession']};
   if(!Object.hasOwn(allowed,p.action)||Object.keys(p).some(k=>!allowed[p.action].includes(k)))return err('input','Consulta no disponible en el piloto.',400);
   // Verify with the actual Auth server, not browser session data or unverified JWT claims.
   let user;
