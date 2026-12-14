@@ -41,3 +41,13 @@ body .ai-sec-panel #secLivePreview ul{padding-left:18px;margin:6px 0 0;line-heig
 body .ai-sec-panel #secReport[hidden],body .ai-sec-panel #secLivePreview[hidden]{display:none!important}
 
 body .ai-sec-panel .ai-sec-report-date{display:block;margin-top:3px;line-height:1.5}
+
+/* Single search field; list is anchored below the input, never a second selector. */
+body .ai-sec-panel .ai-sec-autocomplete{display:block;position:relative;min-width:0}
+body .ai-sec-panel .ai-sec-autocomplete input{width:100%;min-width:0}
+body .ai-sec-panel .ai-sec-suggestions[hidden]{display:none!important}
+body .ai-sec-panel .ai-sec-suggestions{position:absolute;top:calc(100% + 5px);left:0;right:0;z-index:20;max-height:260px;overflow:auto;overscroll-behavior:contain;list-style:none;margin:0;padding:4px;border:1px solid var(--ai-border);border-radius:10px;background:var(--ai-paper);box-shadow:0 6px 20px rgba(21,35,31,.10)}
+body .ai-sec-panel .ai-sec-suggestions li{display:flex;align-items:baseline;gap:10px;padding:11px 10px;min-height:44px;border-radius:6px;cursor:pointer;line-height:1.4;box-sizing:border-box;color:var(--ai-ink);overflow-wrap:anywhere}
+body .ai-sec-panel .ai-sec-suggestions li strong{flex:0 0 auto;font-size:13px;color:#286b58}
+body .ai-sec-panel .ai-sec-suggestions li span{font-size:13px;min-width:0}
+body .ai-sec-panel .ai-sec-suggestions li:hover,body .ai-sec-panel .ai-sec-suggestions li[aria-selected="true"]{background:#e4f0eb;color:#173e32}
