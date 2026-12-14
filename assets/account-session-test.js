@@ -37,7 +37,7 @@ async function preferencesRun(save){
 function clearUI(){preferencesReset();signedIn=false;email='';$('email').value='';$('otp').value='';$('test-consent').checked=false;$('verified-user').textContent='';$('session-status').textContent='';show('access');loadCaptcha();sync();}
 function show(section){for(const id of ['access','verify','success'])$(id).hidden=id!==section;$(section).querySelector('h1').focus();}
 function setChallenge(message, retry=false){$('challenge-status').textContent=message;$('retry').hidden=!retry;}
-function sync(){const remain=Math.max(0,Math.ceil((nextSend-Date.now())/1000));$('send').disabled=!allowed||!client||busy||signedIn||!captcha||!$('test-consent').checked||!$('email').validity.valid||remain>0;$('send').textContent=remain?'Solicitar otro código en '+remain+' s':'Enviar código';if(timer)clearTimeout(timer);if(remain)timer=setTimeout(sync,1000);}
+function sync(){const remain=Math.max(0,Math.ceil((nextSend-Date.now())/1000));$('send').disabled=!allowed||!client||busy||signedIn||!captcha||!$('test-consent').checked||!$('email').validity.valid||remain>0;$('send').textContent=remain?'Solicitar otro código en '+remain+' s':'Enviar código';if($('resend-code')){$('resend-code').disabled=busy||signedIn||remain>0;$('resend-code').textContent=remain?'Solicitar otro código en '+remain+' s':'Solicitar otro código';}if(timer)clearTimeout(timer);if(remain)timer=setTimeout(sync,1000);}
 function invalidate(){captcha=null;sync();}
 function render(){
   invalidate();
@@ -77,23 +77,24 @@ $('request-form').addEventListener('submit',async e=>{
  const submitted=$('email').value.trim();
  try{
   const {error}=await client.auth.signInWithOtp({email:submitted,options:{shouldCreateUser:false,captchaToken:proof}});if(error)throw error;
-  email=submitted;$('recipient').textContent=compact?'Revisa tu correo, incluida la carpeta de spam.':'Si la solicitud se procesa correctamente, recibirás el código en '+email+'. Revisa también correo no deseado.';$('otp').value='';$('verify-error').textContent='';show('verify');$('otp').focus();
+  email=submitted;$('recipient').textContent=compact?'Si la solicitud se procesa correctamente, recibirás un código de acceso. Revisa tu correo, incluida la carpeta de spam.':'Si la solicitud se procesa correctamente, recibirás el código en '+email+'. Revisa también correo no deseado.';$('otp').value='';$('verify-error').textContent='';if($('resend-status'))$('resend-status').textContent='Si no recibes el código o ha caducado, puedes solicitar otro.';show('verify');$('otp').focus();
  }catch(e){$('request-error').textContent=explain(e);render();}
  finally{busy=false;sync();}
 });
 $('otp').addEventListener('input',()=>{$('otp').value=$('otp').value.replace(/[^0-9]/g,'').slice(0,6);$('verify-error').textContent='';});
 $('verify-form').addEventListener('submit',async e=>{
  e.preventDefault();if(!allowed||!client||busy||signedIn||!email||!/^[0-9]{6}$/.test($('otp').value))return;
- busy=true;$('verify-button').disabled=true;$('back').disabled=true;$('verify-error').textContent='';
+ busy=true;sync();$('verify-button').disabled=true;$('back').disabled=true;$('verify-error').textContent='';
  try{
   const {data,error}=await client.auth.verifyOtp({email,token:$('otp').value,type:'email'});$('otp').value='';if(error)throw error;if(!data.session)throw new Error('no session');
   const check=await client.auth.getUser();if(check.error)throw check.error;
   if(String(check.data.user?.email).toLowerCase()!==email.toLowerCase())throw new Error('account mismatch');
   displayUser(check.data.user,'Sesión iniciada y confirmada por Supabase.');
  }catch(e){try{await client.auth.signOut({scope:'local'});}catch{}signedIn=false;$('verify-error').textContent=explain(e,true);}
- finally{busy=false;$('verify-button').disabled=false;$('back').disabled=false;}
+ finally{busy=false;$('verify-button').disabled=false;$('back').disabled=false;sync();}
 });
-$('back').addEventListener('click',()=>{if(busy)return;$('otp').value='';$('verify-error').textContent='';show('access');render();});
+$('back').addEventListener('click',()=>{if(busy)return;$('otp').value='';$('verify-error').textContent='';show('access');render();$('email').focus();});
+$('resend-code')?.addEventListener('click',()=>{if(busy||signedIn||Date.now()<nextSend)return;$('otp').value='';$('verify-error').textContent='';$('request-error').textContent='';$('email').value=email;show('access');render();sync();$('email').focus();});
 $('logout').addEventListener('click',async()=>{
  if(busy||preferenceBusy||!signedIn||!client)return;busy=true;$('logout').disabled=true;$('refresh').disabled=true;$('logout-error').textContent='';
  try{const {error}=await client.auth.signOut({scope:'local'});if(error)throw error;clearUI();}
