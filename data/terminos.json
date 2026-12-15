@@ -866,7 +866,7 @@
       "Cash neto"
     ],
     "cat": "capital",
-    "formula": "Caja neta = Caja total − Deuda financiera total (si la caja supera la deuda)",
+    "formula": null,
     "definition": "La caja neta se da cuando la caja total de una empresa (efectivo, equivalentes e inversiones líquidas a corto plazo) supera su deuda financiera total. Es, en esencia, lo opuesto a la deuda neta. Una empresa con caja neta tiene más dinero disponible del que debe, lo que indica una posición financiera sólida. Esto le da flexibilidad para invertir, hacer adquisiciones, pagar dividendos, recomprar acciones o afrontar periodos económicos difíciles. Desde el punto de vista de valoración, la caja neta también es relevante, ya que reduce el costo real que un inversor paga por el negocio operativo.",
     "example": "Una empresa tiene $500 en efectivo y $200 en deuda. Su caja neta es $300."
   },
