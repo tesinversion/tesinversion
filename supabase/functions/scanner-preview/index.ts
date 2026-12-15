@@ -1,404 +1,12 @@
 // @ts-nocheck
-// GENERATED: node scripts/build-scanner-edge.cjs. Do not edit directly.
-const __modules=Object.create(null);
-__modules["./financial-labels.cjs"]=(function(){const module={exports:{}};const require=id=>{if(!Object.hasOwn(__modules,id))throw Error('Unexpected dependency '+id);return __modules[id];};
-'use strict';
-// Editorial recognition catalog: these labels and candidate tags are NOT an import allowlist.
-// Partial or mixed concepts (debt, cash, trade balances, financial result) require reconciliation.
-const LABELS=Object.freeze({
-  "revenue": [
-    [
-      "Total net revenue",
-      "Net revenues",
-      "Sales",
-      "Turnover",
-      "Total sales",
-      "Ingresos",
-      "Ingresos totales",
-      "Ventas",
-      "Ventas netas",
-      "Importe neto de la cifra de negocios",
-      "Cifra de negocios"
-    ],
-    [
-      "ifrs-full:Revenue"
-    ]
-  ],
-  "ebit": [
-    [
-      "Operating result",
-      "Operating earnings",
-      "Profit loss from operating activities",
-      "Resultado de explotación",
-      "Resultado operativo",
-      "Beneficio operativo",
-      "Beneficio de explotación",
-      "Utilidad operativa",
-      "Ganancia operativa"
-    ],
-    [
-      "ifrs-full:ProfitLossFromOperatingActivities"
-    ]
-  ],
-  "da": [
-    [
-      "Depreciation and amortisation",
-      "Depreciation depletion and amortization",
-      "D&A",
-      "Depreciación y amortización",
-      "Amortización y depreciación",
-      "Dotación a la amortización"
-    ],
-    [
-      "us-gaap:DepreciationAndAmortization",
-      "ifrs-full:DepreciationAndAmortisationExpense"
-    ]
-  ],
-  "equity": [
-    [
-      "Total stockholders equity",
-      "Equity attributable to owners of the parent",
-      "Patrimonio neto atribuible a la dominante",
-      "Patrimonio atribuible a los propietarios de la controladora",
-      "Fondos propios",
-      "Capital contable"
-    ],
-    [
-      "ifrs-full:EquityAttributableToOwnersOfParent"
-    ]
-  ],
-  "marketable": [
-    [
-      "Short-term investments",
-      "Current investments",
-      "Inversiones financieras temporales",
-      "Inversiones financieras a corto plazo",
-      "Valores negociables a corto plazo",
-      "Activos financieros corrientes"
-    ],
-    [
-      "us-gaap:ShortTermInvestments",
-      "ifrs-full:CurrentFinancialAssets"
-    ]
-  ],
-  "debtCP": [
-    [
-      "Short-term debt",
-      "Current debt",
-      "Current borrowings",
-      "Short-term borrowings",
-      "Current portion of long-term debt",
-      "Commercial paper",
-      "Deuda financiera corriente",
-      "Deuda financiera a corto plazo",
-      "Deudas con entidades de crédito a corto plazo",
-      "Préstamos a corto plazo",
-      "Vencimientos corrientes de deuda a largo plazo"
-    ],
-    [
-      "us-gaap:DebtCurrent",
-      "us-gaap:ShortTermBorrowings",
-      "us-gaap:LongTermDebtCurrent",
-      "us-gaap:CommercialPaper",
-      "ifrs-full:CurrentBorrowings"
-    ]
-  ],
-  "debtLP": [
-    [
-      "Long-term debt",
-      "Non-current debt",
-      "Noncurrent borrowings",
-      "Long-term borrowings",
-      "Deuda financiera no corriente",
-      "Deuda financiera a largo plazo",
-      "Deudas con entidades de crédito a largo plazo",
-      "Préstamos a largo plazo",
-      "Bonos a largo plazo"
-    ],
-    [
-      "us-gaap:LongTermDebtNoncurrent",
-      "ifrs-full:NoncurrentBorrowings"
-    ]
-  ],
-  "positionDebtCP": [
-    [
-      "Short-term debt",
-      "Current debt",
-      "Current borrowings",
-      "Short-term borrowings",
-      "Current portion of long-term debt",
-      "Commercial paper",
-      "Current finance lease liabilities",
-      "Deuda financiera corriente",
-      "Deuda financiera a corto plazo",
-      "Deudas con entidades de crédito a corto plazo",
-      "Préstamos a corto plazo",
-      "Arrendamientos financieros corrientes"
-    ],
-    [
-      "us-gaap:DebtCurrent",
-      "us-gaap:ShortTermBorrowings",
-      "us-gaap:LongTermDebtCurrent",
-      "us-gaap:CommercialPaper",
-      "us-gaap:FinanceLeaseLiabilityCurrent",
-      "ifrs-full:CurrentBorrowings"
-    ]
-  ],
-  "positionDebtLP": [
-    [
-      "Long-term debt",
-      "Non-current debt",
-      "Noncurrent borrowings",
-      "Long-term borrowings",
-      "Noncurrent finance lease liabilities",
-      "Deuda financiera no corriente",
-      "Deuda financiera a largo plazo",
-      "Deudas con entidades de crédito a largo plazo",
-      "Préstamos a largo plazo",
-      "Arrendamientos financieros no corrientes"
-    ],
-    [
-      "us-gaap:LongTermDebtNoncurrent",
-      "us-gaap:FinanceLeaseLiabilityNoncurrent",
-      "ifrs-full:NoncurrentBorrowings"
-    ]
-  ],
-  "taxRate": [
-    [
-      "Effective tax rate",
-      "Effective income tax rate",
-      "Tasa impositiva efectiva",
-      "Tipo impositivo efectivo",
-      "Tasa efectiva de impuestos"
-    ],
-    [
-      "us-gaap:EffectiveIncomeTaxRateContinuingOperations"
-    ]
-  ],
-  "netIncome": [
-    [
-      "Net profit attributable to owners of the parent",
-      "Profit attributable to owners of parent",
-      "Beneficio neto atribuible a la dominante",
-      "Resultado atribuido a la sociedad dominante",
-      "Resultado atribuible a los propietarios de la controladora"
-    ],
-    [
-      "ifrs-full:ProfitLossAttributableToOwnersOfParent"
-    ]
-  ],
-  "consolidatedNet": [
-    [
-      "Net income",
-      "Net profit",
-      "Profit for the year",
-      "Profit loss for the period",
-      "Consolidated net income",
-      "Net income including noncontrolling interests",
-      "Beneficio neto consolidado",
-      "Resultado neto consolidado",
-      "Resultado neto del ejercicio",
-      "Resultado del ejercicio",
-      "Utilidad neta consolidada",
-      "Ganancia neta consolidada"
-    ],
-    [
-      "us-gaap:NetIncomeLoss",
-      "ifrs-full:ProfitLoss"
-    ]
-  ],
-  "grossProfit": [
-    [
-      "Gross income",
-      "Gross margin amount",
-      "Beneficio bruto",
-      "Resultado bruto",
-      "Margen bruto",
-      "Utilidad bruta"
-    ],
-    [
-      "ifrs-full:GrossProfit"
-    ]
-  ],
-  "cost": [
-    [
-      "Cost of goods sold",
-      "Cost of sales",
-      "Cost of revenue",
-      "Costo de ventas",
-      "Coste de ventas",
-      "Costo de los ingresos",
-      "Aprovisionamientos"
-    ],
-    [
-      "ifrs-full:CostOfSales"
-    ]
-  ],
-  "cashFlow": [
-    [
-      "Cash generated from operating activities",
-      "Net cash from operating activities",
-      "Flujos de efectivo de las actividades de explotación",
-      "Flujos de efectivo de actividades operativas",
-      "Flujo de caja operativo",
-      "Caja generada por las operaciones"
-    ],
-    [
-      "ifrs-full:CashFlowsFromUsedInOperatingActivities"
-    ]
-  ],
-  "cash": [
-    [
-      "Cash and cash equivalents",
-      "Cash equivalents",
-      "Efectivo y equivalentes",
-      "Efectivo y otros activos líquidos equivalentes",
-      "Efectivo y equivalentes al efectivo",
-      "Caja y bancos"
-    ],
-    [
-      "ifrs-full:CashAndCashEquivalents"
-    ]
-  ],
-  "capexPPE": [
-    [
-      "Additions to property plant and equipment",
-      "Purchases of property and equipment",
-      "Adquisiciones de inmovilizado material",
-      "Compras de propiedad planta y equipo",
-      "Inversiones en inmovilizado material"
-    ],
-    [
-      "ifrs-full:PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities"
-    ]
-  ],
-  "capexIntangibles": [
-    [
-      "Acquisition of intangible assets",
-      "Adquisiciones de inmovilizado intangible",
-      "Compras de activos intangibles"
-    ],
-    []
-  ],
-  "dividends": [
-    [
-      "Dividends paid",
-      "Dividendos pagados",
-      "Pago de dividendos"
-    ],
-    []
-  ],
-  "repurchases": [
-    [
-      "Share repurchases",
-      "Stock buybacks",
-      "Recompra de acciones",
-      "Adquisición de acciones propias"
-    ],
-    []
-  ],
-  "pretax": [
-    [
-      "Income before tax",
-      "Profit before tax",
-      "Resultado antes de impuestos",
-      "Beneficio antes de impuestos",
-      "Utilidad antes de impuestos"
-    ],
-    [
-      "ifrs-full:ProfitLossBeforeTax"
-    ]
-  ],
-  "tax": [
-    [
-      "Income taxes",
-      "Tax expense",
-      "Impuesto sobre beneficios",
-      "Impuesto sobre las ganancias",
-      "Gasto por impuesto a las ganancias"
-    ],
-    [
-      "ifrs-full:IncomeTaxExpenseContinuingOperations"
-    ]
-  ],
-  "nonoperating": [
-    [
-      "Nonoperating income expense net",
-      "Other income expense net",
-      "Interest and other income net",
-      "Resultado no operativo neto",
-      "Otros ingresos y gastos netos",
-      "Resultado financiero"
-    ],
-    []
-  ],
-  "discontinued": [
-    [
-      "Income from discontinued operations net of tax",
-      "Profit loss from discontinued operations",
-      "Resultado de operaciones discontinuadas",
-      "Resultado de actividades interrumpidas",
-      "Resultado de operaciones interrumpidas"
-    ],
-    [
-      "ifrs-full:ProfitLossFromDiscontinuedOperations"
-    ]
-  ],
-  "inventory": [
-    [
-      "Inventory",
-      "Inventories",
-      "Inventories net",
-      "Existencias",
-      "Inventarios",
-      "Inventarios netos"
-    ],
-    [
-      "ifrs-full:Inventories"
-    ]
-  ],
-  "receivables": [
-    [
-      "Trade receivables",
-      "Accounts receivable",
-      "Trade accounts receivable",
-      "Clientes",
-      "Deudores comerciales",
-      "Cuentas por cobrar comerciales",
-      "Deudores"
-    ],
-    [
-      "ifrs-full:TradeAndOtherCurrentReceivables"
-    ]
-  ],
-  "payables": [
-    [
-      "Trade payables",
-      "Accounts payable",
-      "Proveedores",
-      "Acreedores comerciales",
-      "Cuentas por pagar comerciales",
-      "Acreedores"
-    ],
-    [
-      "ifrs-full:TradeAndOtherCurrentPayables"
-    ]
-  ]
-});
-const normalizeLabel=s=>String(s??'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-function enrichConcept(key,spec){const entry=LABELS[key]||[[],[]];return Object.freeze({...spec,labels:Object.freeze([...new Set([...(spec.labels||[]),...entry[0]])]),reviewTags:Object.freeze(entry[1])});}
-function recognizeLabel(label){const n=normalizeLabel(label);if(!n)return [];return Object.entries(LABELS).filter(([,entry])=>entry[0].some(s=>normalizeLabel(s)===n)).map(([key])=>key);}
-module.exports={LABELS,normalizeLabel,enrichConcept,recognizeLabel};
-return module.exports;})();
-__modules["./sec-facts.cjs"]=(function(){const module={exports:{}};const require=id=>{if(!Object.hasOwn(__modules,id))throw Error('Unexpected dependency '+id);return __modules[id];};
+// Generated from shared SEC modules at 9c36a415a56ac6a18f26612292949ba9f0a93968; regenerate when definitions change.
 /* SEC FY pilot: pure selection layer, no network, no writes to user inputs. */
-'use strict';
-const {normalizeLabel,enrichConcept}=require('./financial-labels.cjs');
+
 // Canonical accounting concepts shared by the calculator and scanner.
 const duration=(tags,labels,nonnegative=false)=>Object.freeze({tags:Object.freeze(tags),labels:Object.freeze(labels),kind:'duration',nonnegative});
 const instant=(tags,labels,nonnegative=false)=>Object.freeze({tags:Object.freeze(tags),labels:Object.freeze(labels),kind:'instant',nonnegative});
 const manual=reason=>Object.freeze({manual:reason});
-const BASE_CONCEPTS={
+const CONCEPTS=Object.freeze({
  revenue:duration(['RevenueFromContractWithCustomerExcludingAssessedTax','Revenues','SalesRevenueNet'],['Revenue','Revenues','Net sales','Total revenue','Total revenues'],true),
  ebit:duration(['OperatingIncomeLoss'],['Operating income','Operating profit','Income from operations','Income from operation','Profit from operations','EBIT','Operating income (loss)','Income (loss) from operations']),
  da:duration(['DepreciationDepletionAndAmortization'],['Depreciation and amortization'],true),
@@ -417,29 +25,20 @@ const BASE_CONCEPTS={
  dividends:duration(['PaymentsOfDividendsCommonStock'],['Common stock dividends paid'],true),
  repurchases:duration(['PaymentsForRepurchaseOfCommonStock'],['Repurchases of common stock'],true),
  pretax:duration(['IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest'],['Income before income taxes']),
- tax:duration(['IncomeTaxExpenseBenefit'],['Income tax expense','Provision for income taxes']),
- consolidatedNet:duration(['ProfitLoss'],['Consolidated profit loss']),
- positionDebtCP:manual('Conciliar deuda financiera corriente y arrendamientos financieros sin duplicar.'),
- positionDebtLP:manual('Conciliar deuda financiera no corriente y arrendamientos financieros sin duplicar.'),
- nonoperating:duration(['NonoperatingIncomeExpense'],['Nonoperating income expense']),
- discontinued:duration(['IncomeLossFromDiscontinuedOperationsNetOfTax'],['Income loss from discontinued operations net of tax']),
- inventory:instant(['InventoryNet'],['Inventories net'],true),
- receivables:instant(['AccountsReceivableNetCurrent'],['Trade accounts receivable net current'],true),
- payables:instant(['AccountsPayableCurrent'],['Accounts payable current'],true)
-};
-const CONCEPTS=Object.freeze(Object.fromEntries(Object.entries(BASE_CONCEPTS).map(([key,spec])=>[key,enrichConcept(key,spec)])));
+ tax:duration(['IncomeTaxExpenseBenefit'],['Income tax expense','Provision for income taxes'])
+});
 const MAP=Object.freeze({
  ebitda:{revenue:CONCEPTS.revenue,ebit:CONCEPTS.ebit,da:CONCEPTS.da},
  roic:{ebit:CONCEPTS.ebit,equity:CONCEPTS.equity,short:CONCEPTS.debtCP,long:CONCEPTS.debtLP,invest:CONCEPTS.marketable,tax:CONCEPTS.taxRate}
 });
 // Human-readable labels are clues only: never substitute an unapproved concept.
-const normLabel=normalizeLabel;
+const normLabel=s=>String(s??'').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 function labelHints(facts,spec){
- const wanted=new Set((spec.labels||[]).map(normLabel)),reviewTags=new Set(spec.reviewTags||[]),hints=[];
+ const wanted=new Set((spec.labels||[]).map(normLabel)),hints=[];
  for(const [taxonomy,concepts] of Object.entries(facts?.facts||{})){
   for(const [tag,entry] of Object.entries(concepts||{})){
-   if(taxonomy==='us-gaap'&&(spec.tags||[]).includes(tag))continue;
-   if(reviewTags.has(taxonomy+':'+tag)||wanted.has(normLabel(entry?.label)))hints.push({taxonomy,tag,label:String(entry?.label||tag).slice(0,160)});
+   if(taxonomy==='us-gaap'&&spec.tags.includes(tag))continue;
+   if(wanted.has(normLabel(entry?.label)))hints.push({taxonomy,tag,label:String(entry.label).slice(0,160)});
    if(hints.length>=5)return hints;
   }
  }
@@ -463,39 +62,20 @@ function chooseReport(submissions,accession){
  if(!/^\d{1,10}$/.test(cik)||!r.document||!/^[A-Za-z0-9_.-]+\.htm[l]?$/.test(r.document))throw Error('Identidad o documento no válido.');
  return {...r,cik,url:'https://www.sec.gov/Archives/edgar/data/'+cik+'/'+r.accession.replace(/-/g,'')+'/'+r.document,amendments:all.filter(x=>x.end===r.end&&x.form==='10-K/A').map(x=>x.accession)};
 }
-// Consolidated net income is NOT generally equivalent to parent-only NetIncomeLoss.
-// Fallback is limited to an explicit zero NCI observation or one reviewed original filing.
-// Meta FY2025 statement of income p.89 reports 60,458 USD M as consolidated Net income,
-// and its official XBRL instance tags the identical fact NetIncomeLoss. Pin all coordinates.
-function consolidatedFallback(facts,report){
- const parent=selectField(facts,report,CONCEPTS.netIncome);
- if(parent.state!=='imported')return null;
- const nciSpec={tags:['NetIncomeLossAttributableToNoncontrollingInterest'],kind:'duration'};
- const nci=selectField(facts,report,nciSpec);
- if(nci.state==='imported'&&nci.value===0&&nci.start===parent.start)return {...parent,reconciliation:'Resultado atribuible a participaciones no controladoras explícitamente igual a cero.'};
- // A conflicting or ambiguous NCI observation must never be overridden.
- if(nci.state==='imported'||nci.candidates?.length)return null;
- const verified=report.cik==='1326801'&&report.accession==='0001628280-26-003942'&&report.end==='2025-12-31'&&parent.start==='2025-01-01'&&parent.value===60458;
- if(verified)return {...parent,reconciliation:'Importe consolidado verificado en el estado de resultados del 10-K, p. 89; etiqueta NetIncomeLoss.'};
- return null;
-}
 function selectField(facts,report,spec){
- if(spec.manual)return {...issue(spec.manual),hints:labelHints(facts,spec)};
+ if(spec.manual)return issue(spec.manual);
  const candidates=[];
  for(const tag of spec.tags){
   const rows=facts?.facts?.['us-gaap']?.[tag]?.units?.USD;
   if(!Array.isArray(rows))continue;
   for(const f of rows){
-   if(!f||typeof f!=='object'||f.accn!==report.accession||f.form!=='10-K'||f.end!==report.end||!Number.isFinite(f.val))continue;
-   // If Company Facts supplies filing metadata, it must agree with the selected accession.
-   // Legacy fixtures/observations without filed retain the accession and period checks.
-   if(f.filed!=null&&(!date(f.filed)||f.filed!==report.filed))continue;
+   if(f.accn!==report.accession||f.form!=='10-K'||f.end!==report.end||!Number.isFinite(f.val))continue;
    if(f.segment!=null||f.dimensions!=null||f.scenario!=null)continue;
    if(spec.kind==='instant'?!!f.start:!date(f.start)||dayDiff(f.start,f.end)<350||dayDiff(f.start,f.end)>380)continue;
    candidates.push({tag,value:f.val,start:f.start||null,end:f.end,unit:'USD',accession:f.accn,source:report.url});
   }
  }
- if(!candidates.length){if(spec===CONCEPTS.consolidatedNet&&!report.amendments?.length){const fallback=consolidatedFallback(facts,report);if(fallback)return fallback;}const hints=labelHints(facts,spec);return {...issue(hints.length?'Etiqueta parecida encontrada; concepto no autorizado, revisar informe.':'No se encontró una partida compatible en USD en este 10-K.'),hints};}
+ if(!candidates.length){const hints=labelHints(facts,spec);return {...issue(hints.length?'Etiqueta parecida encontrada; concepto no autorizado, revisar informe.':'No se encontró una partida compatible en USD en este 10-K.'),hints};}
  // A total can differ from a sales-only concept. Accept the total only when
  // an independently reported cost/expense subtotal reconciles with operating income.
  if(spec===CONCEPTS.revenue&&new Set(candidates.map(x=>x.value)).size>1){
@@ -535,51 +115,10 @@ function restoreField(field){
  if(!Number.isFinite(field.original))throw Error('No hay cifra original confirmada.');
  return {...field,value:field.original,state:'imported',reason:null};
 }
-module.exports={CONCEPTS,MAP,reports,chooseReport,selectField,extract,editField,restoreField};
-return module.exports;})();
-__modules["./sec-client.cjs"]=(function(){const module={exports:{}};const require=id=>{if(!Object.hasOwn(__modules,id))throw Error('Unexpected dependency '+id);return __modules[id];};
-'use strict';
-// Read-only EDGAR client for controlled, single-process pilot. Not a public endpoint.
-const USER_AGENT='Arquitectura de la Inversion SEC pilot info@tesinversion.com';
-const BASE='https://data.sec.gov';
-const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-function canonicalCik(v){const s=String(v);if(!/^\d{1,10}$/.test(s)||Number(s)===0)throw Error('CIK inválido');return s.padStart(10,'0');}
-function createClient({fetcher=globalThis.fetch,delay=sleep,timeout=8000,maxBytes=30*1024*1024,beforeRequest=async()=>{},now=Date.now,cacheMaxEntries=8,cacheMaxBytes=32*1024*1024,cacheTtlMs=3600000}={}){
- let queue=Promise.resolve(),blocked=false;
- const cache=new Map();let cacheBytes=0;
- // Bound cached response payload sizes (not total process memory); LRU within this instance.
- if(!Number.isSafeInteger(cacheMaxEntries)||cacheMaxEntries<0||!Number.isSafeInteger(cacheMaxBytes)||cacheMaxBytes<0||!Number.isSafeInteger(cacheTtlMs)||cacheTtlMs<0)throw Error('Invalid cache settings');
- function drop(url){const entry=cache.get(url);if(entry){cacheBytes-=entry.bytes;cache.delete(url);}}
- function prune(t){for(const [url,entry] of cache)if(entry.until<=t)drop(url);}
- function retain(url,value,bytes){const t=now();prune(t);drop(url);if(!cacheMaxEntries||!cacheTtlMs||bytes>cacheMaxBytes)return;while(cache.size&&(cache.size>=cacheMaxEntries||cacheBytes+bytes>cacheMaxBytes))drop(cache.keys().next().value);cache.set(url,{until:t+cacheTtlMs,value,bytes});cacheBytes+=bytes;}
- async function request(url){
-  const xml=url.endsWith('_htm.xml')||url.endsWith('_html.xml');
-  if(blocked)throw Error('SEC limitó el acceso; detener consultas.');
-  prune(now());
-  const existing=cache.get(url);if(existing){cache.delete(url);cache.set(url,existing);return existing.value;}
-  await delay(1000); // sequential pilot; no retries on rejection
-  await beforeRequest();
-  const response=await fetcher(url,{headers:{'User-Agent':USER_AGENT,'Accept':xml?'application/xml,text/xml':'application/json'},redirect:'error',signal:AbortSignal.timeout(timeout)});
-  if(response.status===403||response.status===429){blocked=true;throw Error('SEC HTTP '+response.status+'; detener consultas.');}
-  if(!response.ok)throw Error('SEC HTTP '+response.status);
-  if(!(xml?/(?:xml|text\/plain|application\/octet-stream)/i:/application\/json/i).test(response.headers.get('content-type')||''))throw Error('Tipo de respuesta incorrecto');
-  if(Number(response.headers.get('content-length')||0)>maxBytes)throw Error('Respuesta demasiado grande');
-  if(!response.body)throw Error('Respuesta vacía');
-  const reader=response.body.getReader(),chunks=[];let size=0;
-  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>Math.min(maxBytes,xml?8e6:maxBytes))throw Error('Respuesta demasiado grande');chunks.push(value);}}
-  catch(e){await reader.cancel().catch(()=>{});throw e;}finally{reader.releaseLock();}
-  const bytes=new Uint8Array(size);let pos=0;for(const chunk of chunks){bytes.set(chunk,pos);pos+=chunk.byteLength;}const decoded=new TextDecoder().decode(bytes);const data=xml?decoded:JSON.parse(decoded);
-  retain(url,data,size);return data;
- }
- function get(url){const result=queue.then(()=>request(url));queue=result.catch(()=>{});return result;}
- return {instance:report=>{const url=report?.url;if(typeof url!=='string'||!/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/\d+\/\d{18}\/[A-Za-z0-9_.-]+\.htm[l]?$/.test(url))throw Error('Invalid source');return get(url.replace(/\.(htm[l]?)$/,'_$1.xml'));},tickers:()=>get('https://www.sec.gov/files/company_tickers.json'),submissions:cik=>get(BASE+'/submissions/CIK'+canonicalCik(cik)+'.json'),facts:cik=>get(BASE+'/api/xbrl/companyfacts/CIK'+canonicalCik(cik)+'.json')};
-}
-module.exports={canonicalCik,createClient};
-return module.exports;})();
-__modules["./scanner-annual.cjs"]=(function(){const module={exports:{}};const require=id=>{if(!Object.hasOwn(__modules,id))throw Error('Unexpected dependency '+id);return __modules[id];};
-'use strict';
+
+
+
 // Pure annual normalization, shared across issuers; no I/O or FCF formula.
-const {reports,chooseReport,selectField,CONCEPTS}=require('./sec-facts.cjs');
 const FIELDS=Object.freeze(Object.fromEntries(['revenue','ebit','netIncome','grossProfit','cost','cashFlow','cash','equity','marketable','capexPPE','capexIntangibles','dividends','repurchases','pretax','tax','debtCP','debtLP'].map(k=>[k,CONCEPTS[k]])));
 const review=reason=>({state:'review',value:null,reason});
 const valid=f=>f?.state==='imported'&&Number.isFinite(f.value);
@@ -594,10 +133,10 @@ function buildAnnual(sub,facts){
  const all=reports(sub).filter(x=>x.form==='10-K');
  // The SEC's recent submissions may contain only three annual reports. Use
  // comparative annual facts in the available original filings, never quarters.
- const originals=all.flatMap(r=>{try{return [chooseReport(sub,r.accession)];}catch{return [];}}),known=new Set(originals.map(r=>r.accession));
+ const originals=all.map(r=>chooseReport(sub,r.accession)),known=new Set(originals.map(r=>r.accession));
  const datesFromFacts=new Set();
- for(const tag of FIELDS.ebit.tags)for(const f of Array.isArray(facts?.facts?.['us-gaap']?.[tag]?.units?.USD)?facts.facts['us-gaap'][tag].units.USD:[]){
-  if(f&&typeof f==='object'&&f.form==='10-K'&&known.has(f.accn)&&dateAnnual(f.start,f.end)&&f.end<=originals[0]?.end)datesFromFacts.add(f.end);
+ for(const tag of FIELDS.ebit.tags)for(const f of facts?.facts?.['us-gaap']?.[tag]?.units?.USD||[]){
+  if(f.form==='10-K'&&known.has(f.accn)&&dateAnnual(f.start,f.end)&&f.end<=originals[0]?.end)datesFromFacts.add(f.end);
  }
  const ends=[...new Set([...all.map(r=>r.end),...datesFromFacts])].sort((a,b)=>b.localeCompare(a)).slice(0,5);
  for(const end of ends){
@@ -633,9 +172,42 @@ function buildAnnual(sub,facts){
  else out.metrics.cagr=review('Se requieren cinco cierres fiscales consecutivos.');
  return out;
 }
-module.exports={FIELDS,buildAnnual};
-return module.exports;})();
-__modules["./scanner-segments.cjs"]=(function(){const module={exports:{}};const require=id=>{if(!Object.hasOwn(__modules,id))throw Error('Unexpected dependency '+id);return __modules[id];};
+
+
+
+// Read-only EDGAR client for controlled, single-process pilot. Not a public endpoint.
+const USER_AGENT='Arquitectura de la Inversion SEC pilot info@tesinversion.com';
+const BASE='https://data.sec.gov';
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function canonicalCik(v){const s=String(v);if(!/^\d{1,10}$/.test(s)||Number(s)===0)throw Error('CIK inválido');return s.padStart(10,'0');}
+function createClient({fetcher=globalThis.fetch,delay=sleep,timeout=8000,maxBytes=30*1024*1024,beforeRequest=async()=>{}}={}){
+ let queue=Promise.resolve(),blocked=false;
+ const cache=new Map();
+ async function request(url){
+  const xml=url.endsWith('_htm.xml')||url.endsWith('_html.xml');
+  if(blocked)throw Error('SEC limitó el acceso; detener consultas.');
+  const existing=cache.get(url);if(existing&&existing.until>Date.now())return existing.value;
+  await delay(1000); // sequential pilot; no retries on rejection
+  await beforeRequest();
+  const response=await fetcher(url,{headers:{'User-Agent':USER_AGENT,'Accept':xml?'application/xml,text/xml':'application/json'},redirect:'error',signal:AbortSignal.timeout(timeout)});
+  if(response.status===403||response.status===429){blocked=true;throw Error('SEC HTTP '+response.status+'; detener consultas.');}
+  if(!response.ok)throw Error('SEC HTTP '+response.status);
+  if(!(xml?/(?:xml|text\/plain|application\/octet-stream)/i:/application\/json/i).test(response.headers.get('content-type')||''))throw Error('Tipo de respuesta incorrecto');
+  if(Number(response.headers.get('content-length')||0)>maxBytes)throw Error('Respuesta demasiado grande');
+  if(!response.body)throw Error('Respuesta vacía');
+  const reader=response.body.getReader(),chunks=[];let size=0;
+  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>Math.min(maxBytes,xml?8e6:maxBytes))throw Error('Respuesta demasiado grande');chunks.push(value);}}
+  catch(e){await reader.cancel().catch(()=>{});throw e;}finally{reader.releaseLock();}
+  const bytes=new Uint8Array(size);let pos=0;for(const chunk of chunks){bytes.set(chunk,pos);pos+=chunk.length;}const decoded=new TextDecoder().decode(bytes);const data=xml?decoded:JSON.parse(decoded);
+  if(cache.size>=8)cache.delete(cache.keys().next().value);
+  cache.set(url,{until:Date.now()+3600000,value:data});return data;
+ }
+ function get(url){const result=queue.then(()=>request(url));queue=result.catch(()=>{});return result;}
+ return {instance:report=>{const url=report?.url;if(typeof url!=='string'||!/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/\d+\/\d{18}\/[A-Za-z0-9_.-]+\.htm[l]?$/.test(url))throw Error('Invalid source');return get(url.replace(/\.(htm[l]?)$/,'_$1.xml'));},tickers:()=>get('https://www.sec.gov/files/company_tickers.json'),submissions:cik=>get(BASE+'/submissions/CIK'+canonicalCik(cik)+'.json'),facts:cik=>get(BASE+'/api/xbrl/companyfacts/CIK'+canonicalCik(cik)+'.json')};
+}
+
+
+
 // Conservative extraction from the SEC's extracted XML instance (not Company Facts).
 // Only a single standardized axis, exact reporting context, consolidated reconciliation.
 function extractSegments(xml,report,total){
@@ -676,14 +248,6 @@ function extractSegments(xml,report,total){
  return {...empty,reason:null,axis:g.axis,axisLabel:g.axis==='StatementBusinessSegmentsAxis'?'por segmento de negocio':g.axis==='ProductOrServiceAxis'?'por producto o servicio':'geográfico',items:[...g.members].map(([member,value])=>({label:label(member),member,value})).sort((a,b)=>b.value-a.value)};
 }
 
-module.exports={extractSegments};
-return module.exports;})();
-__modules["./sec-service.cjs"]=(function(){const module={exports:{}};const require=id=>{if(!Object.hasOwn(__modules,id))throw Error('Unexpected dependency '+id);return __modules[id];};
-'use strict';
-const {canonicalCik}=require('./sec-client.cjs');
-const {reports,extract,chooseReport}=require('./sec-facts.cjs');
-const {buildAnnual}=require('./scanner-annual.cjs');
-const {extractSegments}=require('./scanner-segments.cjs');
 class InputError extends Error{}
 const normalize=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
 function searchCatalog(raw,query){
@@ -718,11 +282,8 @@ function createService(client){
   return result;
  };
 }
-module.exports={InputError,searchCatalog,createService};
-return module.exports;})();
-const {createClient}=__modules['./sec-client.cjs'];
-const {createService,InputError}=__modules['./sec-service.cjs'];
-const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+
+
 const ORIGIN='https://deploy-preview-7--fabulous-tulumba-30323b.netlify.app';
 const API=Deno.env.get('SUPABASE_URL'),PUBLIC=Deno.env.get('SUPABASE_ANON_KEY'),SERVER=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 const cors={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info','Vary':'Origin','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
