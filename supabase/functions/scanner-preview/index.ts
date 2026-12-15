@@ -504,10 +504,16 @@ function debtField(facts,report,spec){
   if(checks.every(([x,n])=>!conflict(x)&&(!ok(x)||exact(x.value,n))))return result(spec.debt==='current'?2248:3914,'10-K:balance-nota-4','Verificado en balance y nota de deuda del 10-K FY2026; sin arrendamientos.');
   return pending('Las cifras XBRL contradicen el informe revisado.');
  }
- if(spec.debt==='noncurrent')return ok(long)?long:pending('Verificar deuda financiera LP sin arrendamientos.');
+ if(spec.debt==='noncurrent')return ok(long)?long:{...pending('Verificar deuda financiera LP sin arrendamientos.'),...(!conflict(long)?{provisionalValue:0,provisionalReason:'No se confirmó una partida de deuda LP separada.'}:{})};
  if([short,current,paper].some(conflict))return pending('Componentes de deuda CP contradictorios.');
  // Never assume missing components are zero or add commercial paper twice.
- if(!ok(short)||!ok(current)||ok(paper)&&paper.value>short.value)return reconcileCurrentDebt(facts,report,short,current,paper)||pending('Conciliar préstamos CP y vencimientos corrientes de deuda LP.');
+ if(!ok(short)||!ok(current)||ok(paper)&&paper.value>short.value){
+ const reconciled=reconcileCurrentDebt(facts,report,short,current,paper);if(reconciled)return reconciled;
+ const broad=read('DebtCurrent');
+ const partial=(ok(short)?short.value:ok(paper)?paper.value:0)+(ok(current)?current.value:0);
+ const unambiguous=!conflict(broad)&&!ok(broad)&&!(ok(short)&&ok(paper)&&paper.value>short.value);
+ return {...pending('Conciliar préstamos CP y vencimientos corrientes de deuda LP.'),...(unambiguous&&Number.isFinite(partial)?{provisionalValue:partial,provisionalReason:'Suma de componentes identificados; los restantes se suponen 0 únicamente en el escenario de revisión.'}:{})};
+ }
  const value=short.value+current.value;
  if(!Number.isFinite(value))return pending('Importe de deuda inválido.');
  return result(value,'ShortTermBorrowings + LongTermDebtCurrent','Préstamos CP + vencimientos corrientes de deuda LP, sin duplicar papel comercial ni añadir arrendamientos.');
@@ -623,8 +629,7 @@ function buildAnnual(sub,facts){
  if(!/^\d{1,10}$/.test(cik(sub?.cik))||cik(sub.cik)!==cik(facts?.cik))throw Error('Identidad SEC inconsistente.');
  const sic=String(sub.sic??'');
  const out={schema:'scanner-annual-v1',company:{cik:cik(sub.cik),name:sub.name||facts.entityName||'',tickers:sub.tickers||[],sic},currency:'USD',scale:'millones',eligibility:'review',reason:'Clasificación pendiente.',years:[],metrics:{fcf:review('Metodología pendiente.'),roic:review('Conciliar deuda e inversiones.'),score:review('Pilares incompletos.')}};
- if(!/^\d{4}$/.test(sic))return out;
- if(+sic>=6000&&+sic<7000){out.eligibility='excluded';out.reason='Filtro sectorial preliminar: financiero, inmobiliario o holding.';return out;}
+ const sectorRestricted=!/^\d{4}$/.test(sic)||(+sic>=6000&&+sic<7000);
  const all=reports(sub).filter(x=>x.form==='10-K');
  // The SEC's recent submissions may contain only three annual reports. Use
  // comparative annual facts in the available original filings, never quarters.
@@ -657,6 +662,7 @@ function buildAnnual(sub,facts){
  }
  const latest=out.years[0]?.fields||{};
  if(!['revenue','ebit','netIncome'].every(k=>valid(latest[k]))){out.reason='Partidas esenciales pendientes: '+['revenue','ebit','netIncome'].filter(k=>!valid(latest[k])).map(k=>({revenue:'ingresos',ebit:'EBIT',netIncome:'beneficio neto'})[k]+': '+(latest[k]?.reason||'sin dato')).join(' · ');if(!out.years.length)out.reason='No hay un 10-K compatible; 20-F/IFRS pendiente.';return out;}
+ if(sectorRestricted){out.eligibility='excluded';out.reason='Sector financiero, inmobiliario, holding o clasificación pendiente: metodología de pilares no aplicable sin adaptación.';return out;}
  if(!['revenue','ebit','netIncome'].every(k=>latest[k].value>0)){out.eligibility='excluded';out.reason='Último ejercicio sin ingresos, EBIT y beneficio neto positivos.';return out;}
  out.eligibility='eligible';out.reason='Filtro preliminar no financiero y rentable.';
  out.metrics.margin={state:'calculated',value:latest.ebit.value/latest.revenue.value*100,unit:'%'};
@@ -789,7 +795,7 @@ function createService(client){
   if(action==='import'&&(!['roic','ebitda'].includes(params.calculator)||typeof params.accession!=='string'||!/^\d{10}-\d{2}-\d{6}$/.test(params.accession)))throw new InputError('Selecciona calculadora e informe válidos.');
   const sub=await client.submissions(cik);
   if(checkedCik(sub?.cik)!==cik)throw Error('Identidad SEC inconsistente.');
-  if(action==='scanner'||action==='segments'){const profile=buildAnnual(sub,await client.facts(cik));if(action==='scanner')return profile;const latest=profile.years[0];if(profile.eligibility!=='eligible'||!latest?.report)return {items:[],reason:'Datos principales pendientes'};const total=latest.fields.revenue.value;const reviewed=reviewedSegments(latest.report,total);if(reviewed)return reviewed;return extractSegments(await client.instance(latest.report),latest.report,total);}
+  if(action==='scanner'||action==='segments'){const profile=buildAnnual(sub,await client.facts(cik));if(action==='scanner')return profile;const latest=profile.years[0];if(!latest?.report||latest.fields?.revenue?.state!=='imported'||!(latest.fields.revenue.value>0))return {items:[],reason:'Datos principales pendientes'};const total=latest.fields.revenue.value;const reviewed=reviewedSegments(latest.report,total);if(reviewed)return reviewed;return extractSegments(await client.instance(latest.report),latest.report,total);}
   if(action==='reports')return {cik,name:sub.name,reports:reports(sub).filter(r=>r.form==='10-K').slice(0,20).map(r=>chooseReport(sub,r.accession))};
   try{chooseReport(sub,params.accession)}catch{throw new InputError('El informe no corresponde a la empresa seleccionada.');}
   const facts=await client.facts(cik);
