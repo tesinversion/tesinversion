@@ -22,3 +22,11 @@ const d=extractSegments(sales+fact('SalesRevenueNet','total',1)+'</xbrl>',report
 const e=extractSegments(root+geography+fact('Revenues','e',10)+'</xbrl>',report,total);assert.equal(e.views.length,0);
 assert.equal(extractSegments(sales+'</xbrl>',{...report,cik:'123'},total).views.length,0);
 console.log('Segments: independent bases, explicit fees, conflicts, reviewed filing and wrong entity passed');
+
+// Geography can be declared by the SRT taxonomy; member prefixes are not assumed.
+const srtXml=(root+geography+'</xbrl>').replace('xmlns:cost=', 'xmlns:srt="http://fasb.org/srt/2026" xmlns:cost=').replaceAll('us-gaap:StatementGeographicalAxis','srt:StatementGeographicalAxis');
+assert.equal(extractSegments(srtXml,report,total).views.some(v=>v.axis==='StatementGeographicalAxis'),true);
+// A product subtotal is removed only when its children and services reconcile independently.
+const subtotal=root+context('p','ProductOrServiceAxis','Products')+context('s','ProductOrServiceAxis','Services')+context('a1','ProductOrServiceAxis','Phone')+context('a2','ProductOrServiceAxis','Computer')+fact('Revenues','p',200000)+fact('Revenues','s',103154)+fact('Revenues','a1',150000)+fact('Revenues','a2',50000)+'</xbrl>';
+assert.equal(extractSegments(subtotal,report,total).views[0].items.length,3);
+assert.equal(extractSegments(subtotal.replace('50000000000','50001000000'),report,total).views.length,0);

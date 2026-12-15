@@ -381,7 +381,7 @@ const BASE_CONCEPTS={
  discontinued:duration(['IncomeLossFromDiscontinuedOperationsNetOfTax'],['Income loss from discontinued operations net of tax']),
  inventory:instant(['InventoryNet'],['Inventories net'],true),
  receivables:instant(['AccountsReceivableNetCurrent'],['Trade accounts receivable net current'],true),
- payables:instant(['AccountsPayableCurrent'],['Accounts payable current'],true)
+ payables:instant(['AccountsPayableCurrent','AccountsPayableTradeCurrent'],['Accounts payable current'],true)
 };
 const CONCEPTS=Object.freeze(Object.fromEntries(Object.entries(BASE_CONCEPTS).map(([key,spec])=>[key,enrichConcept(key,spec)])));
 const MAP=Object.freeze({
@@ -435,6 +435,61 @@ function consolidatedFallback(facts,report){
  if(verified)return {...parent,reconciliation:'Importe consolidado verificado en el estado de resultados del 10-K, p. 89; etiqueta NetIncomeLoss.'};
  return null;
 }
+// Reconciliation uses fixed, disjoint balance-statement layouts, never arbitrary
+// subsets of notes. Absent debt/investments are not zero unless the displayed
+// current balance is fully accounted for by explicit compatible facts.
+const imported=f=>f?.state==='imported'&&Number.isFinite(f.value);
+const sameAmount=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<1e-7;
+const singleInstant=(facts,r,tag)=>selectField(facts,r,{tags:[tag],kind:'instant',nonnegative:true});
+const singleDuration=(facts,r,tag)=>selectField(facts,r,{tags:[tag],kind:'duration'});
+function derived(r,value,tag,reconciliation,start=null){return {state:'imported',value,original:value,unit:'USD',scale:'millones',source:r.url,tag,start,end:r.end,accession:r.accession,reconciliation};}
+function exactBalance(facts,r,totalTag,groups,extra=[]){
+ const total=singleInstant(facts,r,totalTag);if(!imported(total))return null;
+ const parts=groups.map(tags=>selectField(facts,r,{tags:Array.isArray(tags)?tags:[tags],kind:'instant',nonnegative:true}));
+ if(!parts.every(imported)||!extra.every(imported))return null;
+ const all=[...parts,...extra],sum=all.reduce((s,x)=>s+x.value,0);
+ return sameAmount(total.value,sum)?all.map(x=>x.tag).join(' + '):null;
+}
+function reconcileCurrentDebt(facts,r,short,current,paper){
+ const conflict=x=>!imported(x)&&x.candidates?.length;
+ if([short,current,paper].some(conflict)||imported(short)&&imported(paper)&&paper.value>short.value)return null;
+ const broad=singleInstant(facts,r,'DebtCurrent');if(conflict(broad))return null;
+ // Paper is a borrowing, not a second borrowing when ShortTermBorrowings covers it.
+ const borrowing=imported(short)?short:imported(paper)?paper:null;
+ const extra=[borrowing,current].filter(imported),value=extra.reduce((s,x)=>s+x.value,0);
+ if(imported(broad)&&broad.value!==value)return null;
+ const ap=['AccountsPayableCurrent','AccountsPayableTradeCurrent'];
+ const layouts=[
+  [ap,'OtherLiabilitiesCurrent','ContractWithCustomerLiabilityCurrent'],
+  [ap,'AccruedLiabilitiesCurrent','OperatingLeaseLiabilityCurrent'],
+  [ap,'AccruedLiabilitiesCurrent','OperatingLeaseLiabilityCurrent','IncomeTaxesPayable'],
+  [ap,'AccruedLiabilitiesCurrent','OperatingLeaseLiabilityCurrent','AccruedIncomeTaxesCurrent'],
+  [ap,'AccruedLiabilitiesCurrent','OperatingLeaseLiabilityCurrent','FinanceLeaseLiabilityCurrent','IncomeTaxesPayable'],
+  [ap,'AccruedLiabilitiesCurrent','OperatingLeaseLiabilityCurrent','FinanceLeaseLiabilityCurrent','AccruedIncomeTaxesCurrent']
+ ];
+ for(const layout of layouts){
+  const proof=exactBalance(facts,r,'LiabilitiesCurrent',layout,extra);
+  if(proof)return derived(r,value,'LiabilitiesCurrent: conciliación de partidas','Deuda financiera corriente presentada por separado: '+(extra.map(x=>x.tag).join(' + ')||'sin saldo separado')+'. Pasivo corriente conciliado: '+proof+'. No se incluyen arrendamientos ni se estiman partidas no desglosadas.');
+ }
+ return null;
+}
+function reconcileMarketable(facts,r){
+ const cash=singleInstant(facts,r,'CashAndCashEquivalentsAtCarryingValue'),inv=singleInstant(facts,r,'InventoryNet');
+ const broad=selectField(facts,r,{tags:['AccountsReceivableNetCurrent','ReceivablesNetCurrent'],kind:'instant',nonnegative:true});
+ if(![cash,inv,broad].every(imported))return null;
+ const other=['PrepaidExpenseAndOtherAssetsCurrent'];
+ const proof=exactBalance(facts,r,'AssetsCurrent',[other],[cash,inv,broad]);
+ return proof?derived(r,0,'AssetsCurrent: conciliación de partidas','No se presenta inversión CP separada: activo corriente conciliado íntegramente con '+proof+'. No se presume saldo oculto en otros activos.'):null;
+}
+function reconcileOperatingIncome(facts,r){
+ const get=t=>singleDuration(facts,r,t);
+ const revenue=selectField(facts,r,CONCEPTS.revenue),cost=selectField(facts,r,CONCEPTS.cost),gross=get('GrossProfit'),sga=get('SellingGeneralAndAdministrativeExpense'),pre=selectField(facts,r,CONCEPTS.pretax),interest=get('InterestIncomeExpenseNonoperatingNet'),other=get('OtherNonoperatingIncomeExpense');
+ const list=[revenue,cost,gross,sga,pre,interest,other];
+ if(!list.every(imported)||!list.every(x=>x.start===revenue.start)||cost.value<0||sga.value<0)return null;
+ const op=gross.value-sga.value;
+ if(!sameAmount(revenue.value-cost.value,gross.value)||!sameAmount(op+interest.value+other.value,pre.value))return null;
+ return derived(r,op,'GrossProfit - SellingGeneralAndAdministrativeExpense','Resultado operativo conciliado: ingresos − costo − gastos de venta y administración; más interés neto y otros resultados no operativos = beneficio antes de impuestos.',revenue.start);
+}
 // One methodology for ROIC and net financial position: exclude all lease liabilities.
 function debtField(facts,report,spec){
  const pending=reason=>({...issue(reason),hints:labelHints(facts,spec)});
@@ -452,7 +507,7 @@ function debtField(facts,report,spec){
  if(spec.debt==='noncurrent')return ok(long)?long:pending('Verificar deuda financiera LP sin arrendamientos.');
  if([short,current,paper].some(conflict))return pending('Componentes de deuda CP contradictorios.');
  // Never assume missing components are zero or add commercial paper twice.
- if(!ok(short)||!ok(current)||ok(paper)&&paper.value>short.value)return pending('Conciliar préstamos CP y vencimientos corrientes de deuda LP.');
+ if(!ok(short)||!ok(current)||ok(paper)&&paper.value>short.value)return reconcileCurrentDebt(facts,report,short,current,paper)||pending('Conciliar préstamos CP y vencimientos corrientes de deuda LP.');
  const value=short.value+current.value;
  if(!Number.isFinite(value))return pending('Importe de deuda inválido.');
  return result(value,'ShortTermBorrowings + LongTermDebtCurrent','Préstamos CP + vencimientos corrientes de deuda LP, sin duplicar papel comercial ni añadir arrendamientos.');
@@ -474,7 +529,7 @@ function selectField(facts,report,spec){
    candidates.push({tag,value:f.val,start:f.start||null,end:f.end,unit:'USD',accession:f.accn,source:report.url});
   }
  }
- if(!candidates.length){if(spec===CONCEPTS.marketable&&String(facts?.cik).replace(/^0+/,'')==='909832'&&report.cik==='909832'&&report.accession==='0000909832-26-000093'&&report.end==='2026-08-30'&&report.form==='10-K'&&!report.comparative&&!report.amendments?.length&&report.url==='https://www.sec.gov/Archives/edgar/data/909832/000090983226000093/cost-20260830.htm')return {state:'imported',value:1094,original:1094,unit:'USD',scale:'millones',source:report.url,tag:'10-K:Short-term investments',start:null,end:report.end,accession:report.accession,reconciliation:'Importe de inversiones CP contrastado con balance y nota 2 del 10-K.'};if(spec===CONCEPTS.consolidatedNet&&!report.amendments?.length){const fallback=consolidatedFallback(facts,report);if(fallback)return fallback;}const hints=labelHints(facts,spec);return {...issue(hints.length?'Etiqueta parecida encontrada; concepto no autorizado, revisar informe.':'No se encontró una partida compatible en USD en este 10-K.'),hints};}
+ if(!candidates.length){if(!report.amendments?.length&&spec===CONCEPTS.ebit){const reconciled=reconcileOperatingIncome(facts,report);if(reconciled)return reconciled;}if(!report.amendments?.length&&spec===CONCEPTS.marketable){const reconciled=reconcileMarketable(facts,report);if(reconciled)return reconciled;}if(spec===CONCEPTS.marketable&&String(facts?.cik).replace(/^0+/,'')==='909832'&&report.cik==='909832'&&report.accession==='0000909832-26-000093'&&report.end==='2026-08-30'&&report.form==='10-K'&&!report.comparative&&!report.amendments?.length&&report.url==='https://www.sec.gov/Archives/edgar/data/909832/000090983226000093/cost-20260830.htm')return {state:'imported',value:1094,original:1094,unit:'USD',scale:'millones',source:report.url,tag:'10-K:Short-term investments',start:null,end:report.end,accession:report.accession,reconciliation:'Importe de inversiones CP contrastado con balance y nota 2 del 10-K.'};if(spec===CONCEPTS.consolidatedNet&&!report.amendments?.length){const fallback=consolidatedFallback(facts,report);if(fallback)return fallback;}const hints=labelHints(facts,spec);return {...issue(hints.length?'Etiqueta parecida encontrada; concepto no autorizado, revisar informe.':'No se encontró una partida compatible en USD en este 10-K.'),hints};}
  // A total can differ from a sales-only concept. Accept the total only when
  // an independently reported cost/expense subtotal reconciles with operating income.
  if(spec===CONCEPTS.revenue&&new Set(candidates.map(x=>x.value)).size>1){
@@ -575,7 +630,7 @@ function buildAnnual(sub,facts){
  // comparative annual facts in the available original filings, never quarters.
  const originals=all.flatMap(r=>{try{return [chooseReport(sub,r.accession)];}catch{return [];}}),known=new Set(originals.map(r=>r.accession));
  const datesFromFacts=new Set();
- for(const tag of FIELDS.ebit.tags)for(const f of Array.isArray(facts?.facts?.['us-gaap']?.[tag]?.units?.USD)?facts.facts['us-gaap'][tag].units.USD:[]){
+ for(const tag of new Set([...FIELDS.ebit.tags,...FIELDS.revenue.tags]))for(const f of Array.isArray(facts?.facts?.['us-gaap']?.[tag]?.units?.USD)?facts.facts['us-gaap'][tag].units.USD:[]){
   if(f&&typeof f==='object'&&f.form==='10-K'&&known.has(f.accn)&&dateAnnual(f.start,f.end)&&f.end<=originals[0]?.end)datesFromFacts.add(f.end);
  }
  const ends=[...new Set([...all.map(r=>r.end),...datesFromFacts])].sort((a,b)=>b.localeCompare(a)).slice(0,5);
@@ -593,9 +648,9 @@ function buildAnnual(sub,facts){
   if(!report){out.years.push({end,fields:{},reason:'No hay comparativo anual verificable.'});continue;}
   // A comparative observation explicitly keeps its source accession and actual filing close.
   if(report.comparative&&reports(sub).some(x=>x.end===end&&x.form==='10-K/A'))report.amendments=[...report.amendments,'period-amended'];
-  const periods=new Set(Object.values(fields).filter(f=>valid(f)&&f.start).map(f=>f.start));
+  const primaryStart=valid(fields.revenue)?fields.revenue.start:null;const primaryPeriods=new Set(['revenue','ebit','netIncome'].map(k=>fields[k]).filter(f=>valid(f)&&f.start).map(f=>f.start));
   for(const [k,f] of Object.entries(fields)){
-   if(valid(f)&&(report.amendments.length||(periods.size>1&&f.start)))fields[k]=review('Enmienda o inicio fiscal incompatible: revisar.');
+   if(valid(f)&&(report.amendments.length||(f.start&&(primaryPeriods.size>1||primaryStart&&f.start!==primaryStart))))fields[k]=review('Enmienda o inicio fiscal incompatible: revisar.');
    else if(f.candidates)f.candidates=f.candidates.slice(0,5);
   }
   out.years.push({end,report,fields});
@@ -624,6 +679,7 @@ function extractSegments(xml,report,total){
  const root=/<(?:[\w.-]+:)?xbrl\b([^>]*)>/i.exec(xml)?.[1]||'';
  const ns={};for(const m of root.matchAll(/xmlns:([\w.-]+)=["']([^"']+)["']/g))ns[m[1]]=m[2];
  const gaap=p=>/^https?:\/\/fasb\.org\/us-gaap\/\d{4}/.test(ns[p]||'');
+ const standardAxis=p=>gaap(p)||/^https?:\/\/fasb\.org\/srt\/\d{4}/.test(ns[p]||'');
  const context=new Map(),units=new Set();
  for(const m of xml.matchAll(/<((?:[\w.-]+:)?unit)\b([^>]*)>([\s\S]*?)<\/\1\s*>/g)){
   const measures=[...m[3].matchAll(/<(?:[\w.-]+:)?measure\b[^>]*>\s*([\w.-]+):USD\s*<\/(?:[\w.-]+:)?measure>/g)];
@@ -637,7 +693,7 @@ function extractSegments(xml,report,total){
   if(members.length===0){context.set(id,{axis:null,member:null,start});continue;}
   if(members.length!==1)continue;
   const axis=attr(members[0][1],'dimension')||'', [prefix,key]=axis.split(':');
-  if(!gaap(prefix)||!['StatementBusinessSegmentsAxis','ProductOrServiceAxis','StatementGeographicalAxis','GeographicalAxis'].includes(key))continue;
+  if(!standardAxis(prefix)||!['StatementBusinessSegmentsAxis','ProductOrServiceAxis','StatementGeographicalAxis','GeographicalAxis'].includes(key))continue;
   const member=members[0][2];if(!ns[member.split(':')[0]])continue;
   context.set(id,{axis:key,member,start});
  }
@@ -659,8 +715,22 @@ function extractSegments(xml,report,total){
  const candidates=[];
  for(const g of groups.values()){
   if(g.conflict||g.members.size<2||g.members.size>30)continue;
-  const sum=[...g.members.values()].reduce((a,b)=>a+b,0);
-  let basis='revenue',base=total,items=[...g.members].map(([member,value])=>({label:label(member),member,value}));
+  let items=[...g.members].map(([member,value])=>({label:label(member),member,value}));
+  let sum=items.reduce((a,b)=>a+b.value,0);
+  // A single known product subtotal may coexist with its detailed categories.
+  // Drop only the recognized subtotal if the remainder reconciles to the
+  // independent total AND the product children reconcile to that subtotal.
+  if(g.axis==='ProductOrServiceAxis'&&!eq(sum,total)){
+   const aggregates=items.filter(x=>/:(ProductsMember|ProductMember|GoodsMember)$/i.test(x.member));
+   const services=items.filter(x=>/:(ServicesMember|ServiceMember)$/i.test(x.member));
+   if(aggregates.length===1&&services.length===1&&items.length>=4){
+    const a=aggregates[0],s=services[0],children=items.filter(x=>x!==a&&x!==s);
+    if(eq(a.value+s.value,total)&&eq(children.reduce((n,x)=>n+x.value,0),a.value)&&children.length>=2){
+     items=items.filter(x=>x!==a);sum=items.reduce((n,x)=>n+x.value,0);
+    }
+   }
+  }
+  let basis='revenue',base=total;
   if(!eq(sum,total)){
    const sales=unique('SalesRevenueNet',g.start);
    if(!eq(sum,sales)||!(sales>0&&sales<total)||g.axis!=='ProductOrServiceAxis')continue;

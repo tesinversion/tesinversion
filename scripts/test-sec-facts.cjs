@@ -51,3 +51,27 @@ test('Etiquetas españolas: normalización de tildes, sin autorizar extensiones'
 test('NIIF: identificación orientativa no activa moneda ni taxonomía',()=>{const x=apple();x.facts.facts['ifrs-full']={ProfitLossFromOperatingActivities:{label:'Resultado de explotación',units:{EUR:rows(x,'OperatingIncomeLoss')}}};delete x.facts.facts['us-gaap'].OperatingIncomeLoss;const f=run(x).ebit;assert.equal(f.value,null);assert.equal(f.hints[0].taxonomy,'ifrs-full');});
 test('Deuda: componentes explícitos conciliados, sin arrendamientos',()=>{const x=apple();instant(x,'LongTermDebtCurrent',20);instant(x,'ShortTermBorrowings',30);instant(x,'OperatingLeaseLiabilityCurrent',99);const f=run(x,'roic').short;assert.equal(f.value,50);instant(x,'CommercialPaper',10);assert.equal(run(x,'roic').short.value,50);instant(x,'FinanceLeaseLiabilityCurrent',999);assert.equal(run(x,'roic').short.value,50);instant(x,'LongTermDebtNoncurrent',100);assert.equal(run(x,'roic').long.value,100);});
 console.log('SEC '+n+' pruebas superadas');
+
+
+// API-shaped, transcribed annual statement fixtures; no issuer-specific branch.
+test('Commercial paper + vencimiento: pasivo corriente reconciliado (Apple FY2026)',()=>{
+ const x=fixture(320193,'Apple Inc.','0000320193-26-000026','2025-09-28','2026-09-26','aapl-20260926.htm',{OperatingIncomeLoss:158063});
+ for(const [k,v] of Object.entries({CommercialPaper:1997,LongTermDebtCurrent:9906,LongTermDebtNoncurrent:68208,AccountsPayableCurrent:82252,OtherLiabilitiesCurrent:66124,ContractWithCustomerLiabilityCurrent:9636,LiabilitiesCurrent:169915}))instant(x,k,v);
+ assert.equal(run(x,'roic').short.value,11903);assert.equal(run(x,'roic').long.value,68208);
+ instant(x,'LiabilitiesCurrent',169916);assert.equal(run(x,'roic').short.value,null);
+});
+test('Meta FY2025: ausencia de deuda CP separada demostrada por pasivo conciliado; AP comercial',()=>{
+ const x=meta();for(const [k,v] of Object.entries({AccountsPayableTradeCurrent:8894,OperatingLeaseLiabilityCurrent:2213,AccruedLiabilitiesCurrent:30729,LiabilitiesCurrent:41836,LongTermDebtNoncurrent:58744}))instant(x,k,v);
+ assert.equal(run(x,'roic').short.value,0);assert.equal(run(x,'roic').long.value,58744);
+ const {extractExtra}=require('../lib/sec-calculator-extra.cjs');assert.equal(extractExtra('working-capital',x.sub,x.facts,x.accession).fields.payables.value,8894);
+ instant(x,'DebtCurrent',7);assert.equal(run(x,'roic').short.value,null);
+});
+test('Walmart FY2026: inversiones CP no separadas, activos corrientes conciliados',()=>{
+ const x=fixture(104169,'Walmart','0000104169-26-000055','2025-02-01','2026-01-31','wmt-20260131.htm',{OperatingIncomeLoss:1});
+ for(const [k,v] of Object.entries({CashAndCashEquivalentsAtCarryingValue:10727,ReceivablesNetCurrent:11172,InventoryNet:58851,PrepaidExpenseAndOtherAssetsCurrent:4124,AssetsCurrent:84874}))instant(x,k,v);
+ assert.equal(run(x,'roic').invest.value,0);instant(x,'AssetsCurrent',84875);assert.equal(run(x,'roic').invest.value,null);
+});
+test('Nike FY2026: resultado operativo conciliado con ingresos, gastos e intereses no operativos',()=>{
+ const x=fixture(320187,'Nike','0000320187-26-000088','2025-06-01','2026-05-31','nke-20260531.htm',{Revenues:46398,CostOfRevenue:26487,GrossProfit:19911,SellingGeneralAndAdministrativeExpense:16114,IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest:3900,InterestIncomeExpenseNonoperatingNet:50,OtherNonoperatingIncomeExpense:53});
+ assert.equal(run(x).ebit.value,3797);rows(x,'OtherNonoperatingIncomeExpense')[0].val=54e6;assert.equal(run(x).ebit.value,null);
+});
