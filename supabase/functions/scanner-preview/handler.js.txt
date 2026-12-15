@@ -1,0 +1,30 @@
+const ORIGIN='https://deploy-preview-7--fabulous-tulumba-30323b.netlify.app';
+const API=Deno.env.get('SUPABASE_URL'),PUBLIC=Deno.env.get('SUPABASE_ANON_KEY'),SERVER=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+const cors={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info','Vary':'Origin','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
+const respond=(status,body)=>new Response(JSON.stringify(body),{status,headers:{...cors,'Content-Type':'application/json; charset=utf-8'}});
+async function reserve(){for(let attempt=0;attempt<2;attempt++){const res=await fetch(API+'/rest/v1/rpc/sec_reserve_request_v2',{method:'POST',headers:{apikey:SERVER,Authorization:'Bearer '+SERVER,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(3000),redirect:'error'});if(!res.ok)throw Error('quota_unavailable');const state=await res.json();if(state==='ok')return;if(state==='daily_limit')throw Error('daily_limit');if(state!=='busy')throw Error('quota_unavailable');if(attempt===0)await sleep(1200);}throw Error('busy');}
+const dispatch=createService(createClient({beforeRequest:reserve,timeout:12000}));
+Deno.serve(async req=>{
+ if(req.headers.get('origin')!==ORIGIN)return respond(403,{code:'preview_only'});
+ if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
+ if(req.method!=='POST')return respond(405,{code:'method'});
+ if(!API||!PUBLIC||!SERVER)return respond(503,{code:'configuration'});
+ const auth=req.headers.get('authorization')||'';
+ if(!/^Bearer [^\s]+$/.test(auth)||auth.length>4096)return respond(401,{code:'session_required'});
+ try{
+ const authRes=await fetch(API+'/auth/v1/user',{headers:{apikey:PUBLIC,Authorization:auth},signal:AbortSignal.timeout(8000)});
+ if(!authRes.ok)return respond(authRes.status===401||authRes.status===403?401:503,{code:'session_validation'});
+ const user=await authRes.json();
+ if(!user.email_confirmed_at||user.is_anonymous!==false||! /^[0-9a-f-]{36}$/i.test(user.id||''))return respond(403,{code:'verified_account_required'});
+ const url=new URL(API+'/rest/v1/account_consent_preview');url.searchParams.set('user_id','eq.'+user.id);url.searchParams.set('select','user_id');url.searchParams.set('limit','2');
+ const check=await fetch(url,{headers:{apikey:SERVER,Authorization:'Bearer '+SERVER},signal:AbortSignal.timeout(5000)});
+ if(!check.ok)return respond(503,{code:'allowlist_unavailable'});const allowed=await check.json();
+ if(!Array.isArray(allowed)||allowed.length!==1||allowed[0].user_id!==user.id)return respond(403,{code:'test_account_only'});
+ if(!req.headers.get('content-type')?.toLowerCase().startsWith('application/json'))return respond(415,{code:'json_required'});
+ if(Number(req.headers.get('content-length')||0)>1024)return respond(413,{code:'too_large'});
+ const raw=await req.text();if(raw.length>1024)return respond(413,{code:'too_large'});
+ let params;try{params=JSON.parse(raw)}catch{return respond(400,{code:'invalid_json'})}
+ if(!params||typeof params!=='object'||Array.isArray(params)||!['search','catalog','scanner','segments'].includes(params.action))return respond(400,{code:'invalid_action'});
+ const data=await dispatch(params);return respond(200,{data,source:'SEC EDGAR',mode:'live-preview'});
+ }catch(e){if(e instanceof InputError)return respond(400,{code:'invalid_input'});if(['daily_limit','busy'].includes(e?.message))return respond(429,{code:e.message});return respond(503,{code:'sec_unavailable'});}
+});

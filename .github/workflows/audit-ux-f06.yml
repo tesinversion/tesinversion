@@ -39,6 +39,8 @@ jobs:
           node scripts/test-sec-endpoint.mjs
           node scripts/test-sec-account.mjs
           node scripts/test-sec-calculator-extra.cjs
+          node scripts/build-scanner-edge.cjs --check
+          node scripts/test-scanner-edge.cjs
       - name: Membresía Substack y validación CSV (sin red)
         run: node scripts/test-membership.mjs
       - name: Instalar herramientas de prueba

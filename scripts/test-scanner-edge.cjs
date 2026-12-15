@@ -1,0 +1,30 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const {buildAnnual}=require('../lib/scanner-annual.cjs');
+const CIK='123',ACC='0000000123-26-000001',end='2025-12-31',filed='2026-02-01',start='2025-01-01';
+const sub={cik:CIK,sic:'3571',name:'Example',tickers:['TEST'],filings:{recent:{form:['10-K'],accessionNumber:[ACC],reportDate:[end],filingDate:[filed],primaryDocument:['test.htm']}}};
+const fact=(n,extra={})=>({start,end,filed,accn:ACC,form:'10-K',val:n*1e6,...extra});
+const rows=(...a)=>({units:{USD:a}});
+const facts={cik:CIK,facts:{'us-gaap':{Revenues:rows(fact(100)),SalesRevenueNet:rows(fact(95)),OperatingIncomeLoss:rows(null,fact(20)),NetIncomeLoss:rows(fact(10)),CostOfRevenue:rows(fact(60)),SellingGeneralAndAdministrativeExpense:rows(fact(20)),LongTermDebtCurrent:rows(fact(7,{start:undefined})),OperatingLeaseLiabilityCurrent:rows(fact(8,{start:undefined}))},custom:{resultado:{label:'Resultado de explotación',units:{USD:[fact(999)]}}}}};
+const expected=buildAnnual(sub,facts);assert.equal(expected.eligibility,'eligible');assert.equal(expected.years[0].fields.revenue.value,100);assert.equal(expected.years[0].fields.ebit.value,20);assert.equal(expected.years[0].fields.debtCP.value,null);assert.ok(expected.years[0].fields.debtCP.hints.some(x=>x.tag==='LongTermDebtCurrent'));assert.ok(!expected.years[0].fields.debtCP.hints.some(x=>x.tag==='OperatingLeaseLiabilityCurrent'));
+let bad=structuredClone(sub);bad.filings.recent.primaryDocument=['../bad.htm'];assert.notEqual(buildAnnual(bad,facts).eligibility,'eligible');
+const ORIGIN='https://deploy-preview-7--fabulous-tulumba-30323b.netlify.app',API='https://mock.invalid',uid='12345678-1234-1234-1234-123456789abc';let handler,calls=[],authMode='ok',reserveMode='ok';
+const mockDeno={env:{get:k=>({SUPABASE_URL:API,SUPABASE_ANON_KEY:'fake-public',SUPABASE_SERVICE_ROLE_KEY:'fake-server'})[k]},serve:fn=>{handler=fn}};
+const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
+const fakeFetch=async(url,opts)=>{const u=new URL(url);calls.push(u.pathname);
+if(u.origin===API){if(u.pathname==='/auth/v1/user'){if(authMode==='invalid')return json({},401);return json({id:uid,email_confirmed_at:authMode==='unverified'?null:'2026-01-01',is_anonymous:false});}
+if(u.pathname==='/rest/v1/account_consent_preview')return json(authMode==='denied'?[]:[{user_id:uid}]);
+if(u.pathname==='/rest/v1/rpc/sec_reserve_request_v2'){assert.equal(opts.headers.Authorization,'Bearer fake-server');return json(reserveMode);}throw Error(u.pathname);}
+assert.equal(u.hostname,'data.sec.gov');if(u.pathname.includes('/submissions/'))return json(sub);if(u.pathname.includes('/companyfacts/'))return json(facts);throw Error(u.pathname);};
+const src=fs.readFileSync('supabase/functions/scanner-preview/index.ts','utf8');new Function('Deno','fetch','setTimeout',src.replace('fetcher=globalThis.fetch','fetcher=fetch'))(mockDeno,fakeFetch,(fn)=>{fn();return 0;});
+async function req(body={action:'scanner',cik:CIK},headers={},method='POST'){return handler(new Request('https://edge.invalid',{method,headers:{origin:ORIGIN,authorization:'Bearer test-token','content-type':'application/json',...headers},...(method==='POST'?{body:JSON.stringify(body)}:{})}));}
+(async()=>{assert.equal((await req({}, {origin:'https://other.invalid'})).status,403);assert.equal(calls.length,0);
+assert.equal((await req({}, {},'OPTIONS')).status,204);assert.equal(calls.length,0);
+assert.equal((await req({}, {authorization:''})).status,401);assert.equal(calls.length,0);
+for(const [mode,status] of [['invalid',401],['unverified',403],['denied',403]]){authMode=mode;const r=await req();assert.equal(r.status,status);assert.ok(!calls.some(x=>x.includes('sec_reserve')));}
+authMode='ok';assert.equal((await req({action:'import',cik:CIK})).status,400);assert.ok(!calls.some(x=>x.includes('sec_reserve')));
+reserveMode='daily_limit';assert.equal((await req()).status,429);assert.ok(!calls.some(x=>x.includes('/submissions/')));
+reserveMode='ok';calls=[];const r=await req();assert.equal(r.status,200);assert.deepEqual((await r.json()).data,expected);assert.equal(calls.filter(x=>x.includes('sec_reserve')).length,2);assert.equal(calls.filter(x=>x.includes('/submissions/')||x.includes('/companyfacts/')).length,2);
+calls=[];const cached=await req();assert.equal(cached.status,200);assert.equal(calls.filter(x=>x.includes('sec_reserve')).length,0);assert.ok(calls.includes('/auth/v1/user'));assert.ok(calls.includes('/rest/v1/account_consent_preview'));
+console.log('Scanner edge: shared engine, auth/allowlist, origin, daily limit, upstream reservations, cache, and source parity passed');
+})().catch(e=>{console.error(e);process.exitCode=1;});
