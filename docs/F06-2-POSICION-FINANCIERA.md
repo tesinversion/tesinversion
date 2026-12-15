@@ -7,3 +7,6 @@ Fórmula principal primero, alternativa opcional después, cálculos auxiliares 
 
 ## Decisión vigente — 15/12/2026
 La autora elimina la comparación opcional y los campos de arrendamientos operativos CP/LP. Posición financiera = deuda financiera total − caja total. Se mantiene definición de caja total (efectivo y equivalentes + inversiones líquidas CP sin duplicar), deuda financiera CP/LP con criterio previamente aprobado, ejemplo Meta FY2025: 59.928 − 81.592 = −21.664 USD M (caja neta). ROIC sin modificación de fórmula. Se eliminan campos de CSV/SEC y comparador del código, fórmulas y UI. Las plantillas antiguas con campos retirados se rechazan; descargar v04. Nota editorial en catálogo identifica metodología personal. Diccionario conserva conceptos contables independientes y distingue US GAAP de IFRS. No extrapolar respuesta del curso a todos los marcos contables.
+
+## Decisión definitiva — 15/12/2026 (sustituye la anterior)
+Excluir todos los pasivos por arrendamientos, tanto operativos como financieros, en ROIC y posición financiera. El ejemplo anterior de Meta queda sustituido por Costco FY2026: 2.248 + 3.914 − 20.207 − 1.094 = −15.139 USD M. CSV v05. Véase docs/F07-4-DEUDA-SIN-ARRENDAMIENTOS.md. Las definiciones contables conservan la distinción entre arrendamientos.
