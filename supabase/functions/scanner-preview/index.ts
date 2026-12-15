@@ -637,9 +637,9 @@ module.exports={FIELDS,buildAnnual};
 return module.exports;})();
 __modules["./scanner-segments.cjs"]=(function(){const module={exports:{}};const require=id=>{if(!Object.hasOwn(__modules,id))throw Error('Unexpected dependency '+id);return __modules[id];};
 // Conservative extraction from the SEC's extracted XML instance (not Company Facts).
-// Only a single standardized axis, exact reporting context, consolidated reconciliation.
+// Independent standardized axes and reconciled revenue bases.
 function extractSegments(xml,report,total){
- const empty={end:report.end,accession:report.accession,items:[],reason:'No reconciled breakdown'};
+ const empty={end:report.end,accession:report.accession,items:[],views:[],reason:'No reconciled breakdown'};
  if(typeof xml!=='string'||xml.length>8e6||/<!DOCTYPE|<!ENTITY/i.test(xml)||!Number.isFinite(total)||total<=0)return empty;
  const attr=(s,k)=>new RegExp('(?:^|\\s)'+k+'\\s*=\\s*["\\x27]([^"\\x27]+)["\\x27]').exec(s)?.[1];
  const root=/<(?:[\w.-]+:)?xbrl\b([^>]*)>/i.exec(xml)?.[1]||'';
@@ -655,35 +655,66 @@ function extractSegments(xml,report,total){
   const start=get('startDate'),end=get('endDate'),entity=get('identifier');
   if(!id||end!==report.end||!start||!entity||entity.replace(/^0+/,'')!==String(report.cik).replace(/^0+/,'')||Math.abs((Date.parse(end)-Date.parse(start))/86400000-365)>15||/<(?:[\w.-]+:)?typedMember\b/.test(x))continue;
   const members=[...x.matchAll(/<(?:[\w.-]+:)?explicitMember\b([^>]*)>\s*([\w.-]+:[\w.-]+)\s*<\/(?:[\w.-]+:)?explicitMember>/g)];
+  if(members.length===0){context.set(id,{axis:null,member:null,start});continue;}
   if(members.length!==1)continue;
   const axis=attr(members[0][1],'dimension')||'', [prefix,key]=axis.split(':');
   if(!gaap(prefix)||!['StatementBusinessSegmentsAxis','ProductOrServiceAxis','StatementGeographicalAxis','GeographicalAxis'].includes(key))continue;
   const member=members[0][2];if(!ns[member.split(':')[0]])continue;
   context.set(id,{axis:key,member,start});
  }
- const groups=new Map();
- for(const m of xml.matchAll(/<([\w.-]+):(Revenues|RevenueFromContractWithCustomerExcludingAssessedTax|SalesRevenueNet)\b([^>]*)>\s*(-?\d+(?:\.\d+)?)\s*<\/\1:\2\s*>/g)){
+ const groups=new Map(),baseFacts=new Map();
+ const remember=(key,value)=>{if(!baseFacts.has(key))baseFacts.set(key,new Set());baseFacts.get(key).add(value);};
+ for(const m of xml.matchAll(/<([\w.-]+):(Revenues|RevenueFromContractWithCustomerExcludingAssessedTax|SalesRevenueNet|MembershipFees)\b([^>]*)>\s*(-?\d+(?:\.\d+)?)\s*<\/\1:\2\s*>/g)){
   if(!gaap(m[1]))continue;
   const c=context.get(attr(m[3],'contextRef')),u=attr(m[3],'unitRef');if(!c||!units.has(u))continue;
   const v=Number(m[4])/1e6;if(!Number.isFinite(v)||v<0)continue;
-  const k=c.axis+'|'+m[2]+'|'+c.start;let g=groups.get(k);if(!g){g={axis:c.axis,tag:m[2],members:new Map(),conflict:false};groups.set(k,g);}
+  if(!c.axis){remember(m[2]+'|'+c.start,v);continue;}
+  if(m[2]==='MembershipFees')continue;
+  const k=c.axis+'|'+m[2]+'|'+c.start;let g=groups.get(k);if(!g){g={axis:c.axis,tag:m[2],start:c.start,members:new Map(),conflict:false};groups.set(k,g);}
   if(g.members.has(c.member)&&g.members.get(c.member)!==v)g.conflict=true;else g.members.set(c.member,v);
  }
- const ranked=[...groups.values()].filter(g=>!g.conflict&&g.members.size>=2&&g.members.size<=30&&Math.abs([...g.members.values()].reduce((a,b)=>a+b,0)-total)<=0.001).sort((a,b)=>['StatementBusinessSegmentsAxis','ProductOrServiceAxis','StatementGeographicalAxis','GeographicalAxis'].indexOf(a.axis)-['StatementBusinessSegmentsAxis','ProductOrServiceAxis','StatementGeographicalAxis','GeographicalAxis'].indexOf(b.axis));
- if(!ranked.length)return empty;
- const g=ranked[0],signature=x=>JSON.stringify([...x.members.entries()].sort());if(ranked.some(x=>x.axis===g.axis&&signature(x)!==signature(g)))return empty;
+ const axes=['StatementBusinessSegmentsAxis','ProductOrServiceAxis','StatementGeographicalAxis','GeographicalAxis'];
  const label=x=>x.split(':').pop().replace(/Member$/,'').replace(/([a-z0-9])([A-Z])/g,'$1 $2').replace(/([A-Z])([A-Z][a-z])/g,'$1 $2').replace(/_/g,' ');
- return {...empty,reason:null,axis:g.axis,axisLabel:g.axis==='StatementBusinessSegmentsAxis'?'por segmento de negocio':g.axis==='ProductOrServiceAxis'?'por producto o servicio':'geográfico',items:[...g.members].map(([member,value])=>({label:label(member),member,value})).sort((a,b)=>b.value-a.value)};
+ const unique=(tag,start)=>{const values=baseFacts.get(tag+'|'+start);return values?.size===1?[...values][0]:null;};
+ const eq=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=0.001;
+ const candidates=[];
+ for(const g of groups.values()){
+  if(g.conflict||g.members.size<2||g.members.size>30)continue;
+  const sum=[...g.members.values()].reduce((a,b)=>a+b,0);
+  let basis='revenue',base=total,items=[...g.members].map(([member,value])=>({label:label(member),member,value}));
+  if(!eq(sum,total)){
+   const sales=unique('SalesRevenueNet',g.start);
+   if(!eq(sum,sales)||!(sales>0&&sales<total)||g.axis!=='ProductOrServiceAxis')continue;
+   basis='net_sales';base=sales;
+   const fees=unique('MembershipFees',g.start);
+   if(fees>0&&eq(sales+fees,total)&&!items.some(x=>/membership/i.test(x.member))){
+    items.push({label:'Cuotas de membresía',member:'us-gaap:MembershipFees',value:fees});basis='revenue';base=total;
+   }
+  }
+  const axisLabel=g.axis==='StatementBusinessSegmentsAxis'?'Segmentos de negocio':g.axis==='ProductOrServiceAxis'?'Productos y servicios':'Regiones geográficas';
+  candidates.push({axis:g.axis,axisLabel,basis,base,items:items.sort((a,b)=>b.value-a.value),method:'xbrl',tag:g.tag});
+ }
+ const signature=v=>JSON.stringify([v.basis,v.base,v.items.map(x=>[x.member,x.value]).sort()]);
+ const views=[];
+ for(const axis of axes){const list=candidates.filter(v=>v.axis===axis);if(list.length&&list.every(v=>signature(v)===signature(list[0])))views.push(list[0]);}
+ if(!views.length)return empty;
+ return {...empty,reason:null,...views[0],views};
 }
 
-module.exports={extractSegments};
+function reviewedSegments(report,total){
+ if(String(report?.cik).replace(/^0+/,'')!=='909832'||report.accession!=='0000909832-26-000093'||report.end!=='2026-08-30'||report.form!=='10-K'||!Array.isArray(report.amendments)||report.amendments.length||report.url!=='https://www.sec.gov/Archives/edgar/data/909832/000090983226000093/cost-20260830.htm'||total!==303154)return null;
+ const make=(axis,axisLabel,rows)=>({axis,axisLabel,basis:'revenue',base:303154,method:'reviewed_10k',items:rows.map(([label,value])=>({label,value}))});
+ const views=[make('ProductOrServiceAxis','Productos y servicios',[['Alimentos y productos de consumo',116788],['Productos no alimentarios',77375],['Servicios complementarios y otros negocios',61369],['Alimentos frescos',41715],['Cuotas de membresía',5907]]),make('StatementGeographicalAxis','Regiones geográficas',[['Estados Unidos',219823],['Otros mercados internacionales',42770],['Canadá',40561]])];
+ return {end:report.end,accession:report.accession,reason:null,...views[0],views};
+}
+module.exports={extractSegments,reviewedSegments};
 return module.exports;})();
 __modules["./sec-service.cjs"]=(function(){const module={exports:{}};const require=id=>{if(!Object.hasOwn(__modules,id))throw Error('Unexpected dependency '+id);return __modules[id];};
 'use strict';
 const {canonicalCik}=require('./sec-client.cjs');
 const {reports,extract,chooseReport}=require('./sec-facts.cjs');
 const {buildAnnual}=require('./scanner-annual.cjs');
-const {extractSegments}=require('./scanner-segments.cjs');
+const {extractSegments,reviewedSegments}=require('./scanner-segments.cjs');
 class InputError extends Error{}
 const normalize=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
 function searchCatalog(raw,query){
@@ -709,7 +740,7 @@ function createService(client){
   if(action==='import'&&(!['roic','ebitda'].includes(params.calculator)||typeof params.accession!=='string'||!/^\d{10}-\d{2}-\d{6}$/.test(params.accession)))throw new InputError('Selecciona calculadora e informe válidos.');
   const sub=await client.submissions(cik);
   if(checkedCik(sub?.cik)!==cik)throw Error('Identidad SEC inconsistente.');
-  if(action==='scanner'||action==='segments'){const profile=buildAnnual(sub,await client.facts(cik));if(action==='scanner')return profile;const latest=profile.years[0];if(profile.eligibility!=='eligible'||!latest?.report)return {items:[],reason:'Datos principales pendientes'};return extractSegments(await client.instance(latest.report),latest.report,latest.fields.revenue.value);}
+  if(action==='scanner'||action==='segments'){const profile=buildAnnual(sub,await client.facts(cik));if(action==='scanner')return profile;const latest=profile.years[0];if(profile.eligibility!=='eligible'||!latest?.report)return {items:[],reason:'Datos principales pendientes'};const total=latest.fields.revenue.value;const reviewed=reviewedSegments(latest.report,total);if(reviewed)return reviewed;return extractSegments(await client.instance(latest.report),latest.report,total);}
   if(action==='reports')return {cik,name:sub.name,reports:reports(sub).filter(r=>r.form==='10-K').slice(0,20).map(r=>chooseReport(sub,r.accession))};
   try{chooseReport(sub,params.accession)}catch{throw new InputError('El informe no corresponde a la empresa seleccionada.');}
   const facts=await client.facts(cik);

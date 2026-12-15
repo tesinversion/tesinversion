@@ -12,14 +12,14 @@ const profile={schema:'scanner-annual-v1',company:{cik:rawCik,name:'Example Comp
  const action=route.request().postDataJSON().action;calls.push(action);let data;
  if(action==='catalog')data={companies:[{cik,ticker:'TEST',name:'Example Company'}]};
  else if(action==='scanner'){data=JSON.parse(JSON.stringify(profile));if(malformed)data.years[0].fields.revenue.source='https://www.sec.gov/Archives/edgar/data/456/another.htm';}
- else if(action==='segments')data={items:[]};else throw Error(action);
+ else if(action==='segments')data={end:profile.years[0].end,accession:profile.years[0].report.accession,views:[{axis:'ProductOrServiceAxis',axisLabel:'Productos y servicios',basis:'net_sales',base:90,method:'xbrl',items:[{label:'Producto A',value:60},{label:'Producto B',value:30}]},{axis:'StatementGeographicalAxis',axisLabel:'Regiones geográficas',basis:'revenue',base:100,method:'xbrl',items:[{label:'Región A',value:80},{label:'Región B',value:20}]}]};else throw Error(action);
  return route.fulfill({headers:{'Access-Control-Allow-Origin':'*','Content-Type':'application/json'},json:{mode:'live-preview',data}});}
  if(u.origin!==host)return route.abort();
  if(u.pathname==='/assets/account-nav.js')return route.fulfill({contentType:'application/javascript',body:"window.AIAccountSession={getClient:async()=>({auth:{getSession:async()=>({data:{session:{access_token:'mock.test.token'}}})}})};"});
  let file=u.pathname.slice(1);if(!file||file.endsWith('/'))file+='index.html';return fs.existsSync(file)&&fs.statSync(file).isFile()?route.fulfill({path:path.resolve(file)}):route.fulfill({status:404,body:''});
  });
  await page.goto(host+'/escaner/?ticker=TEST');
- await page.locator('#scanner-report .atlas-title').waitFor();
+ await page.locator('#scanner-report .atlas-title').waitFor();await page.locator('.atlas-segment-views figure').nth(1).waitFor();assert.equal(await page.locator('.atlas-segment-views figure').count(),2);assert.match(await page.locator('.atlas-segment-views figure').first().innerText(),/ventas netas/);assert.match(await page.locator('.atlas-segment-views figure').nth(1).innerText(),/ingresos totales/);
  assert.match(await page.locator('#scanner-report .atlas-kpis').innerText(),/20%/);assert.doesNotMatch(await page.locator('#scanner-report .atlas-kpis').innerText(),/999/);
  assert.equal(await page.locator('#scanner-report .atlas-series-track.atlas-signed i[data-sign="negative"]').count()>=1,true);
  const negative=await page.locator('#scanner-report .atlas-series-track.atlas-signed i[data-sign="negative"]').first().evaluate(e=>({left:parseFloat(e.style.left),width:parseFloat(e.style.width)}));assert.ok(negative.width>0&&Math.abs(negative.left+negative.width-50)<1e-8);

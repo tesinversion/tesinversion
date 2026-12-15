@@ -161,15 +161,18 @@ async function selectLive(company,writeHistory=true){
 }
 async function loadSegments(company,profile,rendered){
  const block=report.querySelector('.atlas-grid > section:first-child');if(!block)return;
- const fallback=block.innerHTML;try{
+ const fallback=block.innerHTML;const fail=msg=>{if(rendered===generation)block.innerHTML=fallback.replace('Se intentará consultar después de cargar las cifras principales.',escapeHTML(msg));};
+ try{
  const result=await liveCall({action:'segments',cik:company.cik});
  if(rendered!==generation)return;
  const latest=profile.years[0],rev=get('revenue',latest);
- if(result.end!==latest.end||result.accession!==latest.report.accession||!finite(rev)||!Array.isArray(result.items)||result.items.length<2||result.items.some(x=>typeof x.label!=='string'||!finite(x.value)||x.value<0)||Math.abs(result.items.reduce((z,x)=>z+x.value,0)-rev)>0.01)throw Error('not_reconciled');
- const colors=['var(--atlas-category)','#c5b3f2','#f5ca80','#78e0b4','#f29da9'];
- const source=sourceURL(latest);
- block.innerHTML='<h2>¿De dónde vienen sus ingresos?</h2><figure class="atlas-figure"><div class="atlas-stack" aria-hidden="true">'+result.items.map((x,i)=>'<span style="width:'+(x.value/rev*100)+'%;background:'+colors[i%colors.length]+'"></span>').join('')+'</div><div class="atlas-legend">'+result.items.map((x,i)=>'<div class="atlas-row"><span><i class="atlas-swatch" style="background:'+colors[i%colors.length]+'"></i>'+escapeHTML(x.label)+'</span><strong>'+num(x.value)+' M · '+pct(x.value/rev*100)+'</strong></div>').join('')+'</div><figcaption class="atlas-note">Desglose '+escapeHTML(result.axisLabel)+'; conciliado con ingresos consolidados. Etiquetas XBRL normalizadas. '+(source?'<a class="atlas-source" href="'+escapeHTML(source)+'">Informe original</a>':'')+'</figcaption></figure>';
- }catch(e){if(rendered===generation)block.innerHTML=fallback.replace('Se intentará consultar después de cargar las cifras principales.','No se encontró un desglose compatible y conciliado en esta consulta.');}
+ if(!Array.isArray(result.views)||!result.views.length){fail('No se encontró un desglose compatible y conciliado en este informe.');return;}
+ if(result.end!==latest.end||result.accession!==latest.report.accession||!finite(rev)||rev<=0||result.views.length>4)throw Error('not_reconciled');
+ const views=result.views.filter(v=>['StatementBusinessSegmentsAxis','ProductOrServiceAxis','StatementGeographicalAxis','GeographicalAxis'].includes(v.axis)&&typeof v.axisLabel==='string'&&['xbrl','reviewed_10k'].includes(v.method)&&finite(v.base)&&v.base>0&&(v.basis==='revenue'?Math.abs(v.base-rev)<=0.001:v.basis==='net_sales'&&v.base<rev)&&Array.isArray(v.items)&&v.items.length>=2&&v.items.length<=31&&v.items.every(x=>typeof x.label==='string'&&finite(x.value)&&x.value>=0)&&Math.abs(v.items.reduce((z,x)=>z+x.value,0)-v.base)<=0.001);
+ if(!views.length)throw Error('not_reconciled');
+ const colors=['var(--atlas-category)','#c5b3f2','#f5ca80','#78e0b4','#f29da9'],source=sourceURL(latest);
+ block.innerHTML='<h2>¿De dónde vienen sus ingresos?</h2><div class="atlas-segment-views">'+views.map(v=>'<figure class="atlas-figure"><h3>'+escapeHTML(v.axisLabel)+'</h3><div class="atlas-stack" aria-hidden="true">'+v.items.map((x,i)=>'<span style="width:'+(x.value/v.base*100)+'%;background:'+colors[i%colors.length]+'"></span>').join('')+'</div><div class="atlas-legend">'+v.items.map((x,i)=>'<div class="atlas-row"><span><i class="atlas-swatch" style="background:'+colors[i%colors.length]+'"></i>'+escapeHTML(x.label)+'</span><strong>'+num(x.value)+' M · '+pct(x.value/v.base*100)+'</strong></div>').join('')+'</div><figcaption class="atlas-note">Base: '+(v.basis==='net_sales'?'ventas netas':'ingresos totales')+' · '+num(v.base)+' M USD. '+(v.method==='reviewed_10k'?'Datos contrastados con el 10-K (nota 11).':'Desglose XBRL conciliado.')+' '+(source?'<a class="atlas-source" href="'+escapeHTML(source)+'">Informe original</a>':'')+'</figcaption></figure>').join('')+'</div>';
+ }catch(e){fail(e.message==='not_reconciled'?'El desglose disponible no supera la validación contable.':liveError(e));}
 }
 function show(company,writeHistory=true){
  clearTimeout(timer);
