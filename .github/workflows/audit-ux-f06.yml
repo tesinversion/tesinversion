@@ -51,6 +51,8 @@ jobs:
         run: node scripts/test-account-otp-browser.cjs
       - name: Calculadoras abiertas y páginas de membresía (simuladas)
         run: node scripts/test-open-calculators-browser.cjs
+      - name: Escáner — cobertura, procedencia y gráficos (simulado)
+        run: node scripts/test-scanner-browser.cjs
       - name: Servidor local y auditoría
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/ux-http.log 2>&1 &
