@@ -23,7 +23,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Consultar seis recursos EDGAR secuencialmente
+      - name: Consultar ocho recursos EDGAR secuencialmente
         run: node scripts/sec-live-pilot.cjs
       - uses: actions/upload-artifact@v4
         if: always()
