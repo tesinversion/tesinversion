@@ -27,7 +27,7 @@ const fact=(value,tag,r=report)=>({state:'imported',value,original:value,unit:'U
      let json;
      if(action==='status')json={enabled:true,quota:quota()};
      else if(action==='catalog')json={companies:[{cik:'0000320193',ticker:'AAPL',name:'Apple Inc.'},{cik:'0000789019',ticker:'MSFT',name:'Microsoft Corporation'},{cik:'0000000001',ticker:'APP',name:'App Example Inc.'}]};
-     else if(action==='reports')json={cik:'0000320193',reports:mode==='cagr'?[report,first,newer]:[report,newer]};
+     else if(action==='reports')json={cik:'0000320193',reports:['cagr','working-capital'].includes(mode)?[report,first,newer]:[report,newer]};
      else if(action==='import'){assert.equal(route.request().method(),'POST');if(used)return route.fulfill({status:429,json:{code:'account_daily_limit',error:'Has utilizado tu importación de hoy.',quota:quota()}});if(delay)await new Promise(r=>release=r);const missing={state:'review',value:null,reason:'Pendiente'};const map={
        ebitda:{revenue:fact(416161,'Revenue'),ebit:fact(133050,'OperatingIncomeLoss'),da:missing},
        roic:{ebit:fact(133050,'OperatingIncomeLoss'),equity:fact(73733,'StockholdersEquity'),invest:fact(18763,'MarketableSecuritiesCurrent'),short:missing,long:missing,tax:missing},
@@ -36,7 +36,7 @@ const fact=(value,tag,r=report)=>({state:'imported',value,original:value,unit:'U
        cagr:{initial:fact(383285,'Revenue',first),final:fact(416161,'Revenue')},
        'working-capital':{inventory:fact(5718,'InventoryNet'),receivables:fact(39777,'AccountsReceivableNetCurrent'),payables:fact(69860,'AccountsPayableCurrent'),sales:fact(416161,'Revenue')}
       };if(mode==='cagr')assert.equal(u.searchParams.get('startAccession'),first.accession);
-      used=true;json={calculator:mode,company:'Apple Inc.',report,unit:'USD',scale:'millones',quota:quota(),fields:map[mode],...(mode==='cagr'?{startReport:first,metric:'Ingresos'}:{})};}
+      used=true;json={calculator:mode,company:'Apple Inc.',report,unit:'USD',scale:'millones',quota:quota(),fields:map[mode],...(mode==='cagr'?{startReport:first,metric:'Ingresos'}:{}),...(mode==='working-capital'?{history:[{calculator:mode,company:'Apple Inc.',report:first,unit:'USD',scale:'millones',fields:{inventory:fact(6331,'InventoryNet',first),receivables:fact(29508,'AccountsReceivableNetCurrent',first),payables:fact(62611,'AccountsPayableCurrent',first),sales:{...fact(383285,'Revenue',first),start:'2022-09-25'}},cost:{...fact(214137,'CostOfRevenue',first),start:'2022-09-25'}},{calculator:mode,company:'Apple Inc.',report,unit:'USD',scale:'millones',fields:map[mode],cost:missing}]}:{})};}
 
      else return route.fulfill({status:400,json:{}});
      return route.fulfill({json});
@@ -60,6 +60,7 @@ const fact=(value,tag,r=report)=>({state:'imported',value,original:value,unit:'U
    assert.equal(await page.locator('#'+key).inputValue(),original);assert.equal(await page.locator('#secQuotaText').innerText(),'0 de 1 disponible');
    page.once('dialog',d=>d.dismiss());await page.locator('#secLiveApply').click();assert.equal(await page.locator('#'+key).inputValue(),original);
    page.once('dialog',d=>d.accept());await page.locator('#secLiveApply').click();await page.waitForFunction(({k,v})=>document.getElementById(k).value===String(v),{k:key,v:amount});
+   if(mode==='working-capital'){await page.locator('#wc-clear-history').click();await page.locator('#wc-save-year').click();const before=calls.filter(x=>x==='import').length;await page.locator('#wc-new-year').fill('2023');await page.locator('#wc-add-year').click();await page.waitForFunction(()=>document.querySelectorAll('#wc-history-rows tr').length===2);const row=page.locator('#wc-history-rows tr').first();assert.equal(await row.locator('[data-key="year"]').inputValue(),'2023');assert.equal(await row.locator('[data-key="inventory"]').inputValue(),'6331');assert.equal(await row.locator('[data-key="cost"]').inputValue(),'214137');assert.equal(await row.locator('a').getAttribute('href'),first.url);assert.equal(calls.filter(x=>x==='import').length,before);}
    if(pending)assert.equal(await page.locator('#'+pending).inputValue(),'');if(mode==='cagr'){assert.equal(await page.locator('#startYear').inputValue(),'2023');assert.equal(await page.locator('#endYear').inputValue(),'2025');assert.equal(await page.locator('#initial').inputValue(),'383285');assert.equal(await page.locator('#metric').inputValue(),'Ingresos');}assert.match(await page.locator('.intro .tag').innerText(),/SEC dinámicos/);
    assert.equal(await page.locator('#secUndo').isVisible(),true);
    if(pending)assert.match(await page.locator('#secSummary').innerText(),/Pendientes/);

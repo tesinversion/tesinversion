@@ -88,7 +88,7 @@ export function createHandler({env=process.env,fetcher=(...a)=>globalThis.fetch(
     reservation=id;
    }
    dispatch ||= makeDispatch();
-   const data=await dispatch(p);
+   let data=await dispatch(p);
    if(p.action!=='import')return respond(data);
    if(!compatible(data,p)){
     const q=await quota(user.id,'release',reservation);reservation=null;
@@ -98,6 +98,18 @@ export function createHandler({env=process.env,fetcher=(...a)=>globalThis.fetch(
    const q=await quota(user.id,'finish',reservation);
    if(q.status!=='consumed')throw Error('quota finish');
    reservation=null;
+   // Historical WC is part of this single charged import, not a new quota path.
+   if(p.calculator==='working-capital'&&Array.isArray(data.history)){
+    const seen=new Set(),history=[];
+    for(const row of data.history.slice(0,10)){
+     const r=row?.report,y=r?.end?.slice(0,4);
+     if(!y||seen.has(y)||row.company!==data.company||!compatible(row,{...p,accession:r.accession}))continue;
+     const f=row.cost,s=row.fields.sales;
+     const validCost=f?.state==='imported'&&Number.isFinite(f.value)&&f.value>=0&&f.value===f.original&&f.unit==='USD'&&f.scale==='millones'&&f.accession===r.accession&&f.end===r.end&&f.source===r.url&&typeof f.tag==='string'&&f.tag.trim()&&s.state==='imported'&&validDate(f.start)&&f.start===s.start;
+     history.push({...row,cost:validCost?f:{state:'review',value:null,reason:'Coste de ventas no confirmado.'}});seen.add(y);
+    }
+    data={...data,history};
+   }
    return respond({...data,quota:quotaView(q)});
   }catch(e){
    // A release with the exact reservation ID can never undo a committed consumption.

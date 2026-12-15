@@ -10,7 +10,7 @@
  const labels={ebit:'EBIT',tax:'Tasa impositiva efectiva',equity:'Patrimonio',short:'Deuda corriente',long:'Deuda no corriente',leaseShort:'Arrendamientos operativos corrientes',leaseLong:'Arrendamientos operativos no corrientes',invest:'Valores negociables CP',cash:'Efectivo',revenue:'Ingresos',da:'Depreciación y amortización',securities:'Inversiones líquidas CP',nonoperating:'Resultado no operativo neto',discontinued:'Operaciones discontinuadas',reported:'Beneficio neto consolidado reportado',initial:'Ingresos iniciales',final:'Ingresos finales',inventory:'Inventarios',receivables:'Cuentas por cobrar comerciales',payables:'Cuentas por pagar comerciales',sales:'Ventas anuales'};
  if(mode==='beneficio-neto')labels.tax='Impuesto sobre beneficios';
  const number=new Intl.NumberFormat('es-ES',{maximumFractionDigits:6});
- let active=null,previous=null,edited=new Set();
+ let active=null,previous=null,edited=new Set(),wcCache=null,wcPending=false;
  const secLink=url=>typeof url==='string'&&/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/\d+\/\d{18}\/[A-Za-z0-9_.-]+\.htm[l]?$/.test(url);
  function cancelPendingCSV(){if(typeof csvRevision==='number')csvRevision++;}
  function sourceTag(){const tag=document.querySelector('.intro .tag');if(tag&&active)tag.textContent='Datos SEC dinámicos'+(edited.size?' + manuales':'')+' · editables';}
@@ -51,7 +51,7 @@
   // Explicit apply replaces all numerical fields, never leaves mixed sample values.
   $('company').value=entry.company;if($('period'))$('period').value='FY';if($('year'))$('year').value=entry.report.end.slice(0,4);if(mode==='cagr'){$('metric').value='Ingresos';$('startYear').value=entry.startReport.end.slice(0,4);$('endYear').value=entry.report.end.slice(0,4);}$('currency').value='USD';$('scale').value=mode==='roic'?'m':'millones';
   for(const k of fields)$(k).value=entry.fields[k].state==='imported'?String(entry.fields[k].value):'';
-  active=entry;edited.clear();$('secSources').open=false;calc();renderFields();
+  active=entry;edited.clear();if(mode==='working-capital'&&entryUser)storeWCHistory(entry,entryUser,String(entry.report.cik),entry.company);$('secSources').open=false;calc();renderFields();
   notify('');$('secJump').hidden=false; $('secJump').focus();return true;
  }
  $('secJump').addEventListener('click',()=>{const k=fields.find(k=>$(k).value.trim()==='')||fields[0];$(k).scrollIntoView({block:'center'});$(k).focus({preventScroll:true});});
@@ -85,9 +85,9 @@
  invalidate(0);
  async function auth(){
   if(!window.AIAccountSession)throw Error('Inicia sesión para consultar SEC.');
-  if(!client){client=await window.AIAccountSession.getClient();if(!unsubscribe){const sub=client.auth.onAuthStateChange((e,s)=>{const next=s?.user?.id||null;if(e==='SIGNED_OUT'||(e==='SIGNED_IN'&&sessionUser&&next!==sessionUser)){sessionUser=next;quotaSeq++;setQuota(null);clearCatalog();invalidate(0);query.value='';notify('La sesión cambió. Vuelve a buscar la empresa.');}});unsubscribe=sub.data.subscription;}}
+  if(!client){client=await window.AIAccountSession.getClient();if(!unsubscribe){const sub=client.auth.onAuthStateChange((e,s)=>{const next=s?.user?.id||null;if(e==='SIGNED_OUT'||(e==='SIGNED_IN'&&sessionUser&&next!==sessionUser)){sessionUser=next;wcCache=null;quotaSeq++;setQuota(null);clearCatalog();invalidate(0);query.value='';notify('La sesión cambió. Vuelve a buscar la empresa.');}});unsubscribe=sub.data.subscription;}}
   const {data,error}=await client.auth.getSession();if(error||!data.session?.access_token||!data.session?.user?.id)throw Error('Inicia sesión para consultar SEC.');
-  sessionUser=data.session.user.id;return {token:data.session.access_token,id:sessionUser};
+  if(sessionUser&&sessionUser!==data.session.user.id)wcCache=null;sessionUser=data.session.user.id;return {token:data.session.access_token,id:sessionUser};
  }
  async function call(params){const a=await auth();const res=await fetch('/api/sec-account?'+new URLSearchParams(params),{method:params.action==='import'?'POST':'GET',headers:{Authorization:'Bearer '+a.token},cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(25000)});
   let data;try{data=await res.json();}catch{throw Error('Consulta SEC no disponible. Puedes usar Manual o Importar CSV.');}
@@ -135,5 +135,55 @@
  document.addEventListener('input',e=>{if([...contextKeys,...fields].includes(e.target.id))invalidate(2);});
  document.addEventListener('change',e=>{if(contextKeys.includes(e.target.id))invalidate(2);});
  document.addEventListener('ai-calc-data-replaced',()=>invalidate(2));
- window.addEventListener('storage',e=>{if(e.key==='ai-session-preview-v1'||e.key===null){quotaSeq++;setQuota(null);clearCatalog();invalidate(0);query.value='';}});
+// Only the authenticated preview can retrieve historical data. Cache is in-memory,
+// scoped to the authenticated owner and the exact verified SEC issuer.
+ const normCik=x=>String(x||'').replace(/^0+/,'');
+ function verifiedWCReport(r,cik){
+  return r&&r.form==='10-K'&&normCik(r.cik)===normCik(cik)&&/^\d{10}-\d{2}-\d{6}$/.test(r.accession||'')&&validDate(r.end)&&validDate(r.filed)&&r.filed>=r.end&&Array.isArray(r.amendments)&&r.amendments.length===0&&secLink(r.url)&&r.url.startsWith('https://www.sec.gov/Archives/edgar/data/'+normCik(cik)+'/'+r.accession.replace(/-/g,'')+'/');
+ }
+ function wcField(f,r){return f?.state==='imported'&&Number.isFinite(f.value)&&f.value>=0&&f.original===f.value&&f.unit==='USD'&&f.scale==='millones'&&f.accession===r.accession&&f.end===r.end&&f.source===r.url&&typeof f.tag==='string'&&f.tag.trim()?f.value:null;}
+ function storeWCHistory(data,id,cik,alias){
+  if(mode!=='working-capital'||id!==sessionUser||data.calculator!==mode||data.unit!=='USD'||data.scale!=='millones'||typeof data.company!=='string')return;
+  const rows=new Map(),history=Array.isArray(data.history)?data.history.slice(0,10):[];
+  for(const row of history){
+   const r=row?.report;if(row?.calculator!==mode||row.company!==data.company||row.unit!=='USD'||row.scale!=='millones'||!verifiedWCReport(r,cik)||!row.fields)continue;
+   const year=Number(r.end.slice(0,4));if(rows.has(year))continue;
+   const vals=Object.fromEntries(fields.map(k=>[k,wcField(row.fields[k],r)]));
+   if(!Object.values(vals).some(v=>v!==null))continue;
+   const cost=validDate(row.cost?.start)&&row.cost.start===row.fields.sales?.start&&vals.sales!==null?wcField(row.cost,r):null;
+   rows.set(year,{year,...vals,cost,source:r.url,origin:'SEC EDGAR · 10-K '+year,issuer:normCik(cik)});
+  }
+  if(rows.size)wcCache={owner:id,cik:normCik(cik),aliases:new Set([normal(data.company),normal(alias),...(selectedCompany&&normCik(selectedCompany.cik)===normCik(cik)?[normal(selectedCompany.name),normal(selectedCompany.ticker)]:[]),...(normCik(cik)==='320193'?['apple','aapl']:[])]),rows};
+ }
+ if(mode==='working-capital'&&liveHost)window.AIWorkingCapitalHistory={
+  async period(company,year,currency,scale){
+   if(currency!=='USD'||scale!=='millones')throw Error('La importación SEC requiere USD en millones. Usa los datos manuales para otras unidades.');
+   if(wcPending||busy)throw Error('Hay una consulta en curso. Intenta nuevamente al finalizar.');
+   wcPending=true;
+   try{
+    const a=await auth(),name=normal(company);
+    if(wcCache?.owner===a.id&&wcCache.aliases.has(name)){
+     const row=wcCache.rows.get(year);if(!row)throw Error('Ese período no está disponible en los informes recuperados. Puedes añadirlo manualmente.');
+     return {...row};
+    }
+    let cik;
+    if(selectedCompany&&[normal(selectedCompany.name),normal(selectedCompany.ticker)].includes(name))cik=selectedCompany.cik;
+    else if(active&&normal(active.company)===name)cik=String(active.report.cik).padStart(10,'0');
+    else if(['apple','aapl'].includes(name))cik='0000320193'; // Identidad del ejemplo aprobado.
+    else{const catalog=await getCatalog(),matches=catalog.filter(r=>r.nt===name||r.nn===name);if(matches.length!==1)throw Error('Selecciona la empresa exacta en Importar SEC o escribe su ticker o nombre oficial.');cik=matches[0].cik;}
+    const {data:listing,id:owner}=await call({action:'reports',cik});
+    if(owner!==a.id||sessionUser!==a.id||normCik(listing.cik)!==normCik(cik))throw Error('Identidad o sesión no confirmadas.');
+    const matches=(listing.reports||[]).filter(r=>verifiedWCReport(r,cik)&&Number(r.end.slice(0,4))===year);
+    if(matches.length!==1)throw Error('No hay un 10-K anual compatible y único para ese período.');
+    const target=matches[0],{data,id}=await call({action:'import',cik,accession:target.accession,calculator:mode});
+    if(id!==a.id||sessionUser!==a.id||data.report?.accession!==target.accession||data.report?.end!==target.end||data.report?.url!==target.url||!verifiedWCReport(data.report,cik))throw Error('Identidad, sesión o período no confirmados.');
+    storeWCHistory(data,id,cik,company);
+    const row=wcCache?.owner===id&&wcCache.cik===normCik(cik)?wcCache.rows.get(year):null;
+    if(!row)throw Error('No se recuperaron partidas compatibles para ese período. Añádelo manualmente.');
+    return {...row};
+   }finally{wcPending=false;}
+  },
+  snapshot(company,year,values){if(!wcCache||wcCache.owner!==sessionUser||!wcCache.aliases.has(normal(company)))return null;const r=wcCache.rows.get(year);return r&&fields.every((k,i)=>r[k]!==null&&r[k]===values[i])?{...r}:null;}
+ };
+ window.addEventListener('storage',e=>{if(e.key==='ai-session-preview-v1'||e.key===null){wcCache=null;quotaSeq++;setQuota(null);clearCatalog();invalidate(0);query.value='';}});
 })();

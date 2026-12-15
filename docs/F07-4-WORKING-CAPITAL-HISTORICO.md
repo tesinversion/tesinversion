@@ -9,3 +9,7 @@ Aprobado por autora: referencia WC/ventas 0–20%, >20% investigar; negativos ne
 
 ## Ajustes de revisión visual · 15/12/2026
 Autora confirma máximo de 10 ejercicios (sustituye propuesta de 12); selector de año explícito o anterior automático, contador, orden cronológico, prevención de duplicados. Acceso visible al histórico desde cabecera y resultados, nota extensa trasladada debajo del histórico. CCC visible en diagnóstico: último año, variación interanual solo con tres cierres consecutivos y dos CCC calculables, gráfico y mensajes de datos faltantes. Se conserva fórmula CCC, PDF histórico y otras funciones. Sin FCF, escáner, servidor ni cambios de cuotas.
+
+
+## Períodos automáticos · 15/12/2026
+Solicitud de autora: «Añadir período» importa automáticamente por año para la empresa seleccionada, actualizando todas las visualizaciones; alternativa manual. En el piloto SEC privado una importación WC entrega hasta diez períodos anuales de la misma empresa (seleccionado + hasta nueve recientes), reutilizando una sola lectura de submissions/companyfacts y la reserva diaria existente. Sin cambio de límite diario ni gate global. Caché solo en memoria, vinculada al usuario autenticado y CIK, no persiste. Coste de ventas se incluye si coincide el inicio fiscal con ingresos. Partidas no verificadas permanecen vacías; cada fila importada conserva enlace 10-K. No se habilita IFRS ni producción; sin cambios FCF o escáner. Pruebas sintéticas de extracción y reutilización sin importación adicional.

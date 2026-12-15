@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const {extractExtra,createAccountService,CALCULATORS}=require('../lib/sec-calculator-extra.cjs');
+const {extractExtra,extractWCHistory,createAccountService,CALCULATORS}=require('../lib/sec-calculator-extra.cjs');
 const acc='0000320193-25-000079',first='0000320193-23-000106';
 const sub={cik:320193,name:'Apple Inc.',filings:{recent:{form:['10-K','10-K'],accessionNumber:[acc,first],reportDate:['2025-09-27','2023-09-30'],filingDate:['2025-10-31','2023-11-03'],primaryDocument:['aapl-20250927.htm','aapl-20230930.htm']}}};
 const facts={cik:320193,entityName:'Apple Inc.',facts:{'us-gaap':{}}};
@@ -8,7 +8,9 @@ add('CashAndCashEquivalentsAtCarryingValue',35934);add('MarketableSecuritiesCurr
 const get=(mode)=>extractExtra(mode,sub,facts,acc,first);
 let n=0;function eq(a,b){assert.equal(a,b);n++;}
 const pos=get('posicion-financiera').fields;eq(pos.cash.value,35934);eq(pos.securities.value,18763);eq(pos.short.value,null);eq(pos.long.value,null);eq(Object.keys(pos).sort().join(','),'cash,long,securities,short');eq(Object.hasOwn(pos,'opShort'),false);eq(Object.hasOwn(pos,'opLong'),false);
+add('CostOfRevenue',220960,'duration');add('CostOfRevenue',214137,'duration',true);
 const wc=get('working-capital').fields;eq(wc.inventory.value+wc.receivables.value-wc.payables.value,-24365);eq(wc.sales.value,416161);
+const historical=extractWCHistory(sub,facts,acc);eq(historical.length,2);eq(historical[0].report.accession,acc);eq(historical[0].cost.value,220960);eq(historical[1].report.accession,first);eq(historical[1].fields.sales.value,383285);eq(historical[1].fields.inventory.value,null);eq(historical[1].cost.value,214137);
 const net=get('beneficio-neto').fields;eq(net.ebit.value,133050);eq(net.reported.value,null);eq(net.discontinued.value,null);eq(net.nonoperating.value,null);
 add('NetIncomeLossAttributableToNoncontrollingInterest',0,'duration');eq(get('beneficio-neto').fields.reported.value,90000);delete facts.facts['us-gaap'].NetIncomeLossAttributableToNoncontrollingInterest;add('NetIncomeLossAttributableToNoncontrollingInterest',1000,'duration');eq(get('beneficio-neto').fields.reported.value,null);delete facts.facts['us-gaap'].NetIncomeLossAttributableToNoncontrollingInterest;
 add('ProfitLoss',91000,'duration');add('IncomeLossFromDiscontinuedOperationsNetOfTax',0,'duration');eq(get('beneficio-neto').fields.reported.value,91000);eq(get('beneficio-neto').fields.discontinued.value,0);
