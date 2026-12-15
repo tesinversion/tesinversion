@@ -7,7 +7,7 @@ const cp={8364:128,8218:130,402:131,8222:132,8230:133,8224:134,8225:135,710:136,
 const clean=s=>String(s??'').replace(/\s+/g,' ').trim().replace(/\u2212/g,'-').replace(/\u2192/g,'>').replace(/\u2264/g,'<=').replace(/\u2265/g,'>=').normalize('NFC');
 function hex(s){let out='';for(const c of clean(s)){const n=c.codePointAt(0),b=n>=32&&n<=126||n>=160&&n<=255?n:cp[n];if(b===undefined)throw Error('El PDF admite texto en caracteres latinos. Revisa el nombre o la métrica.');out+=b.toString(16).padStart(2,'0');}return '<'+out+'>';}
 function width(s,size){return [...clean(s)].reduce((n,c)=>n+(/[ilI.,:;!'|]/.test(c)?.34:/[MW@%]/.test(c)?.98:/[A-Z0-9]/.test(c)?.74:c===' '?.34:.62),0)*size;}
-function wrap(s,size,max){let lines=[],line='';for(const word of clean(s).split(' ')){let chunk=word;if(width(chunk,size)>max){for(const c of chunk){if(width(line+c,size)>max&&line){lines.push(line);line='';}line+=c;}continue;}const candidate=line?line+' '+chunk:chunk;if(line&&width(candidate,size)>max){lines.push(line);line=chunk;}else line=candidate;}if(line)lines.push(line);return lines;}
+function wrap(s,size,max){let lines=[],line='';for(const word of clean(s).split(' ')){let chunk=word;if(width(chunk,size)>max){if(line){lines.push(line);line='';}for(const c of chunk){if(width(line+c,size)>max&&line){lines.push(line);line='';}line+=c;}continue;}const candidate=line?line+' '+chunk:chunk;if(line&&width(candidate,size)>max){lines.push(line);line=chunk;}else line=candidate;}if(line)lines.push(line);return lines;}
 const num=n=>Number(n.toFixed(3)).toString();
 function page(r,index,total){
  const ops=[];let y=margin;const text=(s,x,top,size=11,bold=false,color='ink')=>{ops.push('BT /'+(bold?'F2':'F1')+' '+num(size)+' Tf '+colors[color].join(' ')+' rg 1 0 0 1 '+num(x)+' '+num(H-top-size)+' Tm '+hex(s)+' Tj ET');};
@@ -16,7 +16,7 @@ function page(r,index,total){
  const paragraph=(s,size=10,color='muted',maxLines=4,x=margin,max=content)=>{const lines=wrap(s,size,max);if(lines.length>maxLines)throw Error('El contenido es demasiado extenso para una página. Acorta el nombre o revisa los importes.');for(const l of lines){text(l,x,y,size,false,color);y+=size+3;}};
  const fit=(s,max,size,bold,x,top,color)=>{const n=Math.min(size,max/Math.max(1,width(s,1)));if(n<7.5)throw Error('Un valor es demasiado largo para el informe.');text(s,x,top,n,bold,color);};
  const label=s=>{text(s,margin,y,9,true,'navy');y+=16;};
- const row=(pair)=>{const [k,v]=pair;fit(k,content*.63,10,false,margin,y,'muted');const w=Math.min(content*.34,width(v,10.5));fit(v,content*.34,10.5,true,W-margin-w,y,'ink');y+=18;};
+ const row=(pair)=>{const [k,v]=pair;fit(k,content*.63,10,false,margin,y,'muted');const size=Math.min(10.5,content*.34/Math.max(1,width(v,1)));if(size<7.5)throw Error('Un valor es demasiado largo para el informe.');const w=[...clean(v)].reduce((n,c)=>n+(/[0-9]/.test(c)?0.556:/[., ]/.test(c)?0.278:c==='-'?0.333:c==='%'?0.889:c==='+'?0.584:0.62),0)*size;text(v,W-margin-w,y,size,true,'ink');y+=18;};
  rect(0,0,W,5,'navy');
  text('ARQUITECTURA DE LA INVERSIÓN',margin,y,10,true,'navy');text('INFORME FINANCIERO',W-margin-133,y,9,false,'muted');y+=30;
  fit(r.title,content,25,true,margin,y,'navy');y+=36;

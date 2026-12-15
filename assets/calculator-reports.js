@@ -13,6 +13,8 @@ const configs={
 const config=configs[mode],panel=$('ai-report-panel'),basket=$('ai-report-basket');if(!panel&&!basket)return;
 const trim=(s,n=120)=>String(s??'').trim().replace(/\s+/g,' ').slice(0,n);
 const val=id=>trim($(id)?.value,140),out=id=>trim($(id)?.textContent,420),pending=s=>!s||s==='—'?'Pendiente':s;
+// Preserve entered precision, localize separators, keep scientific notation explicit.
+function inputValue(id){const s=val(id);if(!s)return 'Pendiente';if(['startYear','endYear'].includes(id))return s;const m=s.match(/^([+-]?)(\d+)(?:\.(\d+))?$/);return m?m[1]+m[2].replace(/\B(?=(\d{3})+(?!\d))/g,'.')+(m[3]===undefined?'':','+m[3]):s.replace('.',',');}
 function snapshot(){
  if(!config)throw Error('Calculadora no disponible.');
  if(typeof window.calc==='function')window.calc();
@@ -26,7 +28,7 @@ function snapshot(){
  const origin=trim(document.querySelector('.intro .tag')?.textContent||'Datos del formulario');
  const label=mode==='posicion-financiera'?out('resultLabel'):config.main[0];
  const sources=$('secSources')&&!$('secSources').hidden?[...new Set([...$('secFields').querySelectorAll('a[href]')].map(a=>a.href).filter(x=>/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\//.test(x)))].slice(0,2):[];
- const r={mode,key:JSON.stringify([mode,company.toLowerCase(),year,period,currency,scale,mode==='cagr'?val('metric').toLowerCase():'']),title:config.title,company,context,origin,primary:[label,primary],inputs:config.inputs.map(([label,id])=>[label,pending(val(id))]),metrics:config.metrics.map(([label,id])=>[label,pending(out(id))]),formulas:[config.formula,out(config.equation)].filter(Boolean),interpretation:out('interpretation'),check:mode==='beneficio-neto'?out('checkText'):'',sources};
+ const r={mode,key:JSON.stringify([mode,company.toLowerCase(),year,period,currency,scale,mode==='cagr'?val('metric').toLowerCase():'']),title:config.title,company,context,origin,primary:[label,primary],inputs:config.inputs.map(([label,id])=>[label,inputValue(id)]),metrics:config.metrics.map(([label,id])=>[label,pending(out(id))]),formulas:[config.formula,out(config.equation)].filter(Boolean),interpretation:out('interpretation'),check:mode==='beneficio-neto'?out('checkText'):'',sources};
  if(!PDF.validReport(r))throw Error('Revisa el nombre, las cifras y la longitud de los campos.');
  // Verify layout before saving; a stored report is an immutable snapshot of the click.
  PDF.makePDF([r]);return r;
