@@ -154,7 +154,7 @@ throws('CSV CAGR cero final',()=>parseGrowthCSV(gcsv.replace('final,81','final,0
 throws('CSV CAGR falta año',()=>parseGrowthCSV(gcsv.replace('\nendYear,2022','')));
 const {parseWCCSV}=api('working-capital',['parseWCCSV']);
 check('WC positivo',wc(20,30,10,100).wc,40);
-check('WC cero',wc(20,30,50,100).band,'zero');
+check('WC cero',wc(20,30,50,100).band,'reference');
 check('WC ventas cero conserva saldo',wc(20,30,10,0).wc,40);
 check('WC ventas negativas sin ratio',wc(20,30,10,-100).ratio,null);
 check('WC ventas ausentes conserva saldo',wc(20,30,10,NaN).wc,40);
@@ -164,11 +164,11 @@ check('WC proveedores negativos',wc(20,30,-10,100).wc,null);
 check('WC inventarios ausentes',wc(NaN,30,10,100).wc,null);
 check('WC activos desbordados',wc(1e308,1e308,0,100).wc,null);
 check('WC ratio desbordado',wc(1e308,0,0,1e-300).ratio,null);
-check('WC inferior a 5%',wc(4,0,0,100).band,'low');
+check('WC inferior a 5%',wc(4,0,0,100).band,'reference');
 check('WC límite 5%',wc(5,0,0,100).band,'reference');
 check('WC límite 15%',wc(15,0,0,100).band,'reference');
 check('WC límite 25%',wc(25,0,0,100).band,'elevated');
-check('WC superior a 25%',wc(26,0,0,100).band,'high');
+check('WC superior a 25%',wc(26,0,0,100).band,'elevated');
 const wcsv='campo,valor\ninventory,20\nreceivables,30\npayables,60\nsales,100';
 check('CSV WC válido',parseWCCSV(wcsv).payables,60);
 check('CSV WC ventas cero',parseWCCSV(wcsv.replace('sales,100','sales,0')).sales,0);
@@ -179,7 +179,7 @@ throws('CSV WC desbordamiento',()=>parseWCCSV(wcsv.replace('inventory,20','inven
 console.log('CALCULADORAS '+passed+' pruebas financieras superadas');
 
 
-const {wcHistory}=api('working-capital',['wcHistory']);
+const {wcHistory,wcIndexed}=api('working-capital',['wcHistory','wcIndexed']);
 const years=[{year:2024,inventory:7286,receivables:33410,payables:68960,sales:391035,cost:210352},{year:2025,inventory:5718,receivables:39777,payables:69860,sales:416161,cost:220960}];
 let hist=wcHistory([...years].reverse());check('Histórico 2024',hist[0].wc,-28264);check('Histórico 2025',hist[1].wc,-24365);check('Variación anual',hist[1].delta,3899);check('Ratio 2024',hist[0].ratio,-28264/391035*100);check('Sin año previo',hist[0].delta,null);check('CCC con saldos medios',hist[1].ccc,365*((7286+5718)/2/220960+(33410+39777)/2/416161-(68960+69860)/2/220960));
 check('Sin coste, sin CCC',wcHistory([years[0],{...years[1],cost:NaN}])[1].ccc,null);
@@ -188,3 +188,6 @@ check('Sin año consecutivo',wcHistory([years[0],{...years[1],year:2026}])[1].de
 check('Sin saldo previo',wcHistory([{...years[0],payables:NaN},years[1]])[1].delta,null);
 check('Años duplicados',wcHistory([years[0],years[0]])[0].wc,null);
 check('Sin inventarios no se supone cero',wcHistory([years[0],{...years[1],inventory:NaN}])[1].wc,null);
+
+check('WC límite 20%',wc(20,0,0,100).band,'reference');check('WC superior al 20%',wc(20.01,0,0,100).band,'elevated');
+check('Aporte inventarios',hist[1].contributions.inventory,-1568);check('Aporte clientes',hist[1].contributions.receivables,6367);check('Aporte proveedores',hist[1].contributions.payables,-900);check('Impacto caja',hist[1].cashImpact,-3899);check('Variación pp',hist[1].ratioDelta,hist[1].ratio-hist[0].ratio);check('Sin comparativo',hist[0].contributions,null);check('Sin año consecutivo, sin impacto',wcHistory([years[0],{...years[1],year:2026}])[1].cashImpact,null);check('Sin ventas, conserva impacto',wcHistory([years[0],{...years[1],sales:NaN}])[1].cashImpact,-3899);check('Sin ventas, sin pp',wcHistory([years[0],{...years[1],sales:NaN}])[1].ratioDelta,null);let indexed=wcIndexed(hist);check('Base común',indexed.baseYear,2024);check('Base 100 ventas',indexed.rows[0].sales,100);check('Índice inventarios',indexed.rows[1].inventory,5718/7286*100);check('Base cero se omite',wcIndexed(wcHistory([{...years[0],inventory:0},years[1]])).baseYear,2025);check('Base ausente',wcIndexed(wcHistory(years.map(r=>({...r,inventory:0})))).baseYear,null);check('Sin dato no es cero',wcIndexed(wcHistory([years[0],{...years[1],inventory:NaN}])).rows[1].inventory,null);check('Inventario cero posterior',wcIndexed(wcHistory([years[0],{...years[1],inventory:0}])).rows[1].inventory,0);console.log('WC histórico y diagnóstico: '+passed+' pruebas acumuladas');
