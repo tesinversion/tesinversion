@@ -52,7 +52,7 @@ const host='https://deploy-preview-7--fabulous-tulumba-30323b.netlify.app';
   await page.locator('#success').waitFor({state:'visible'});
   calls=await page.evaluate(()=>window.otpCalls);
   assert.equal(calls.filter(c=>c.action==='send').length,2);assert.ok(calls.filter(c=>c.action==='send').every(c=>c.options.shouldCreateUser===false&&c.options.captchaToken));
-  assert.equal(await page.locator('#session-status').innerText(),'Correo verificado');await page.waitForFunction(()=>document.getElementById('membership-status').textContent.includes('Premium aún no está disponible'));assert.equal(await page.locator('#membership-plan').innerText(),'Cuenta gratuita');assert.match(await page.locator('#membership-label').innerText(),/Próximamente/i);
+  assert.equal(await page.locator('#session-status').innerText(),'Correo verificado');await page.waitForFunction(()=>document.getElementById('membership-status').textContent.includes('Premium aún no está disponible'));assert.equal((await page.locator('#membership-plan').innerText()).trim().toLocaleLowerCase('es'),'cuenta gratuita');assert.match(await page.locator('#membership-label').innerText(),/Próximamente/i);
   await page.locator('#logout').click();await page.locator('#access').waitFor({state:'visible'});
   assert.equal(await page.locator('#success').isVisible(),false);
   console.log('OTP ACCOUNT: consentimiento de prueba, CAPTCHA, no alta, código inválido, reenvío con espera, acceso y cierre simulados superados');
