@@ -5,3 +5,7 @@
 
 ## Diagnóstico histórico · 15/12/2026
 Aprobado por autora: referencia WC/ventas 0–20%, >20% investigar; negativos neutrales por modelo. Gráficos de ratio, ventas/inventario base 100 (primer año con ambas partidas positivas) y saldos comerciales; sin unir años no consecutivos, sin imputación de faltantes. Desglose por año consecutivo: Δinventario, Δclientes y −Δproveedores; impacto teórico −ΔWC, no FCF reportado. PDF histórico conserva una página por ejercicio e incorpora contribuciones e impacto. No consultas SEC nuevas ni cambios de permisos/servidor. Pruebas de motor y navegador añadidas.
+
+
+## Ajustes de revisión visual · 15/12/2026
+Autora confirma máximo de 10 ejercicios (sustituye propuesta de 12); selector de año explícito o anterior automático, contador, orden cronológico, prevención de duplicados. Acceso visible al histórico desde cabecera y resultados, nota extensa trasladada debajo del histórico. CCC visible en diagnóstico: último año, variación interanual solo con tres cierres consecutivos y dos CCC calculables, gráfico y mensajes de datos faltantes. Se conserva fórmula CCC, PDF histórico y otras funciones. Sin FCF, escáner, servidor ni cambios de cuotas.
