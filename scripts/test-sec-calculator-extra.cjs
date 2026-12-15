@@ -7,7 +7,7 @@ function add(tag,v,kind='instant',old=false){const row={end:old?'2023-09-30':'20
 add('CashAndCashEquivalentsAtCarryingValue',35934);add('MarketableSecuritiesCurrent',18763);add('OperatingLeaseLiabilityCurrent',1579);add('OperatingLeaseLiabilityNoncurrent',10911);add('LongTermDebtCurrent',12000);add('InventoryNet',5718);add('AccountsReceivableNetCurrent',39777);add('AccountsPayableCurrent',69860);add('RevenueFromContractWithCustomerExcludingAssessedTax',416161,'duration');add('RevenueFromContractWithCustomerExcludingAssessedTax',383285,'duration',true);add('OperatingIncomeLoss',133050,'duration');add('IncomeTaxExpenseBenefit',20000,'duration');add('NetIncomeLoss',90000,'duration');
 const get=(mode)=>extractExtra(mode,sub,facts,acc,first);
 let n=0;function eq(a,b){assert.equal(a,b);n++;}
-const pos=get('posicion-financiera').fields;eq(pos.cash.value,35934);eq(pos.securities.value,18763);eq(pos.short.value,null);eq(pos.long.value,null);eq(pos.opShort.value,1579);
+const pos=get('posicion-financiera').fields;eq(pos.cash.value,35934);eq(pos.securities.value,18763);eq(pos.short.value,null);eq(pos.long.value,null);eq(Object.keys(pos).sort().join(','),'cash,long,securities,short');eq(Object.hasOwn(pos,'opShort'),false);eq(Object.hasOwn(pos,'opLong'),false);
 const wc=get('working-capital').fields;eq(wc.inventory.value+wc.receivables.value-wc.payables.value,-24365);eq(wc.sales.value,416161);
 const net=get('beneficio-neto').fields;eq(net.ebit.value,133050);eq(net.reported.value,null);eq(net.discontinued.value,null);eq(net.nonoperating.value,null);
 add('ProfitLoss',91000,'duration');add('IncomeLossFromDiscontinuedOperationsNetOfTax',0,'duration');eq(get('beneficio-neto').fields.reported.value,91000);eq(get('beneficio-neto').fields.discontinued.value,0);

@@ -852,8 +852,8 @@
       "Endeudamiento neto"
     ],
     "cat": "capital",
-    "formula": "Deuda neta = Deuda financiera total − Efectivo y equivalentes",
-    "definition": "La deuda neta es la diferencia entre la deuda financiera total de una empresa y el efectivo que tiene disponible. Refleja la carga real de endeudamiento, ya que considera que parte de la deuda podría pagarse inmediatamente con el efectivo disponible. Es una métrica más útil que la deuda bruta para evaluar el nivel de riesgo financiero de una empresa. Se utiliza frecuentemente junto con el EBITDA para analizar la capacidad de pago. La relación Deuda Neta / EBITDA compara la deuda neta con una aproximación al resultado operativo anual antes de depreciación y amortización. No representa un plazo efectivo de repago, ya que el EBITDA no es flujo de caja disponible. En general: < 2x → nivel saludable, 2x – 3x → moderado y > 3x – 4x → elevado (depende del sector).",
+    "formula": "Deuda neta = Deuda financiera total − Caja total",
+    "definition": "La deuda neta es la diferencia entre la deuda financiera total de una empresa y su caja. En mi metodología, la caja total incluye el efectivo, sus equivalentes y las inversiones líquidas a corto plazo, sin duplicar importes. Refleja la carga real de endeudamiento, ya que considera que parte de la deuda podría pagarse inmediatamente con el efectivo disponible. Es una métrica más útil que la deuda bruta para evaluar el nivel de riesgo financiero de una empresa. Se utiliza frecuentemente junto con el EBITDA para analizar la capacidad de pago. La relación Deuda Neta / EBITDA compara la deuda neta con una aproximación al resultado operativo anual antes de depreciación y amortización. No representa un plazo efectivo de repago, ya que el EBITDA no es flujo de caja disponible. En general: < 2x → nivel saludable, 2x – 3x → moderado y > 3x – 4x → elevado (depende del sector).",
     "example": "Una empresa tiene $100 de deuda y $30 en efectivo. Su deuda neta es $70."
   },
   {
@@ -866,8 +866,8 @@
       "Cash neto"
     ],
     "cat": "capital",
-    "formula": null,
-    "definition": "La caja neta se da cuando el efectivo y equivalentes de una empresa superan su deuda financiera total. Es, en esencia, lo opuesto a la deuda neta. Una empresa con caja neta tiene más dinero disponible del que debe, lo que indica una posición financiera sólida. Esto le da flexibilidad para invertir, hacer adquisiciones, pagar dividendos, recomprar acciones o afrontar periodos económicos difíciles. Desde el punto de vista de valoración, la caja neta también es relevante, ya que reduce el costo real que un inversor paga por el negocio operativo.",
+    "formula": "Caja neta = Caja total − Deuda financiera total (si la caja supera la deuda)",
+    "definition": "La caja neta se da cuando la caja total de una empresa (efectivo, equivalentes e inversiones líquidas a corto plazo) supera su deuda financiera total. Es, en esencia, lo opuesto a la deuda neta. Una empresa con caja neta tiene más dinero disponible del que debe, lo que indica una posición financiera sólida. Esto le da flexibilidad para invertir, hacer adquisiciones, pagar dividendos, recomprar acciones o afrontar periodos económicos difíciles. Desde el punto de vista de valoración, la caja neta también es relevante, ya que reduce el costo real que un inversor paga por el negocio operativo.",
     "example": "Una empresa tiene $500 en efectivo y $200 en deuda. Su caja neta es $300."
   },
   {
@@ -881,7 +881,7 @@
     ],
     "cat": "capital",
     "formula": null,
-    "definition": "La deuda financiera es el conjunto de obligaciones de una empresa que tienen un costo explícito, es decir, aquellas sobre las que paga intereses. Incluye instrumentos como préstamos bancarios, bonos emitidos, líneas de crédito y arrendamientos financieros. Se diferencia de otros pasivos, como cuentas por pagar a proveedores o impuestos, que no generan intereses y forman parte de la operación normal del negocio. Esta distinción es clave porque la deuda financiera es la que realmente representa una carga económica para la empresa y la que se utiliza para calcular métricas como la deuda neta o el apalancamiento. El nivel de deuda financiera en relación con la capacidad de generar efectivo determina en gran medida el riesgo financiero de una empresa.",
+    "definition": "La deuda financiera es el conjunto de obligaciones de una empresa que tienen un costo explícito, es decir, aquellas sobre las que paga intereses. Incluye instrumentos como préstamos bancarios, bonos emitidos, líneas de crédito y arrendamientos financieros. En mi cálculo de posición financiera bajo US GAAP excluyo los arrendamientos operativos; el tratamiento de otros marcos contables requiere revisar las notas. Se diferencia de otros pasivos, como cuentas por pagar a proveedores o impuestos, que no generan intereses y forman parte de la operación normal del negocio. Esta distinción es clave porque la deuda financiera es la que realmente representa una carga económica para la empresa y la que se utiliza para calcular métricas como la deuda neta o el apalancamiento. El nivel de deuda financiera en relación con la capacidad de generar efectivo determina en gran medida el riesgo financiero de una empresa.",
     "example": "Una empresa tiene $100 en préstamos bancarios y $50 en cuentas por pagar a proveedores. Solo los $100 se consideran deuda financiera."
   },
   {
@@ -2383,8 +2383,8 @@
     ],
     "cat": "capital",
     "formula": null,
-    "definition": "Son contratos que permiten a una empresa utilizar un activo, como un local comercial, una oficina o un vehículo, a cambio de pagos durante un plazo determinado. Bajo US GAAP (ASC 842), los arrendamientos operativos y financieros se distinguen por su clasificación contable. Por lo general, el arrendatario reconoce un activo por derecho de uso y un pasivo por arrendamiento operativo, aunque el gasto se presenta normalmente como un único costo de arrendamiento. El pasivo representa el valor presente de los pagos pendientes incluidos en su medición. Para analizar la posición financiera puedes comparar la deuda neta con y sin este pasivo, sin duplicarlo. Bajo IFRS 16, el arrendatario utiliza generalmente un modelo único de contabilización, por lo que la separación no siempre aparece en el balance.",
-    "example": "Una cadena de tiendas tiene pasivos por arrendamientos operativos de 20 millones a corto plazo y 80 millones a largo plazo. Si quieres incorporar esos compromisos a la deuda en un análisis de valoración, puedes añadir 100 millones, siempre que no estén ya incluidos. Usa los saldos del balance, no el gasto anual de alquiler ni los pagos futuros sin descontar."
+    "definition": "Son contratos que permiten a una empresa utilizar un activo, como un local comercial, una oficina o un vehículo, a cambio de pagos durante un plazo determinado. Bajo US GAAP (ASC 842), los arrendamientos operativos y financieros se distinguen por su clasificación contable. Por lo general, el arrendatario reconoce un activo por derecho de uso y un pasivo por arrendamiento operativo, aunque el gasto se presenta normalmente como un único costo de arrendamiento. El pasivo representa el valor presente de los pagos pendientes incluidos en su medición. En mi cálculo de posición financiera bajo US GAAP no incorporo este pasivo a la deuda financiera. Es importante mantener un criterio coherente con los gastos y flujos de efectivo. Bajo IFRS 16, el arrendatario utiliza generalmente un modelo único de contabilización, por lo que la separación no siempre aparece en el balance.",
+    "example": "Una cadena de tiendas presenta pasivos por arrendamientos operativos de 20 millones a corto plazo y 80 millones a largo plazo. Esos 100 millones representan obligaciones contractuales, pero no se suman a la deuda financiera en mi cálculo de posición financiera bajo US GAAP."
   },
   {
     "id": "finance-leases",

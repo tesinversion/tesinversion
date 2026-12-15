@@ -31,7 +31,7 @@ const fact=(value,tag,r=report)=>({state:'imported',value,original:value,unit:'U
      else if(action==='import'){assert.equal(route.request().method(),'POST');if(used)return route.fulfill({status:429,json:{code:'account_daily_limit',error:'Has utilizado tu importación de hoy.',quota:quota()}});if(delay)await new Promise(r=>release=r);const missing={state:'review',value:null,reason:'Pendiente'};const map={
        ebitda:{revenue:fact(416161,'Revenue'),ebit:fact(133050,'OperatingIncomeLoss'),da:missing},
        roic:{ebit:fact(133050,'OperatingIncomeLoss'),equity:fact(73733,'StockholdersEquity'),invest:fact(18763,'MarketableSecuritiesCurrent'),short:missing,long:missing,tax:missing},
-       'posicion-financiera':{short:missing,long:missing,cash:fact(35934,'Cash'),securities:fact(18763,'MarketableSecuritiesCurrent'),opShort:missing,opLong:missing},
+       'posicion-financiera':{short:missing,long:missing,cash:fact(35934,'Cash'),securities:fact(18763,'MarketableSecuritiesCurrent')},
        'beneficio-neto':{revenue:fact(416161,'Revenue'),ebit:fact(133050,'OperatingIncomeLoss'),nonoperating:missing,tax:fact(10000,'IncomeTaxExpenseBenefit'),discontinued:missing,reported:missing},
        cagr:{initial:fact(383285,'Revenue',first),final:fact(416161,'Revenue')},
        'working-capital':{inventory:fact(5718,'InventoryNet'),receivables:fact(39777,'AccountsReceivableNetCurrent'),payables:fact(69860,'AccountsPayableCurrent'),sales:fact(416161,'Revenue')}

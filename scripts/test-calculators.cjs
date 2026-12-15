@@ -10,8 +10,8 @@ function inline(name){return [...fs.readFileSync('calculadoras/'+name+'/index.ht
 function api(name,functions){const s=inline(name);return new Function('AICalcCommon',s.slice(0,s.indexOf('const $='))+';return {'+functions.join(',')+'}')(AICalcCommon);}
 const {operatingMetrics:op}=api('ebitda',['operatingMetrics']);
 let r=op(200966,83276,18616);check('EBITDA',r.ebitda,101892);check('margen EBITDA',r.ebitdaMargin,101892/200966*100);check('margen EBIT',r.ebitMargin,83276/200966*100);check('EBIT negativo',op(100,-20,10).ebitda,-10);check('ingresos cero',op(0,10,2).ebitMargin,null);check('D&A negativa',op(100,10,-2).ebitda,null);
-const {netPosition:pos,compareOperatingLeases:lease}=api('posicion-financiera',['netPosition','compareOperatingLeases']);
-r=pos(308,59620,35873,45719);check('deuda',r.debt,59928);check('liquidez',r.liquid,81592);check('caja neta',r.net,-21664);check('ajuste leases',lease(r,2213,22940).net,3489);check('cambio de posición',lease(r,2213,22940).changed,true);check('deuda negativa inválida',pos(-1,20,5,2).net,null);
+const {netPosition:pos}=api('posicion-financiera',['netPosition']);
+r=pos(308,59620,35873,45719);check('deuda',r.debt,59928);check('liquidez',r.liquid,81592);check('caja neta',r.net,-21664);check('deuda negativa inválida',pos(-1,20,5,2).net,null);
 const {netMetrics:net}=api('beneficio-neto',['netMetrics']);
 r=net(200966,83276,2656,25474,0,60458);check('antes de impuestos',r.pretax,85932);check('beneficio neto',r.net,60458);check('margen neto',r.margin,60458/200966*100);check('conciliación',r.diff,0);check('beneficio fiscal',net(100,10,0,-2,0,12).net,12);check('ingresos cero',net(0,10,0,2,0,8).margin,null);
 const {growthMetrics:g}=api('cagr',['growthMetrics']);
@@ -94,18 +94,17 @@ check('EBITDA escala extrema: cero',Number.parseFloat(graphDoc.getElementById('e
 check('EBITDA escala extrema: pérdida',Number.parseFloat(graphDoc.getElementById('ebitBar').style.width),50);
 check('EBITDA escala extrema: ganancia',Number.parseFloat(graphDoc.getElementById('ebitdaBar').style.width),50);
 check('Posición cero',pos(0,0,0,0).net,0);
+check('Posición ignora argumentos adicionales',pos(308,59620,35873,45719,2213,22940).net,-21664);
+check('Posición no contiene comparador',/compareOperatingLeases|leaseKeys|opShort|opLong/.test(inline('posicion-financiera')),false);
 check('Posición deuda neta',pos(10,20,5,5).net,20);
 check('Posición caja faltante',pos(10,20,NaN,5).net,null);
 check('Posición subtotal deuda independiente',pos(10,20,NaN,5).debt,30);
 check('Posición subtotal caja independiente',pos(NaN,20,5,5).liquid,10);
 check('Posición desbordamiento',pos(1e308,1e308,0,0).net,null);
-check('Leases cero',lease(pos(10,20,5,5),0,0).net,20);
-check('Leases faltantes',lease(pos(10,20,5,5),NaN,0).net,null);
-check('Leases negativos',lease(pos(10,20,5,5),-1,0).net,null);
-check('Leases desbordamiento',lease(pos(1e308,0,0,0),1e308,0).net,null);
 const pcsv='campo,valor\nshort,10\nlong,20\ncash,5\nsecurities,5';
 check('CSV posición válido',parsePositionCSV(pcsv).long,20);
-check('CSV posición leases válidos',parsePositionCSV(pcsv+'\nopShort,0\nopLong,5').opLong,5);
+throws('CSV posición rechaza campos retirados',()=>parsePositionCSV(pcsv+'\nopShort,0\nopLong,5'));
+check('CSV posición cuatro campos',Object.keys(parsePositionCSV(pcsv)).length,4);
 throws('CSV posición hexadecimal',()=>parsePositionCSV(pcsv.replace('short,10','short,0xA')));
 throws('CSV posición deuda negativa',()=>parsePositionCSV(pcsv.replace('short,10','short,-10')));
 throws('CSV posición partida faltante',()=>parsePositionCSV(pcsv.replace('\nsecurities,5','')));
