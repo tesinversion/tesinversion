@@ -10,7 +10,15 @@ let n=0;function eq(a,b){assert.equal(a,b);n++;}
 const pos=get('posicion-financiera').fields;eq(pos.cash.value,35934);eq(pos.securities.value,18763);eq(pos.short.value,null);eq(pos.long.value,null);eq(Object.keys(pos).sort().join(','),'cash,long,securities,short');eq(Object.hasOwn(pos,'opShort'),false);eq(Object.hasOwn(pos,'opLong'),false);
 const wc=get('working-capital').fields;eq(wc.inventory.value+wc.receivables.value-wc.payables.value,-24365);eq(wc.sales.value,416161);
 const net=get('beneficio-neto').fields;eq(net.ebit.value,133050);eq(net.reported.value,null);eq(net.discontinued.value,null);eq(net.nonoperating.value,null);
+add('NetIncomeLossAttributableToNoncontrollingInterest',0,'duration');eq(get('beneficio-neto').fields.reported.value,90000);delete facts.facts['us-gaap'].NetIncomeLossAttributableToNoncontrollingInterest;add('NetIncomeLossAttributableToNoncontrollingInterest',1000,'duration');eq(get('beneficio-neto').fields.reported.value,null);delete facts.facts['us-gaap'].NetIncomeLossAttributableToNoncontrollingInterest;
 add('ProfitLoss',91000,'duration');add('IncomeLossFromDiscontinuedOperationsNetOfTax',0,'duration');eq(get('beneficio-neto').fields.reported.value,91000);eq(get('beneficio-neto').fields.discontinued.value,0);
+// Reviewed Meta filing only: no generic parent-only fallback, no changed-value override.
+const metaAcc='0001628280-26-003942',metaSub={cik:1326801,name:'Meta Platforms',filings:{recent:{form:['10-K'],accessionNumber:[metaAcc],reportDate:['2025-12-31'],filingDate:['2026-01-29'],primaryDocument:['meta-20251231.htm']}}};
+const metaFacts={cik:1326801,facts:{'us-gaap':{NetIncomeLoss:{units:{USD:[{start:'2025-01-01',end:'2025-12-31',val:60458e6,accn:metaAcc,form:'10-K',filed:'2026-01-29'}]}}}}};
+const metaNet=()=>extractExtra('beneficio-neto',metaSub,metaFacts,metaAcc).fields.reported;
+eq(metaNet().value,60458);eq(metaNet().tag,'NetIncomeLoss');metaFacts.facts['us-gaap'].NetIncomeLoss.units.USD[0].val=60457e6;eq(metaNet().value,null);metaFacts.facts['us-gaap'].NetIncomeLoss.units.USD[0].val=60458e6;
+metaFacts.facts['us-gaap'].NetIncomeLossAttributableToNoncontrollingInterest={units:{USD:[{...metaFacts.facts['us-gaap'].NetIncomeLoss.units.USD[0],val:5e6}]}};
+eq(metaNet().value,null);
 const g=get('cagr');eq(g.fields.initial.value,383285);eq(g.fields.final.value,416161);eq(g.fields.initial.accession,first);eq(g.fields.final.accession,acc);eq(g.metric,'Ingresos');assert.throws(()=>extractExtra('cagr',sub,facts,first,acc));n++;assert.throws(()=>extractExtra('cagr',sub,facts,acc,acc));n++;
 add('InventoryNet',99);eq(get('working-capital').fields.inventory.value,null);eq(CALCULATORS.length,6);
 const amended=structuredClone(sub);const r=amended.filings.recent;r.form.push('10-K/A');r.accessionNumber.push('0000320193-25-000080');r.reportDate.push('2025-09-27');r.filingDate.push('2025-11-10');r.primaryDocument.push('amended.htm');eq(extractExtra('working-capital',amended,facts,acc).fields.sales.value,null);

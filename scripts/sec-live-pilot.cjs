@@ -45,5 +45,6 @@ const companies=[{ticker:'AAPL',cik:320193,end:'2025-09-27',expected:{revenue:41
  console.log('SEC LIVE '+matches+'/'+total+' cifras esperadas coinciden; '+requests+' consultas upstream');
  const extra=results.flatMap(r=>r.extraChecks),confirmed=extra.filter(c=>c.match).length,pending=extra.filter(c=>c.state!=='imported').length,wrong=extra.filter(c=>c.state==='imported'&&!c.match).length;
  console.log('SEC EXTRA LIVE '+confirmed+'/'+extra.length+' confirmadas; '+pending+' pendientes; '+wrong+' discrepancias importadas');
- if(matches!==total||wrong||requests!==8)process.exitCode=1;
+ const metaNet=results.find(r=>r.ticker==='META')?.extraChecks.find(c=>c.mode==='beneficio-neto'&&c.field==='reported');
+ if(matches!==total||wrong||requests!==8||!metaNet?.match)process.exitCode=1;
 })().catch(e=>{console.error('SEC LIVE ERROR '+e.message);process.exitCode=1;});

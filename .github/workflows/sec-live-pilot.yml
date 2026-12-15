@@ -6,6 +6,9 @@ on:
       - test/home-calculadoras-f06-20261209
     paths:
       - 'lib/sec-client.cjs'
+      - 'lib/sec-facts.cjs'
+      - 'lib/sec-calculator-extra.cjs'
+      - 'lib/financial-labels.cjs'
       - 'scripts/sec-live-pilot.cjs'
       - '.github/workflows/sec-live-pilot.yml'
 permissions:
