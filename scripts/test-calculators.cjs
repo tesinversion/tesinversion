@@ -11,7 +11,7 @@ function api(name,functions){const s=inline(name);return new Function('AICalcCom
 const {operatingMetrics:op}=api('ebitda',['operatingMetrics']);
 let r=op(200966,83276,18616);check('EBITDA',r.ebitda,101892);check('margen EBITDA',r.ebitdaMargin,101892/200966*100);check('margen EBIT',r.ebitMargin,83276/200966*100);check('EBIT negativo',op(100,-20,10).ebitda,-10);check('ingresos cero',op(0,10,2).ebitMargin,null);check('D&A negativa',op(100,10,-2).ebitda,null);
 const {netPosition:pos}=api('posicion-financiera',['netPosition']);
-r=pos(308,59620,35873,45719);check('deuda',r.debt,59928);check('liquidez',r.liquid,81592);check('caja neta',r.net,-21664);check('deuda negativa inválida',pos(-1,20,5,2).net,null);
+r=pos(2248,3914,20207,1094);check('deuda',r.debt,6162);check('liquidez',r.liquid,21301);check('caja neta',r.net,-15139);check('deuda negativa inválida',pos(-1,20,5,2).net,null);
 const {netMetrics:net}=api('beneficio-neto',['netMetrics']);
 r=net(200966,83276,2656,25474,0,60458);check('antes de impuestos',r.pretax,85932);check('beneficio neto',r.net,60458);check('margen neto',r.margin,60458/200966*100);check('conciliación',r.diff,0);check('beneficio fiscal',net(100,10,0,-2,0,12).net,12);check('ingresos cero',net(0,10,0,2,0,8).margin,null);
 const {growthMetrics:g}=api('cagr',['growthMetrics']);
@@ -94,7 +94,7 @@ check('EBITDA escala extrema: cero',Number.parseFloat(graphDoc.getElementById('e
 check('EBITDA escala extrema: pérdida',Number.parseFloat(graphDoc.getElementById('ebitBar').style.width),50);
 check('EBITDA escala extrema: ganancia',Number.parseFloat(graphDoc.getElementById('ebitdaBar').style.width),50);
 check('Posición cero',pos(0,0,0,0).net,0);
-check('Posición ignora argumentos adicionales',pos(308,59620,35873,45719,2213,22940).net,-21664);
+check('Posición ignora argumentos adicionales',pos(2248,3914,20207,1094,2213,22940).net,-15139);
 check('Posición no contiene comparador',/compareOperatingLeases|leaseKeys|opShort|opLong/.test(inline('posicion-financiera')),false);
 check('Posición deuda neta',pos(10,20,5,5).net,20);
 check('Posición caja faltante',pos(10,20,NaN,5).net,null);

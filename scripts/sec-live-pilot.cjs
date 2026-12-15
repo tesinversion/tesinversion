@@ -25,7 +25,7 @@ const companies=[{ticker:'AAPL',cik:320193,end:'2025-09-27',expected:{revenue:41
   const references=({AAPL:{roic:{ebit:133050,equity:73733,invest:18763},'posicion-financiera':{cash:35934,securities:18763},'working-capital':{inventory:5718,receivables:39777,payables:69860,sales:416161},cagr:{initial:383285,final:416161}},META:{roic:{ebit:83276,equity:217243,invest:45719},'posicion-financiera':{cash:35873,securities:45719},'beneficio-neto':{revenue:200966,ebit:83276,tax:25474,nonoperating:2656,reported:60458},cagr:{initial:164501,final:200966}},MSFT:{roic:{ebit:128528,equity:343479},'beneficio-neto':{revenue:281724,ebit:128528}},WMT:{'working-capital':{sales:713163}}})[company.ticker];
   // Explicitly verify the current four-field contract and deliberate manual items.
   if(Object.keys(data['posicion-financiera'].fields).sort().join(',')!=='cash,long,securities,short')throw Error('Unexpected position fields');
-  for(const mode of ['roic','posicion-financiera'])for(const k of ['short','long'])if(data[mode].fields[k].state!=='review'||data[mode].fields[k].value!==null)throw Error('Manual debt field was automatically populated');
+  for(const k of ['short','long'])if(data.roic.fields[k].value!==data['posicion-financiera'].fields[k].value)throw Error('Debt methodology inconsistent');
   if(data.roic.fields.tax.state!=='review'||data.roic.fields.tax.value!==null)throw Error('Manual tax field was automatically populated');
   const extraChecks=[];
   for(const [mode,values] of Object.entries(references))for(const [field,expected] of Object.entries(values)){

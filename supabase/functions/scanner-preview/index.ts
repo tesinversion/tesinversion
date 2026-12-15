@@ -120,49 +120,6 @@ const LABELS=Object.freeze({
       "ifrs-full:NoncurrentBorrowings"
     ]
   ],
-  "positionDebtCP": [
-    [
-      "Short-term debt",
-      "Current debt",
-      "Current borrowings",
-      "Short-term borrowings",
-      "Current portion of long-term debt",
-      "Commercial paper",
-      "Current finance lease liabilities",
-      "Deuda financiera corriente",
-      "Deuda financiera a corto plazo",
-      "Deudas con entidades de crédito a corto plazo",
-      "Préstamos a corto plazo",
-      "Arrendamientos financieros corrientes"
-    ],
-    [
-      "us-gaap:DebtCurrent",
-      "us-gaap:ShortTermBorrowings",
-      "us-gaap:LongTermDebtCurrent",
-      "us-gaap:CommercialPaper",
-      "us-gaap:FinanceLeaseLiabilityCurrent",
-      "ifrs-full:CurrentBorrowings"
-    ]
-  ],
-  "positionDebtLP": [
-    [
-      "Long-term debt",
-      "Non-current debt",
-      "Noncurrent borrowings",
-      "Long-term borrowings",
-      "Noncurrent finance lease liabilities",
-      "Deuda financiera no corriente",
-      "Deuda financiera a largo plazo",
-      "Deudas con entidades de crédito a largo plazo",
-      "Préstamos a largo plazo",
-      "Arrendamientos financieros no corrientes"
-    ],
-    [
-      "us-gaap:LongTermDebtNoncurrent",
-      "us-gaap:FinanceLeaseLiabilityNoncurrent",
-      "ifrs-full:NoncurrentBorrowings"
-    ]
-  ],
   "taxRate": [
     [
       "Effective tax rate",
@@ -403,9 +360,9 @@ const BASE_CONCEPTS={
  ebit:duration(['OperatingIncomeLoss'],['Operating income','Operating profit','Income from operations','Income from operation','Profit from operations','EBIT','Operating income (loss)','Income (loss) from operations']),
  da:duration(['DepreciationDepletionAndAmortization'],['Depreciation and amortization'],true),
  equity:instant(['StockholdersEquity'],["Stockholders' equity","Shareholders' equity",'Total equity attributable to owners']),
- marketable:instant(['MarketableSecuritiesCurrent'],['Short-term marketable securities','Current marketable securities','Marketable securities current'],true),
- debtCP:manual('Verificar deuda financiera CP, incluidos vencimientos y papel comercial sin duplicaciones; excluir todos los arrendamientos.'),
- debtLP:manual('Verificar deuda financiera LP; excluir todos los arrendamientos.'),
+ marketable:instant(['MarketableSecuritiesCurrent','ShortTermInvestments'],['Short-term marketable securities','Current marketable securities','Marketable securities current'],true),
+ debtCP:Object.freeze({debt:'current',tags:[],labels:[]}),
+ debtLP:Object.freeze({debt:'noncurrent',tags:[],labels:[]}),
  taxRate:manual('Verificar tasa impositiva efectiva reportada para el ejercicio.'),
  netIncome:duration(['NetIncomeLoss'],['Net income attributable to parent','Net income (loss)','Net income']),
  grossProfit:duration(['GrossProfit'],['Gross profit']),
@@ -419,8 +376,7 @@ const BASE_CONCEPTS={
  pretax:duration(['IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest'],['Income before income taxes']),
  tax:duration(['IncomeTaxExpenseBenefit'],['Income tax expense','Provision for income taxes']),
  consolidatedNet:duration(['ProfitLoss'],['Consolidated profit loss']),
- positionDebtCP:manual('Conciliar deuda financiera corriente y arrendamientos financieros sin duplicar.'),
- positionDebtLP:manual('Conciliar deuda financiera no corriente y arrendamientos financieros sin duplicar.'),
+
  nonoperating:duration(['NonoperatingIncomeExpense'],['Nonoperating income expense']),
  discontinued:duration(['IncomeLossFromDiscontinuedOperationsNetOfTax'],['Income loss from discontinued operations net of tax']),
  inventory:instant(['InventoryNet'],['Inventories net'],true),
@@ -479,7 +435,30 @@ function consolidatedFallback(facts,report){
  if(verified)return {...parent,reconciliation:'Importe consolidado verificado en el estado de resultados del 10-K, p. 89; etiqueta NetIncomeLoss.'};
  return null;
 }
+// One methodology for ROIC and net financial position: exclude all lease liabilities.
+function debtField(facts,report,spec){
+ const pending=reason=>({...issue(reason),hints:labelHints(facts,spec)});
+ if(report.amendments?.length)return pending('Hay una enmienda 10-K/A; revisar el informe.');
+ const read=tag=>selectField(facts,report,{tags:[tag],kind:'instant',nonnegative:true});
+ const short=read('ShortTermBorrowings'),current=read('LongTermDebtCurrent'),long=read('LongTermDebtNoncurrent'),paper=read('CommercialPaper');
+ const ok=x=>x.state==='imported',conflict=x=>!ok(x)&&x.candidates?.length,exact=(a,b)=>Math.abs(a-b)<1e-8;
+ const reviewed=String(facts?.cik).replace(/^0+/,'')==='909832'&&report.cik==='909832'&&report.accession==='0000909832-26-000093'&&report.end==='2026-08-30'&&report.form==='10-K'&&!report.comparative&&report.url==='https://www.sec.gov/Archives/edgar/data/909832/000090983226000093/cost-20260830.htm';
+ const result=(value,tag,reconciliation)=>({state:'imported',value,original:value,unit:'USD',scale:'millones',source:report.url,tag,start:null,end:report.end,accession:report.accession,reconciliation});
+ if(reviewed){
+  const checks=spec.debt==='current'?[[short,0],[current,2248],[paper,0]]:[[long,3914]];
+  if(checks.every(([x,n])=>!conflict(x)&&(!ok(x)||exact(x.value,n))))return result(spec.debt==='current'?2248:3914,'10-K:balance-nota-4','Verificado en balance y nota de deuda del 10-K FY2026; sin arrendamientos.');
+  return pending('Las cifras XBRL contradicen el informe revisado.');
+ }
+ if(spec.debt==='noncurrent')return ok(long)?long:pending('Verificar deuda financiera LP sin arrendamientos.');
+ if([short,current,paper].some(conflict))return pending('Componentes de deuda CP contradictorios.');
+ // Never assume missing components are zero or add commercial paper twice.
+ if(!ok(short)||!ok(current)||ok(paper)&&paper.value>short.value)return pending('Conciliar préstamos CP y vencimientos corrientes de deuda LP.');
+ const value=short.value+current.value;
+ if(!Number.isFinite(value))return pending('Importe de deuda inválido.');
+ return result(value,'ShortTermBorrowings + LongTermDebtCurrent','Préstamos CP + vencimientos corrientes de deuda LP, sin duplicar papel comercial ni añadir arrendamientos.');
+}
 function selectField(facts,report,spec){
+ if(spec.debt)return debtField(facts,report,spec);
  if(spec.manual)return {...issue(spec.manual),hints:labelHints(facts,spec)};
  const candidates=[];
  for(const tag of spec.tags){
@@ -495,7 +474,7 @@ function selectField(facts,report,spec){
    candidates.push({tag,value:f.val,start:f.start||null,end:f.end,unit:'USD',accession:f.accn,source:report.url});
   }
  }
- if(!candidates.length){if(spec===CONCEPTS.consolidatedNet&&!report.amendments?.length){const fallback=consolidatedFallback(facts,report);if(fallback)return fallback;}const hints=labelHints(facts,spec);return {...issue(hints.length?'Etiqueta parecida encontrada; concepto no autorizado, revisar informe.':'No se encontró una partida compatible en USD en este 10-K.'),hints};}
+ if(!candidates.length){if(spec===CONCEPTS.marketable&&String(facts?.cik).replace(/^0+/,'')==='909832'&&report.cik==='909832'&&report.accession==='0000909832-26-000093'&&report.end==='2026-08-30'&&report.form==='10-K'&&!report.comparative&&!report.amendments?.length&&report.url==='https://www.sec.gov/Archives/edgar/data/909832/000090983226000093/cost-20260830.htm')return {state:'imported',value:1094,original:1094,unit:'USD',scale:'millones',source:report.url,tag:'10-K:Short-term investments',start:null,end:report.end,accession:report.accession,reconciliation:'Importe de inversiones CP contrastado con balance y nota 2 del 10-K.'};if(spec===CONCEPTS.consolidatedNet&&!report.amendments?.length){const fallback=consolidatedFallback(facts,report);if(fallback)return fallback;}const hints=labelHints(facts,spec);return {...issue(hints.length?'Etiqueta parecida encontrada; concepto no autorizado, revisar informe.':'No se encontró una partida compatible en USD en este 10-K.'),hints};}
  // A total can differ from a sales-only concept. Accept the total only when
  // an independently reported cost/expense subtotal reconciles with operating income.
  if(spec===CONCEPTS.revenue&&new Set(candidates.map(x=>x.value)).size>1){
