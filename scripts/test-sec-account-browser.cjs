@@ -78,6 +78,7 @@ const fact=(value,tag,r=report)=>({state:'imported',value,original:value,unit:'U
    disabled=true;await query.fill('AAPL');await page.locator('#secLiveSuggestions [role="option"]').filter({hasText:'Apple Inc.'}).click();await page.waitForFunction(()=>document.getElementById('secStatus').textContent.includes('no disponible'));
    assert.equal(await page.locator('#'+key).inputValue(),'123');
    assert.equal(await page.locator('#secLiveApply').isDisabled(),true);
+   if(mode==='working-capital'){disabled=false;used=true;const imports=calls.filter(x=>x==='import').length;await page.reload();await page.locator('#wc-clear-history').click();await page.locator('#company').fill('Apple Inc.');await page.locator('#wc-new-year').fill('2023');await page.locator('#wc-add-year').click();await page.waitForFunction(()=>document.querySelectorAll('#wc-history-rows tr').length===1);assert.equal(await page.locator('#wc-history-rows tr [data-key="inventory"]').inputValue(),'6331');assert.equal(calls.filter(x=>x==='import').length,imports);}
    await page.close();console.log('SEC ACCOUNT BROWSER '+mode+' ok');
   }
  }finally{await browser.close();}
