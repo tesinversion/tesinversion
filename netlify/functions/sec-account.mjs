@@ -26,12 +26,30 @@ function makeQuotaRpc(env,fetcher){
 const quotaView=q=>({limit:1,remaining:['available','released'].includes(q.status)?1:0,status:q.status,reset_at:q.reset_at});
 const fieldKeys={roic:['ebit','tax','equity','short','long','invest'],ebitda:['revenue','ebit','da'],'posicion-financiera':['short','long','cash','securities','opShort','opLong'],'beneficio-neto':['revenue','ebit','nonoperating','tax','discontinued','reported'],cagr:['initial','final'],'working-capital':['inventory','receivables','payables','sales']};
 const normalizeCik=x=>String(x||'').replace(/^0+/,'');
+// Validate every imported field before charging the account's daily import.
+// Review fields are never promoted to zero or to an imported value.
+const validDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
+function validReport(r,cik,accession){
+ if(!r||!/^\d{10}-\d{2}-\d{6}$/.test(accession||'')||r.accession!==accession||normalizeCik(r.cik)!==normalizeCik(cik)||!validDate(r.end)||r.form!=='10-K'||!Array.isArray(r.amendments))return false;
+ if(!validDate(r.filed)||r.filed<r.end)return false;
+ const prefix='https://www.sec.gov/Archives/edgar/data/'+normalizeCik(cik)+'/'+accession.replace(/-/g,'')+'/';
+ return typeof r.url==='string'&&r.url.startsWith(prefix)&&/^[A-Za-z0-9_.-]+\.htm[l]?$/.test(r.url.slice(prefix.length));
+}
 function compatible(data,p){
  const r=data?.report;
- if(data?.calculator!==p.calculator||data.unit!=='USD'||data.scale!=='millones'||typeof data.company!=='string'||r?.accession!==p.accession||normalizeCik(r?.cik)!==normalizeCik(p.cik)||!data.fields)return false;
- if(p.calculator==='cagr'&&(data.metric!=='Ingresos'||data.startReport?.accession!==p.startAccession||normalizeCik(data.startReport?.cik)!==normalizeCik(p.cik)))return false;
- const keys=fieldKeys[p.calculator];if(!keys?.every(k=>Object.hasOwn(data.fields,k)))return false;
- return keys.some(k=>{const f=data.fields[k],report=k==='initial'?data.startReport:r;return f?.state==='imported'&&Number.isFinite(f.value)&&f.value===f.original&&f.unit==='USD'&&f.scale==='millones'&&f.accession===report?.accession&&f.end===report?.end&&f.source===report?.url&&!report?.amendments?.length;});
+ if(data?.calculator!==p.calculator||data.unit!=='USD'||data.scale!=='millones'||typeof data.company!=='string'||!data.company.trim()||!validReport(r,p.cik,p.accession)||!data.fields||typeof data.fields!=='object'||Array.isArray(data.fields))return false;
+ if(p.calculator==='cagr'&&(data.metric!=='Ingresos'||!validReport(data.startReport,p.cik,p.startAccession)||data.startReport.end>=r.end))return false;
+ const keys=fieldKeys[p.calculator];
+ if(!keys||Object.keys(data.fields).length!==keys.length||!keys.every(k=>Object.hasOwn(data.fields,k)))return false;
+ let imported=0;
+ for(const k of keys){
+  const f=data.fields[k],report=k==='initial'?data.startReport:r;
+  if(!f||typeof f!=='object')return false;
+  if(f.state==='review'){if(f.value!==null)return false;continue;}
+  if(f.state!=='imported'||!Number.isFinite(f.value)||f.value!==f.original||f.unit!=='USD'||f.scale!=='millones'||f.accession!==report.accession||f.end!==report.end||f.source!==report.url||report.amendments.length||typeof f.tag!=='string'||!f.tag.trim())return false;
+  imported++;
+ }
+ return imported>0;
 }
 export function createHandler({env=process.env,fetcher=(...a)=>globalThis.fetch(...a),makeDispatch=()=>extraModule.createAccountService(clientModule.createClient({beforeRequest:gateModule.createGateV2({url:env.SEC_SUPABASE_URL,key:env.SEC_SUPABASE_SECRET_KEY})})),makeQuota=()=>makeQuotaRpc(env,fetcher)}={}){
  let dispatch;
