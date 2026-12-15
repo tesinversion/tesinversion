@@ -75,3 +75,22 @@ test('Nike FY2026: resultado operativo conciliado con ingresos, gastos e interes
  const x=fixture(320187,'Nike','0000320187-26-000088','2025-06-01','2026-05-31','nke-20260531.htm',{Revenues:46398,CostOfRevenue:26487,GrossProfit:19911,SellingGeneralAndAdministrativeExpense:16114,IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest:3900,InterestIncomeExpenseNonoperatingNet:50,OtherNonoperatingIncomeExpense:53});
  assert.equal(run(x).ebit.value,3797);rows(x,'OtherNonoperatingIncomeExpense')[0].val=54e6;assert.equal(run(x).ebit.value,null);
 });
+
+// Actual annual balances checked against 10-Ks, encoded as API-shaped fixtures.
+test('Target: combined cash and investments split, combined debt excludes both finance leases',()=>{
+ const x=fixture(27419,'Target','0000027419-26-000014','2025-02-02','2026-01-31','tgt-20260131.htm',{OperatingIncomeLoss:5117});
+ for(const [k,v] of Object.entries({CashCashEquivalentsAndShortTermInvestments:5488,ShortTermInvestments:4611,InventoryNet:12304,OtherAssetsCurrent:2213,AssetsCurrent:20005,AccountsPayableCurrent:12622,AccruedLiabilitiesCurrent:6478,LiabilitiesCurrent:21230,LongTermDebtAndCapitalLeaseObligationsCurrent:2130,LongTermDebtAndCapitalLeaseObligations:14326,FinanceLeaseLiabilityCurrent:131,FinanceLeaseLiabilityNoncurrent:1982,FinanceLeaseLiability:2113}))instant(x,k,v);
+ const pos=require('../lib/sec-calculator-extra.cjs').extractExtra('posicion-financiera',x.sub,x.facts,x.accession).fields;
+ assert.equal(pos.cash.value,877);assert.equal(pos.securities.value,4611);assert.equal(pos.short.value,1999);assert.equal(pos.long.value,12344);
+ instant(x,'FinanceLeaseLiability',2114);assert.equal(run(x,'roic').short.value,null);
+});
+test('Nike: finished goods and available-for-sale securities only after whole balance reconciliation',()=>{
+ const x=fixture(320187,'Nike','0000320187-26-000088','2025-06-01','2026-05-31','nke-20260531.htm',{OperatingIncomeLoss:3797});
+ for(const [k,v] of Object.entries({CashAndCashEquivalentsAtCarryingValue:7563,DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent:1464,AccountsReceivableNetCurrent:5931,InventoryFinishedGoodsNetOfReserves:7501,PrepaidExpenseAndOtherAssetsCurrent:2144,AssetsCurrent:24603}))instant(x,k,v);
+ assert.equal(run(x,'roic').invest.value,1464);assert.equal(require('../lib/sec-calculator-extra.cjs').extractExtra('working-capital',x.sub,x.facts,x.accession).fields.inventory.value,7501);
+ instant(x,'AssetsCurrent',24604);assert.equal(run(x,'roic').invest.value,null);
+});
+test('Microsoft: current liabilities fully reconcile with current debt and unearned revenue',()=>{
+ const x=microsoft();for(const [k,v] of Object.entries({AccountsPayableCurrent:42416,LongTermDebtCurrent:9227,LongTermDebtNoncurrent:31067,EmployeeRelatedLiabilitiesCurrent:14945,ContractWithCustomerLiabilityCurrent:72965,OtherLiabilitiesCurrent:26738,IncomeTaxesPayable:2534,LiabilitiesCurrent:168825}))instant(x,k,v);
+ assert.equal(run(x,'roic').short.value,9227);
+});
