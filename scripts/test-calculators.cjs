@@ -177,3 +177,14 @@ throws('CSV WC saldo negativo',()=>parseWCCSV(wcsv.replace('payables,60','payabl
 throws('CSV WC partida faltante',()=>parseWCCSV(wcsv.replace('\nsales,100','')));
 throws('CSV WC desbordamiento',()=>parseWCCSV(wcsv.replace('inventory,20','inventory,1e308').replace('receivables,30','receivables,1e308')));
 console.log('CALCULADORAS '+passed+' pruebas financieras superadas');
+
+
+const {wcHistory}=api('working-capital',['wcHistory']);
+const years=[{year:2024,inventory:7286,receivables:33410,payables:68960,sales:391035,cost:210352},{year:2025,inventory:5718,receivables:39777,payables:69860,sales:416161,cost:220960}];
+let hist=wcHistory([...years].reverse());check('Histórico 2024',hist[0].wc,-28264);check('Histórico 2025',hist[1].wc,-24365);check('Variación anual',hist[1].delta,3899);check('Ratio 2024',hist[0].ratio,-28264/391035*100);check('Sin año previo',hist[0].delta,null);check('CCC con saldos medios',hist[1].ccc,365*((7286+5718)/2/220960+(33410+39777)/2/416161-(68960+69860)/2/220960));
+check('Sin coste, sin CCC',wcHistory([years[0],{...years[1],cost:NaN}])[1].ccc,null);
+check('Sin ventas, sin ratio ni CCC',wcHistory([years[0],{...years[1],sales:0}])[1].ccc,null);
+check('Sin año consecutivo',wcHistory([years[0],{...years[1],year:2026}])[1].delta,null);
+check('Sin saldo previo',wcHistory([{...years[0],payables:NaN},years[1]])[1].delta,null);
+check('Años duplicados',wcHistory([years[0],years[0]])[0].wc,null);
+check('Sin inventarios no se supone cero',wcHistory([years[0],{...years[1],inventory:NaN}])[1].wc,null);
