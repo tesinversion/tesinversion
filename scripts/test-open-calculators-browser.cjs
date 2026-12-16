@@ -34,8 +34,17 @@ for(const slug of ['roic','ebitda','posicion-financiera','beneficio-neto','cagr'
  assert.equal(await link.count(),0);
  await page.locator('#reset').click();
  assert.equal(await link.count(),slug==='roic'?0:1);
- await page.setViewportSize({width:320,height:720});
- assert.ok(await page.locator('#ai-result-origin').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+ for(const width of [320,355,390]){
+  await page.setViewportSize({width,height:720});
+  assert.ok(await page.locator('#ai-result-origin').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  if(slug==='beneficio-neto')assert.ok(await page.locator('#pretaxInline').isVisible());
+  const splitValues=await page.locator('.calc-summary > strong:visible').evaluateAll(nodes=>nodes.filter(el=>{
+   const range=document.createRange();
+   range.selectNodeContents(el);
+   return range.getClientRects().length!==1||el.parentElement.scrollWidth>el.parentElement.clientWidth+1;
+  }).map(el=>el.id));
+  assert.deepEqual(splitValues,[],slug+' · importe partido o fuera de su tarjeta a '+width+' px');
+ }
  await page.setViewportSize({width:1280,height:820});
  console.log('ORIGEN OK',slug);
 }
