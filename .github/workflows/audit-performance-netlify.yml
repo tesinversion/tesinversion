@@ -59,30 +59,52 @@ jobs:
       - name: Lighthouse móvil del diccionario en CDN
         run: |
           for sample in 1 2 3; do
-            npx --no-install lighthouse "$PREVIEW/diccionario/" \
-            --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" \
-            --only-categories=performance,accessibility \
-            --output=json --output-path=performance-netlify/dictionary-mobile-$sample.json --quiet
+            for mode in preview control; do
+              opts=()
+              if [ "$mode" = control ]; then
+                # Esta segunda medición solo excluye el script de colaboración inyectado por Netlify.
+                opts+=("--blocked-url-patterns=$PREVIEW/.netlify/scripts/cdp*")
+              fi
+              npx --no-install lighthouse "$PREVIEW/diccionario/" "${opts[@]}" \
+                --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" \
+                --only-categories=performance,accessibility \
+                --output=json --output-path="performance-netlify/dictionary-mobile-$mode-$sample.json" --quiet
+            done
           done
           node --input-type=commonjs <<'NODE'
           const fs=require('node:fs');
-          const samples=[1,2,3].map(i=>{
-            const r=JSON.parse(fs.readFileSync('performance-netlify/dictionary-mobile-'+i+'.json'));
-            if(r.runtimeError)throw new Error(r.runtimeError.message);
-            const u=new URL(r.finalDisplayedUrl);
-            if(u.origin!==process.env.PREVIEW||u.pathname!=='/diccionario/')throw Error('Destino inesperado');
-            const metric=k=>r.audits[k]?.numericValue;
-            const requests=r.audits['network-requests'].details.items;
-            const site=requests.filter(x=>x.url.startsWith(u.origin+'/assets/')||x.url===u.origin+u.pathname);
-            if(!site.some(x=>x.url.endsWith('/assets/dictionary-app.js')&&x.statusCode===200))throw Error('Aplicación ausente');
-            const summary={performance:r.categories.performance.score*100,accessibility:r.categories.accessibility.score*100,LCP_ms:metric('largest-contentful-paint'),CLS:metric('cumulative-layout-shift'),TBT_ms:metric('total-blocking-time'),transfer_bytes:metric('total-byte-weight'),site_html_assets_bytes:site.reduce((sum,x)=>sum+x.transferSize,0)};
-            if(!Object.values(summary).every(Number.isFinite))throw Error('Datos incompletos');
-            console.log('SAMPLE',i,JSON.stringify(summary));
-            return summary;
-          });
-          const median=Object.fromEntries(Object.keys(samples[0]).map(key=>[key,samples.map(s=>s[key]).sort((a,b)=>a-b)[1]]));
-          console.log('MEDIAN',JSON.stringify(median));
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Medianas de tres pruebas móviles de laboratorio en la vista de Netlify, sin sesión. Incluyen la barra de colaboración. El subtotal de HTML y recursos propios excluye fuentes externas y la barra.\n\n'+JSON.stringify(median)+'\n');
+          const totals=arr=>arr.reduce((sum,x)=>sum+x.transferSize,0);
+          const report=process.env.GITHUB_STEP_SUMMARY;
+          fs.appendFileSync(report,'Medianas de tres cargas móviles por escenario, sin sesión. El control excluye la barra de colaboración solo durante la medición. Ambos escenarios usan la vista de Netlify y mantienen el aviso de privacidad.\n\n');
+          for(const mode of ['preview','control']){
+            const samples=[1,2,3].map(i=>{
+              const r=JSON.parse(fs.readFileSync('performance-netlify/dictionary-mobile-'+mode+'-'+i+'.json'));
+              if(r.runtimeError)throw new Error(r.runtimeError.message);
+              const u=new URL(r.finalDisplayedUrl);
+              if(u.origin!==process.env.PREVIEW||u.pathname!=='/diccionario/')throw Error('Destino inesperado');
+              const metric=k=>r.audits[k]?.numericValue;
+              const requests=r.audits['network-requests'].details.items;
+              const site=requests.filter(x=>x.url.startsWith(u.origin+'/assets/')||x.url===u.origin+u.pathname);
+              for(const path of ['dictionary-app.js','terminos.js','account-nav.js']){
+                if(!site.some(x=>x.url.endsWith('/assets/'+path)&&x.statusCode===200))throw Error('Falta '+path);
+              }
+              const toolbar=requests.filter(x=>x.url.startsWith(u.origin+'/.netlify/scripts/cdp')||x.url.startsWith('https://app.netlify.com/cdp/'));
+              const toolbarBytes=totals(toolbar.filter(x=>x.statusCode===200||x.statusCode===206));
+              if(mode==='control'&&toolbarBytes>0)throw Error('El control sigue descargando la barra');
+              const summary={
+                performance:Math.round(r.categories.performance.score*100),accessibility:Math.round(r.categories.accessibility.score*100),
+                FCP_ms:metric('first-contentful-paint'),LCP_ms:metric('largest-contentful-paint'),CLS:metric('cumulative-layout-shift'),
+                TBT_ms:metric('total-blocking-time'),transfer_bytes:metric('total-byte-weight'),
+                site_html_assets_bytes:totals(site),toolbar_bytes:toolbarBytes
+              };
+              if(!Object.values(summary).every(Number.isFinite))throw Error('Datos incompletos');
+              console.log('SAMPLE',mode,i,JSON.stringify(summary));
+              return summary;
+            });
+            const median=Object.fromEntries(Object.keys(samples[0]).map(key=>[key,samples.map(s=>s[key]).sort((a,b)=>a-b)[1]]));
+            console.log('MEDIAN',mode,JSON.stringify(median));
+            fs.appendFileSync(report,'**'+(mode==='preview'?'Vista previa completa':'Control sin barra')+'**\n\n'+JSON.stringify(median)+'\n\n');
+          }
           NODE
       - name: Probar navegación y preferencias en móvil
         run: |
