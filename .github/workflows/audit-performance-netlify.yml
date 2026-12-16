@@ -7,6 +7,7 @@ on:
       - '.github/workflows/audit-performance-netlify.yml'
       - 'diccionario/index.html'
       - 'assets/diccionario-oscuro.css'
+      - 'assets/account-nav.css'
   workflow_dispatch:
 permissions:
   contents: read
@@ -41,7 +42,9 @@ jobs:
               if(!content || !content.split(/<\/head>|<body[^>]*>/).filter(Boolean).every(part=>preview.includes(part)))process.exit(1);
             ' &&
             curl -fsSL --max-time 12 --compressed "$PREVIEW/assets/diccionario-oscuro.css" -o /tmp/dictionary-preview.css &&
-            cmp -s assets/diccionario-oscuro.css /tmp/dictionary-preview.css
+            cmp -s assets/diccionario-oscuro.css /tmp/dictionary-preview.css &&
+            curl -fsSL --max-time 12 --compressed "$PREVIEW/assets/account-nav.css" -o /tmp/navigation-preview.css &&
+            cmp -s assets/account-nav.css /tmp/navigation-preview.css
           }
           for i in $(seq 1 24); do
             if matches_preview; then break; fi
@@ -94,6 +97,14 @@ jobs:
               await page.goto(process.env.PREVIEW+'/diccionario/',{waitUntil:'domcontentloaded'});
               await page.locator('.dictionary-index-head').waitFor();
               await banner.waitFor();
+              await page.waitForLoadState('load');
+              for (const [width,height] of [[320,568],[390,844]]) {
+                await page.setViewportSize({width,height});
+                const buttons=banner.locator('button');
+                assert.equal(await buttons.count(),3);
+                for(const button of await buttons.all()) await button.click({trial:true,timeout:5000});
+                console.log('Controles de privacidad accesibles a '+width+' px');
+              }
               await banner.locator('[data-cookie="custom"]').click();
               await page.locator('#ai-cookie-settings[open] [data-cookie="close"]').click();
               await banner.locator('[data-cookie="reject"]').click();
@@ -112,7 +123,7 @@ jobs:
               await page.locator('#dictionary-search-submit').click();
               await page.locator('#mainContent .search-hd').waitFor();
               assert.match(await page.locator('#mainContent .search-hd').innerText(),/ROIC/i);
-              await page.locator('#btnIndex').click();
+              await page.locator('#mobileCatSelect').selectOption('index');
               await page.locator('.dictionary-index-head').waitFor();
               assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
               console.log('MOBILE OK: menú, privacidad, recarga, búsqueda e índice');

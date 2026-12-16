@@ -109,3 +109,11 @@ body .ai-site-footer nav .ai-cookie-manage{display:inline-flex;align-items:cente
 #ai-cookie-settings .ai-cookie-draft{font-size:12px}
 #ai-cookie-banner button:focus-visible,#ai-cookie-settings button:focus-visible,#ai-cookie-settings input:focus-visible,.ai-cookie-manage:focus-visible{outline:3px solid #527dbe;outline-offset:3px}
 @media(max-width:740px){#ai-cookie-banner{grid-template-columns:minmax(0,1fr);padding:14px;gap:12px;bottom:10px}.ai-cookie-actions button{flex:1}#ai-cookie-banner .ai-cookie-quiet{flex-basis:100%}}
+
+/* La barra de colaboración de las vistas previas se superpone a la parte inferior. */
+@media (max-width:1050px) {
+  html:has(script[src*="/.netlify/scripts/cdp"], [data-netlify-deploy-id]) #ai-cookie-banner {
+    bottom:calc(64px + env(safe-area-inset-bottom, 0px));
+    max-height:calc(100dvh - 80px - env(safe-area-inset-bottom, 0px));
+  }
+}

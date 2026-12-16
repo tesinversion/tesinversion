@@ -211,6 +211,7 @@ body.ai-dictionary{--dict-blue:#a5caff;--dict-green:#91e5bf;--dict-violet:#d0b8f
 .ai-dictionary .cover-btn,
 .ai-dictionary #app .cat-btn,
 .ai-dictionary #app .mobile-cat-label,
+.ai-dictionary #app .learning-progress-reset,
 .ai-dictionary #app .mobile-cat-select {
   font-family:var(--ai-font);
 }
