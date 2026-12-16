@@ -25,9 +25,11 @@ function snapshot(){
  if(mode==='cagr'&&!val('metric'))throw Error('Indica la métrica del CAGR.');
  const currency=val('currency'),scale=trim($('scale')?.selectedOptions?.[0]?.textContent||val('scale'));
  const context=[mode==='cagr'?val('metric'):'',period==='FY'?'Ejercicio fiscal':period,year,currency,scale].filter(Boolean).join(' · ');
- const origin=trim(document.querySelector('.intro .tag')?.textContent||'Datos del formulario');
+ const origin=out('ai-origin-label')||trim(document.querySelector('.intro .tag')?.textContent||'Datos del formulario');
  const label=mode==='posicion-financiera'?out('resultLabel'):config.main[0];
  const sources=$('secSources')&&!$('secSources').hidden?[...new Set([...$('secFields').querySelectorAll('a[href]')].map(a=>a.href).filter(x=>/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\//.test(x)))].slice(0,2):[];
+ const exampleLink=$('ai-result-origin')?.querySelector('a[href]');
+ if(!sources.length&&exampleLink&&/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\//.test(exampleLink.href))sources.push(exampleLink.href);
  const r={mode,key:JSON.stringify([mode,company.toLowerCase(),year,period,currency,scale,mode==='cagr'?val('metric').toLowerCase():'']),title:config.title,company,context,origin,primary:[label,primary],inputs:config.inputs.map(([label,id])=>[label,inputValue(id)]),metrics:config.metrics.map(([label,id])=>[label,pending(out(id))]),formulas:[config.formula,out(config.equation)].filter(Boolean),interpretation:out('interpretation'),check:mode==='beneficio-neto'?out('checkText'):'',sources};
  if(!PDF.validReport(r))throw Error('Revisa el nombre, las cifras y la longitud de los campos.');
  // Verify layout before saving; a stored report is an immutable snapshot of the click.

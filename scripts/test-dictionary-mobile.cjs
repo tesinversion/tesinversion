@@ -89,11 +89,12 @@ async function checkSuggestions(page, name) {
   const input = page.locator('#searchInput');
   const list = page.locator('#autocomplete');
   const options = list.locator('[role="option"][data-id]');
-  for (const [width, height, visible, offset] of [[320,568,280,0],[390,844,375,18],[844,390,166,0]]) {
+  for (const [width, height, visible, offset] of [[320,568,280,0],[355,768,286,0],[390,844,375,18],[844,390,166,0]]) {
     await page.setViewportSize({width,height});
     await page.goto(process.env.PREVIEW+'/diccionario/', {waitUntil:'domcontentloaded'});
     await input.tap();
-    await input.fill('capital');
+    await input.fill(width===355?'Capital':'capital');
+    if(width===355)await page.locator('#app .header').evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}));
     await options.first().waitFor();
     const before = await list.evaluate(el => Math.round(el.getBoundingClientRect().bottom));
     await setKeyboardArea(page, visible, offset);
@@ -111,13 +112,23 @@ async function checkSuggestions(page, name) {
     console.log('SUGGESTIONS',name,width,JSON.stringify({before,limit:visible+offset,...dimensions}));
     assert.ok(dimensions.canScroll && await options.count() > 1);
     if (width === 390) await page.screenshot({path:'performance-netlify/keyboard-'+name+'.png'});
-    const item = options.last();
+    const item = width===355 ? list.locator('[data-id="workingcapital"]') : options.last();
+    if(width===355){
+      await item.evaluate(el=>{
+        const box=el.parentElement;
+        box.scrollTop=el.offsetTop-(box.clientHeight-el.offsetHeight)/2;
+      });
+      const bounds=await item.boundingBox(), container=await list.boundingBox();
+      assert.ok(bounds.y >= container.y && bounds.y + bounds.height <= container.y + container.height);
+      await page.screenshot({path:'performance-netlify/working-capital-'+name+'.png'});
+    }
     const id = await item.getAttribute('data-id');
     await item.tap();
     await list.waitFor({state:'hidden'});
     assert.equal(await input.getAttribute('aria-expanded'),'false');
     await page.waitForFunction(id => document.activeElement?.id === 'term-'+id, id);
     assert.equal(new URL(page.url()).hash,'#term='+id);
+    if(width===355) console.log('WORKING CAPITAL OK', name, id);
     await setKeyboardArea(page, 0);
   }
   await page.setViewportSize({width:390,height:844});

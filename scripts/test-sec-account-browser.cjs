@@ -64,7 +64,7 @@ const fact=(value,tag,r=report)=>({state:'imported',value,original:value,unit:'U
    if(pending)assert.equal(await page.locator('#'+pending).inputValue(),'');if(mode==='cagr'){assert.equal(await page.locator('#startYear').inputValue(),'2023');assert.equal(await page.locator('#endYear').inputValue(),'2025');assert.equal(await page.locator('#initial').inputValue(),'383285');assert.equal(await page.locator('#metric').inputValue(),'Ingresos');}assert.match(await page.locator('.intro .tag').innerText(),/SEC dinámicos/);
    assert.equal(await page.locator('#secUndo').isVisible(),true);
    if(pending)assert.match(await page.locator('#secSummary').innerText(),/Pendientes/);
-   await page.locator('#'+key).fill('123');await page.locator('#secSources summary').click();assert.match(await page.locator('#secFields').innerText(),/Editado manualmente/);
+   await page.locator('#'+key).fill('123');assert.match(await page.locator('#ai-origin-label').innerText(),/SEC con cambios manuales/);await page.locator('#ai-result-origin button').click();assert.ok(await page.locator('#secSources').evaluate(el=>el.open));assert.match(await page.locator('#secFields').innerText(),/Editado manualmente/);
    await page.locator('[data-field="'+key+'"]').click();assert.equal(await page.locator('#'+key).inputValue(),String(amount));
    await page.locator('#secUndo').click();assert.equal(await page.locator('#'+key).inputValue(),original);
    assert.equal(await page.locator('#secUndo').isVisible(),false);

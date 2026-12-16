@@ -16,7 +16,18 @@ function parseCSV(content,allowed,opts={}){
  return data;
 }
 function setCSVMode(get,on){get('importBox').classList.toggle('hide',!on);for(const [id,active] of [['manualTab',!on],['importTab',on]]){get(id).classList.toggle('active',active);get(id).setAttribute('aria-pressed',String(active));}}
-const api=Object.freeze({readNumber,numberFormat,percentFormat,parseCSV,setCSVMode});
+// Presentation only. Amounts already use the scale chosen in the form.
+function amountLabel(amount,scale,currency){
+ const name=currency==='Otra'?'en la moneda seleccionada':currency;
+ if(scale==='unidades')return amount+' '+name;
+ const units=scale==='millones'?(amount==='1'?'millón':'millones'):'mil';
+ return amount+' '+units+' '+(currency!=='Otra'&&scale==='millones'?'de ':'')+name;
+}
+function markManual(tag){
+ if(!tag)return;
+ tag.textContent=tag.textContent.startsWith('Datos CSV')?'Datos CSV + cambios manuales':'Datos manuales · editables';
+}
+const api=Object.freeze({amountLabel,markManual,readNumber,numberFormat,percentFormat,parseCSV,setCSVMode});
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.AICalcCommon=api;
 })(typeof globalThis==='object'?globalThis:this);

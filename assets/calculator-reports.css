@@ -14,3 +14,8 @@
 .ai-report-box li span{flex:1;min-width:0}
 .ai-report-box li button{background:white;color:#1b2b6b;flex:none}
 @media(max-width:650px){.ai-report-box{padding:14px}.ai-report-actions>*{flex:1 1 100%}.ai-report-box li{align-items:flex-start}}
+/* Procedencia de los datos en la tarjeta de resultados. */
+.ai-calculator #ai-result-origin{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:3px 12px;margin-top:16px;padding-top:10px;border-top:1px solid #dce3ee;color:#526079;font:500 13px/1.5 var(--ai-font);text-align:left;overflow-wrap:anywhere}
+.ai-calculator #ai-result-origin :is(a,button){display:inline-flex;align-items:center;min-height:40px;max-width:100%;border:0;border-radius:4px;background:none;box-shadow:none;color:#224784;font:600 13px/1.45 var(--ai-font);text-decoration:underline;text-underline-offset:3px;text-align:left;cursor:pointer;padding:0;width:auto}
+.ai-calculator #ai-result-origin :is(a,button):focus-visible{outline:2px solid #2353ac;outline-offset:3px}
+@media(max-width:720px){.ai-calculator #ai-result-origin :is(a,button){min-height:44px}}
