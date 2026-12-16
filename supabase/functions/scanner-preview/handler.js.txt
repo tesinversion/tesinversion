@@ -4,6 +4,14 @@ const cors={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':
 const respond=(status,body)=>new Response(JSON.stringify(body),{status,headers:{...cors,'Content-Type':'application/json; charset=utf-8'}});
 async function reserve(){for(let attempt=0;attempt<2;attempt++){const res=await fetch(API+'/rest/v1/rpc/sec_reserve_request_v2',{method:'POST',headers:{apikey:SERVER,Authorization:'Bearer '+SERVER,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(3000),redirect:'error'});if(!res.ok)throw Error('quota_unavailable');const state=await res.json();if(state==='ok')return;if(state==='daily_limit')throw Error('daily_limit');if(state!=='busy')throw Error('quota_unavailable');if(attempt===0)await sleep(1200);}throw Error('busy');}
 const dispatch=createService(createClient({beforeRequest:reserve,timeout:12000}));
+function cachedProfile(params,maxAge){
+ if(params?.action!=='scanner'||Object.keys(params).some(k=>!['action','cik'].includes(k))||!/^\d{1,10}$/.test(String(params.cik))||Number(params.cik)===0)return null;
+ const cik=String(params.cik).padStart(10,'0'),item=VERIFIED_BACKUP.profiles?.[cik],age=Date.now()-Date.parse(item?.capturedAt);
+ if(!item||!Number.isFinite(age)||age< -300000||age>maxAge||String(item.profile?.company?.cik).padStart(10,'0')!==cik)return null;
+ return {...item.profile,dataOrigin:'verified-backup',capturedAt:item.capturedAt};
+}
+const ok=data=>respond(200,{data,source:'SEC EDGAR',mode:'live-preview'});
+function failureCode(e){const m=String(e?.message||'');if(['daily_limit','busy','quota_unavailable'].includes(m))return m;if(/SEC HTTP (403|429)|SEC limitó el acceso/.test(m))return 'upstream_denied';if(/Respuesta demasiado grande/.test(m))return 'upstream_size';if(/Tipo de respuesta incorrecto/.test(m))return 'upstream_format';return 'upstream_unavailable';}
 Deno.serve(async req=>{
  if(req.headers.get('origin')!==ORIGIN)return respond(403,{code:'preview_only'});
  if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
@@ -11,6 +19,7 @@ Deno.serve(async req=>{
  if(!API||!PUBLIC||!SERVER)return respond(503,{code:'configuration'});
  const auth=req.headers.get('authorization')||'';
  if(!/^Bearer [^\s]+$/.test(auth)||auth.length>4096)return respond(401,{code:'session_required'});
+ let params=null,authorized=false;
  try{
  const authRes=await fetch(API+'/auth/v1/user',{headers:{apikey:PUBLIC,Authorization:auth},signal:AbortSignal.timeout(8000)});
  if(!authRes.ok)return respond(authRes.status===401||authRes.status===403?401:503,{code:'session_validation'});
@@ -20,11 +29,13 @@ Deno.serve(async req=>{
  const check=await fetch(url,{headers:{apikey:SERVER,Authorization:'Bearer '+SERVER},signal:AbortSignal.timeout(5000)});
  if(!check.ok)return respond(503,{code:'allowlist_unavailable'});const allowed=await check.json();
  if(!Array.isArray(allowed)||allowed.length!==1||allowed[0].user_id!==user.id)return respond(403,{code:'test_account_only'});
+ authorized=true;
  if(!req.headers.get('content-type')?.toLowerCase().startsWith('application/json'))return respond(415,{code:'json_required'});
  if(Number(req.headers.get('content-length')||0)>1024)return respond(413,{code:'too_large'});
  const raw=await req.text();if(raw.length>1024)return respond(413,{code:'too_large'});
- let params;try{params=JSON.parse(raw)}catch{return respond(400,{code:'invalid_json'})}
+ try{params=JSON.parse(raw)}catch{return respond(400,{code:'invalid_json'})}
  if(!params||typeof params!=='object'||Array.isArray(params)||!['search','catalog','scanner','segments'].includes(params.action))return respond(400,{code:'invalid_action'});
- const data=await dispatch(params);return respond(200,{data,source:'SEC EDGAR',mode:'live-preview'});
- }catch(e){if(e instanceof InputError)return respond(400,{code:'invalid_input'});if(['daily_limit','busy'].includes(e?.message))return respond(429,{code:e.message});return respond(503,{code:'sec_unavailable'});}
+ const fresh=cachedProfile(params,24*3600000);if(fresh)return ok(fresh);
+ const data=await dispatch(params);return ok(data);
+ }catch(e){if(e instanceof InputError)return respond(400,{code:'invalid_input'});const code=failureCode(e);const action=['catalog','search','scanner','segments'].includes(params?.action)?params.action:'preflight';console.warn('scanner-preview failure',action,code);if(authorized){const saved=cachedProfile(params,7*86400000);if(saved)return ok(saved);}if(['daily_limit','busy'].includes(code))return respond(429,{code});return respond(503,{code});}
 });
