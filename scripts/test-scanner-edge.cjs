@@ -64,3 +64,12 @@ console.log('Scanner edge: shared engine, auth/allowlist, origin, daily limit, u
  assert.equal(resolve({...totals,LiabilitiesCurrent:balance(32162)}).debtCP.value,null);
  console.log('Scanner reconciliation OK');
 }
+
+{
+ const {extensionBalance}=require('../lib/scanner-annual.cjs');
+ const r=expected.years[0].report;
+ const xml='<xbrl xmlns:iso4217="http://www.xbrl.org/2003/iso4217" xmlns:example="https://example.com"><unit id="u"><measure>iso4217:USD</measure></unit><context id="x"><entity><identifier>123</identifier></entity><period><instant>2025-12-31</instant></period></context><example:MarketableSecuritiesAndEquitySecuritiesFVNI contextRef="x" unitRef="u">51951000000</example:MarketableSecuritiesAndEquitySecuritiesFVNI></xbrl>';
+ const resolve=x=>extensionBalance(x,r,51951000000);
+ assert.equal(resolve(xml).value,51951);
+ for(const invalid of [xml.replace('123','125'),xml.replace('USD','EUR'),xml.replace('2025','2024'),xml.replace('51951','51950'),xml.replace('<entity>','<entity><segment/>'),xml.replaceAll('MarketableSecuritiesAndEquitySecuritiesFVNI','NonMarketableSecurities')])assert.equal(resolve(invalid),null);
+}
