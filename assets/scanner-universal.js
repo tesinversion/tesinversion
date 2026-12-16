@@ -336,7 +336,7 @@ function show(company,writeHistory=true){
  clearTimeout(timer);
  try{
  const slots=company.kind==='live'?liveSlots(company):company.kind==='editorial'?JSON.parse($('scanner-editorial').textContent):enrich(company,generic(company));
- const markup=SHELL.replace(/\[\[ (\w+) \]\]/g,(_,k)=>{if(k==='wc'&&!Object.hasOwn(slots,k))return '';if(!Object.hasOwn(slots,k))throw Error('Falta sección '+k);return slots[k]});
+ const markup=SHELL.replace(/\[\[ (\w+) \]\]/g,(_,k)=>{if(k==='wc'&&!Object.hasOwn(slots,k))return '<section class="atlas-card atlas-full" id="eficiencia-operativa"><h2>Eficiencia operativa · Working Capital</h2>'+note('Esta muestra histórica no incluye los saldos necesarios para calcular el capital de trabajo. Consulta el informe anual para completar la información.')+'</section>';if(!Object.hasOwn(slots,k))throw Error('Falta sección '+k);return slots[k]});
  report.innerHTML=markup;report.dataset.companyTheme=theme(company.ticker);const brandMark=report.querySelector('.atlas-company-title .atlas-ticker-mark');if(brandMark&&company.kind!=='editorial')brandMark.outerHTML=identityMarkup(company);hydrateIdentity(report);
  const coverageLink=report.querySelector('a[href="#scanner-coverage"]');
  if(coverageLink)coverageLink.addEventListener('click',e=>{
