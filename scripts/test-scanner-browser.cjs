@@ -46,6 +46,17 @@ const profile={schema:'scanner-annual-v1',company:{cik:rawCik,name:'Example Comp
   await page.goto(host+'/escaner/?ticker='+ticker);
   const wc=page.locator('#eficiencia-operativa');
   await wc.waitFor();
+  for(const width of [1322,375]){
+   await page.setViewportSize({width,height:812});
+   assert.equal(await wc.locator('.atlas-wc-grid > :not(.atlas-wc-chart)').count(),0);
+   assert.ok(await wc.locator('.atlas-wc-grid').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+   assert.ok(await wc.locator('.atlas-wc-chart').evaluateAll(cards=>cards.every(el=>el.querySelector('.atlas-series-track:not(.atlas-missing) i'))));
+   if(ticker==='COST'){
+    assert.equal(await wc.locator('.atlas-wc-chart').count(),6);
+    assert.match(await wc.locator('.atlas-wc-kpis').innerText(),/[-−]844 M USD/);
+    assert.equal(await wc.locator('.atlas-wc-kpis > *').count(),3);
+   }
+  }
   if(ticker==='COST'||ticker==='TGT'){
    assert.match(await wc.locator('.atlas-wc-kpis').innerText(),/Working Capital provisional/i);
    assert.match(await wc.innerText(),/Cuentas por cobrar agregadas/i);
