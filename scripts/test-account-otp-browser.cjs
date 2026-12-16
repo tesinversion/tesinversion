@@ -53,6 +53,28 @@ const host='https://deploy-preview-7--fabulous-tulumba-30323b.netlify.app';
   calls=await page.evaluate(()=>window.otpCalls);
   assert.equal(calls.filter(c=>c.action==='send').length,2);assert.ok(calls.filter(c=>c.action==='send').every(c=>c.options.shouldCreateUser===false&&c.options.captchaToken));
   assert.equal(await page.locator('#session-status').innerText(),'Correo verificado');await page.waitForFunction(()=>document.getElementById('membership-status').textContent.includes('Premium aún no está disponible'));assert.equal((await page.locator('#membership-plan').innerText()).trim().toLocaleLowerCase('es'),'cuenta gratuita');assert.match(await page.locator('#membership-label').innerText(),/Próximamente/i);
+  // Approved catalog copy must also be visible in the authenticated mobile dashboard.
+  const expectedAccess=[
+   ['ROIC','ROIC · NOPAT · Capital invertido','/calculadoras/roic/'],
+   ['EBITDA','EBITDA · Margen EBITDA · Margen operativo','/calculadoras/ebitda/'],
+   ['Posición financiera','Deuda neta · Caja neta','/calculadoras/posicion-financiera/'],
+   ['Beneficio neto','Beneficio neto · Margen neto','/calculadoras/beneficio-neto/'],
+   ['CAGR','CAGR · Crecimiento acumulado','/calculadoras/cagr/'],
+   ['Working Capital','Capital de trabajo operativo · % sobre ventas','/calculadoras/working-capital/']
+  ];
+  for(const width of [320,390,1440]){
+   await page.setViewportSize({width,height:844});
+   const cards=page.locator('.ai-account-tools > a');
+   assert.equal(await cards.count(),expectedAccess.length);
+   for(let i=0;i<expectedAccess.length;i++){
+    const card=cards.nth(i),[title,subtitle,href]=expectedAccess[i];
+    assert.equal(await card.locator(':scope > span').innerText(),title);
+    assert.equal((await card.locator('small').innerText()).replace(/\s*→\s*$/,'').trim(),subtitle);
+    assert.equal(await card.getAttribute('href'),href);
+    assert.equal(await card.locator('small').isVisible(),true);
+    assert.ok(await card.evaluate(e=>e.scrollWidth<=e.clientWidth+2),'access card overflow at '+width+'px');
+   }
+  }
   await page.locator('#logout').click();await page.locator('#access').waitFor({state:'visible'});
   assert.equal(await page.locator('#success').isVisible(),false);
   console.log('OTP ACCOUNT: consentimiento de prueba, CAPTCHA, no alta, código inválido, reenvío con espera, acceso y cierre simulados superados');
