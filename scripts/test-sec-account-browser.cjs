@@ -14,7 +14,7 @@ const fact=(value,tag,r=report)=>({state:'imported',value,original:value,unit:'U
   for(const mode of ['ebitda','roic','posicion-financiera','beneficio-neto','cagr','working-capital']){
    const key=({ 'posicion-financiera':'cash',cagr:'final','working-capital':'sales'})[mode]||'ebit',amount=({'posicion-financiera':35934,cagr:416161,'working-capital':416161})[mode]||133050;
    const pending=({ebitda:'da',roic:'tax','posicion-financiera':'short','beneficio-neto':'discontinued'})[mode];
-   const page=await browser.newPage();let calls=[],disabled=false,delay=false,release,used=false;const quota=()=>({limit:1,remaining:used?0:1,status:used?'daily_limit':'available',reset_at:new Date(Date.now()+86400000).toISOString()});
+   const page=await browser.newPage();let calls=[],disabled=false,delay=false,release,used=false;const quota=()=>({limit:3,remaining:used?0:3,status:used?'daily_limit':'available',reset_at:new Date(Date.now()+86400000).toISOString()});
    await page.route('**/*',async route=>{
     const u=new URL(route.request().url());
     if(u.origin!==host)return route.abort();
@@ -47,7 +47,7 @@ const fact=(value,tag,r=report)=>({state:'imported',value,original:value,unit:'U
    });
    await page.goto(host+'/calculadoras/'+mode+'/');
    const original=await page.locator('#'+key).inputValue();
-   await page.locator('#secTab').click();await page.waitForFunction(()=>document.getElementById('secQuotaText')?.textContent==='1 de 1 disponible');assert.deepEqual(calls,['status']);
+   await page.locator('#secTab').click();await page.waitForFunction(()=>document.getElementById('secQuotaText')?.textContent==='3 de 3 disponibles');assert.deepEqual(calls,['status']);
    assert.equal(await page.locator('#secQuery,#secApply,#secLive,#secLiveCompany,#secLiveSearch').count(),0);
    assert.equal(await page.locator('#secUndo').isVisible(),false);
    const query=page.locator('#secLiveQuery');await query.fill('App');await page.locator('#secLiveSuggestions [role="option"]').filter({hasText:'Apple Inc.'}).waitFor({state:'visible'});assert.deepEqual(calls,['status','catalog']);assert.equal(await query.getAttribute('aria-expanded'),'true');assert.equal(await page.locator('#secLiveReport').isDisabled(),true);
@@ -57,7 +57,7 @@ const fact=(value,tag,r=report)=>({state:'imported',value,original:value,unit:'U
    assert.equal(await query.inputValue(),'AAPL · Apple Inc.');assert.equal(await page.locator('#secLiveSuggestions').isVisible(),false);await page.waitForFunction(()=>!document.getElementById('secLiveReport').disabled);assert.match(await page.locator('#secLiveReport option').nth(1).innerText(),/FY 2026.*Más reciente/);if(mode==='cagr'){await page.locator('#secLiveStart').selectOption(first.accession);}await page.locator('#secLiveReport').selectOption(report.accession);await page.waitForFunction(()=>!document.getElementById('secLiveApply').disabled);
    assert.deepEqual(calls,['status','catalog','reports']);assert.equal(await page.locator('#secReport').isVisible(),true);assert.match(await page.locator('#secReport').innerText(),/Cierre: 2025-09-27 · Presentado: 2025-10-31/);if(mode==='cagr')assert.match(await page.locator('#secReport').innerText(),/Cierre: 2023-09-30 · Presentado: 2023-11-03/);
    await page.locator('#secLiveApply').click();await page.waitForFunction(()=>document.getElementById('secLiveApply').textContent==='Confirmar importación'&&!document.getElementById('secLiveApply').disabled);
-   assert.equal(await page.locator('#'+key).inputValue(),original);assert.equal(await page.locator('#secQuotaText').innerText(),'0 de 1 disponible');
+   assert.equal(await page.locator('#'+key).inputValue(),original);assert.equal(await page.locator('#secQuotaText').innerText(),'0 de 3 disponibles');
    page.once('dialog',d=>d.dismiss());await page.locator('#secLiveApply').click();assert.equal(await page.locator('#'+key).inputValue(),original);
    page.once('dialog',d=>d.accept());await page.locator('#secLiveApply').click();await page.waitForFunction(({k,v})=>document.getElementById(k).value===String(v),{k:key,v:amount});
    if(mode==='working-capital'){await page.locator('#wc-clear-history').click();await page.locator('#wc-save-year').click();const before=calls.filter(x=>x==='import').length;await page.locator('#wc-new-year').fill('2023');await page.locator('#wc-add-year').click();await page.waitForFunction(()=>document.querySelectorAll('#wc-history-rows tr').length===2);const row=page.locator('#wc-history-rows tr').first();assert.equal(await row.locator('[data-key="year"]').inputValue(),'2023');assert.equal(await row.locator('[data-key="inventory"]').inputValue(),'6331');assert.equal(await row.locator('[data-key="cost"]').inputValue(),'214137');assert.equal(await row.locator('a').getAttribute('href'),first.url);assert.equal(calls.filter(x=>x==='import').length,before);}
@@ -70,7 +70,7 @@ const fact=(value,tag,r=report)=>({state:'imported',value,original:value,unit:'U
    assert.equal(await page.locator('#secUndo').isVisible(),false);
    assert.equal(await page.locator('#secLiveApply').isDisabled(),true);assert.equal(await page.locator('#secLiveApply').innerText(),'Límite diario alcanzado');
    // Simulate a renewed quota on a later day; delayed response still cannot overwrite edits.
-   used=false;await page.locator('#manualTab').click();await page.locator('#secTab').click();await page.waitForFunction(()=>document.getElementById('secQuotaText')?.textContent==='1 de 1 disponible');
+   used=false;await page.locator('#manualTab').click();await page.locator('#secTab').click();await page.waitForFunction(()=>document.getElementById('secQuotaText')?.textContent==='3 de 3 disponibles');
    delay=true;await page.locator('#secLiveApply').click();await page.waitForFunction(()=>document.getElementById('secStatus').textContent==='Consultando SEC…');
    for(let i=0;i<100&&!release;i++)await new Promise(r=>setTimeout(r,10));assert.ok(release);
    await page.locator('#'+key).fill('123');release();delay=false;await page.waitForTimeout(100);

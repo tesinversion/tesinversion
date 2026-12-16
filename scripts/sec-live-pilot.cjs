@@ -4,9 +4,9 @@ const {reports,extract,chooseReport}=require('../lib/sec-facts.cjs');
 const {extractExtra}=require('../lib/sec-calculator-extra.cjs');
 const fs=require('node:fs');
 const {buildAnnual}=require('../lib/scanner-annual.cjs');
-const companies=[{ticker:'AAPL',cik:320193,end:'2025-09-27',expected:{revenue:416161,ebit:133050,da:11698}},{ticker:'MSFT',cik:789019,end:'2025-06-30',expected:{revenue:281724,ebit:128528}},{ticker:'META',cik:1326801,end:'2025-12-31',expected:{revenue:200966,ebit:83276,da:18616}},{ticker:'WMT',cik:104169,end:'2026-01-31',expected:{revenue:713163,ebit:29825}},{ticker:'COST',cik:909832,end:'2026-08-30',expected:{revenue:303154,ebit:11685}},{ticker:'NKE',cik:320187,end:'2026-05-31',expected:{revenue:46398}},{ticker:'TGT',cik:27419,end:'2026-01-31',expected:{revenue:104780,ebit:5117}}];
+const companies=[{ticker:'AAPL',cik:320193,end:'2025-09-27',expected:{revenue:416161,ebit:133050,da:11698}},{ticker:'MSFT',cik:789019,end:'2025-06-30',expected:{revenue:281724,ebit:128528}},{ticker:'META',cik:1326801,end:'2025-12-31',expected:{revenue:200966,ebit:83276,da:18616}},{ticker:'WMT',cik:104169,end:'2026-01-31',expected:{revenue:713163,ebit:29825}},{ticker:'COST',cik:909832,end:'2026-08-30',expected:{revenue:303154,ebit:11685}},{ticker:'NKE',cik:320187,end:'2026-05-31',expected:{revenue:46398}},{ticker:'TGT',cik:27419,end:'2026-01-31',expected:{revenue:104780,ebit:5117}},{ticker:'CMG',cik:1058090,end:'2025-12-31',expected:{revenue:11925.601,ebit:1935.798}}];
 (async()=>{
- let requests=0;const client=createClient({beforeRequest:async()=>{if(++requests>14)throw Error('Pilot request cap exceeded');}}),results=[];
+ let requests=0;const client=createClient({beforeRequest:async()=>{if(++requests>16)throw Error('Pilot request cap exceeded');}}),results=[];
  for(const company of companies){
   const sub=await client.submissions(company.cik);
   const annual=reports(sub).filter(r=>r.form==='10-K');
@@ -48,5 +48,5 @@ const companies=[{ticker:'AAPL',cik:320193,end:'2025-09-27',expected:{revenue:41
  const extra=results.flatMap(r=>r.extraChecks),confirmed=extra.filter(c=>c.match).length,pending=extra.filter(c=>c.state!=='imported').length,wrong=extra.filter(c=>c.state==='imported'&&!c.match).length;
  console.log('SEC EXTRA LIVE '+confirmed+'/'+extra.length+' confirmadas; '+pending+' pendientes; '+wrong+' discrepancias importadas');
  const metaNet=results.find(r=>r.ticker==='META')?.extraChecks.find(c=>c.mode==='beneficio-neto'&&c.field==='reported');
- if(matches!==total||wrong||requests!==14||!metaNet?.match)process.exitCode=1;
+ if(matches!==total||wrong||requests!==16||!metaNet?.match)process.exitCode=1;
 })().catch(e=>{console.error('SEC LIVE ERROR '+e.message);process.exitCode=1;});

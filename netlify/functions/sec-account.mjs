@@ -19,11 +19,11 @@ function makeQuotaRpc(env,fetcher){
   const res=await fetcher(url+'/rest/v1/rpc/sec_account_quota_v1',{method:'POST',headers:{apikey:env.SEC_SUPABASE_SECRET_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_user:user,p_action:action,p_token:token}),signal:AbortSignal.timeout(3000),redirect:'error'});
   if(!res.ok)throw Error('quota rpc');
   const q=await res.json();
-  if(!['available','busy','daily_limit','reserved','consumed','released','unavailable'].includes(q?.status)||!Number.isFinite(Date.parse(q.reset_at)))throw Error('quota response');
+  if(!['available','busy','daily_limit','reserved','consumed','released','unavailable'].includes(q?.status)||!Number.isFinite(Date.parse(q.reset_at))||!Number.isInteger(q.remaining)||q.remaining<0||q.remaining>3)throw Error('quota response');
   return q;
  };
 }
-const quotaView=q=>({limit:1,remaining:['available','released'].includes(q.status)?1:0,status:q.status,reset_at:q.reset_at});
+const quotaView=q=>({limit:3,remaining:q.remaining,status:q.status,reset_at:q.reset_at});
 const fieldKeys={roic:['ebit','tax','equity','short','long','invest'],ebitda:['revenue','ebit','da'],'posicion-financiera':['short','long','cash','securities'],'beneficio-neto':['revenue','ebit','nonoperating','tax','discontinued','reported'],cagr:['initial','final'],'working-capital':['inventory','receivables','payables','sales']};
 const normalizeCik=x=>String(x||'').replace(/^0+/,'');
 // Validate every imported field before charging the account's daily import.
@@ -82,7 +82,7 @@ export function createHandler({env=process.env,fetcher=(...a)=>globalThis.fetch(
    }
    if(p.action==='import'){
     quota=makeQuota();const id=randomUUID();const q=await quota(user.id,'reserve',id);
-    if(q.status==='daily_limit')return respond({code:'account_daily_limit',error:'Has utilizado tu importación de hoy. Puedes continuar con Manual o CSV.',quota:quotaView(q)},429);
+    if(q.status==='daily_limit')return respond({code:'account_daily_limit',error:'Has utilizado tus tres importaciones de hoy. Puedes continuar con Manual o CSV.',quota:quotaView(q)},429);
     if(q.status==='busy')return respond({code:'account_busy',error:'Hay una importación de tu cuenta en curso.',quota:quotaView(q)},429,{'Retry-After':'2'});
     if(q.status!=='reserved')throw Error('quota reserve');
     reservation=id;
