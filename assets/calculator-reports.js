@@ -24,7 +24,7 @@ function snapshot(){
  const year=mode==='cagr'?val('startYear')+'–'+val('endYear'):val('year'),period=mode==='cagr'?'Ejercicios fiscales':val('period')||'FY';
  if(mode==='cagr'&&!val('metric'))throw Error('Indica la métrica del CAGR.');
  const currency=val('currency'),scale=trim($('scale')?.selectedOptions?.[0]?.textContent||val('scale'));
- const context=[mode==='cagr'?val('metric'):'',period==='FY'?'Ejercicio fiscal':period,year,currency,scale].filter(Boolean).join(' · ');
+ const context=[mode==='cagr'?val('metric'):'',window.AICalcCommon.fiscalLabel(mode,period,year),currency,scale].filter(Boolean).join(' · ');
  const origin=out('ai-origin-label')||trim(document.querySelector('.intro .tag')?.textContent||'Datos del formulario');
  const label=mode==='posicion-financiera'?out('resultLabel'):config.main[0];
  const sources=$('secSources')&&!$('secSources').hidden?[...new Set([...$('secFields').querySelectorAll('a[href]')].map(a=>a.href).filter(x=>/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\//.test(x)))].slice(0,2):[];

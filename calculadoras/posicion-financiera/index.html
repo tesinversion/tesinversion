@@ -35,7 +35,7 @@ function calc(){
  const v=keys.map(val),year=val('year'),period=$('period').value,validYear=Number.isInteger(year)&&year>=1900&&year<=2200,validPeriod=['FY','Q1','Q2','Q3','Q4'].includes(period),validContext=validYear&&validPeriod,r=validContext?netPosition(...v):netPosition(NaN,NaN,NaN,NaN);
  $('debtInline').textContent=$('debt').textContent=$('debtGraph').textContent=fmt(r.debt);$('cashInline').textContent=$('liquid').textContent=$('cashGraph').textContent=fmt(r.liquid);
  $('resultLabel').textContent=r.net===null?'Posición financiera neta':r.net<0?'Caja neta':r.net>0?'Deuda neta':'Posición financiera equilibrada';$('net').textContent=r.net===null?'—':fmt(Math.abs(r.net));$('positionResult').dataset.position=r.net===null||r.net===0?'neutral':r.net<0?'cash':'debt';
- $('unit').textContent=$('currency').value+' · '+$('scale').value+' · '+(period==='FY'?'Cierre fiscal':period)+' '+(validYear?year:'—');$('periodHelp').textContent=period==='FY'?'Utiliza el balance al cierre del ejercicio.':'Utiliza el balance al cierre de '+period+', no un promedio.';
+ $('unit').textContent=$('currency').value+' · '+$('scale').value+' · '+AICalcCommon.fiscalLabel('posicion-financiera',period,validYear?year:'—');$('periodHelp').textContent=period==='FY'?'Utiliza el balance al cierre del ejercicio.':'Utiliza el balance al cierre de '+period+', no un promedio.';
  $('resultCompany').textContent=String($('company').value).trim().slice(0,120)||'Empresa sin identificar';
  const meaning=n=>n===null?'':n<0?'Caja neta: '+fmt(Math.abs(n)):n>0?'Deuda neta: '+fmt(n):'Posición equilibrada';
  $('f3Meaning').textContent=meaning(r.net);

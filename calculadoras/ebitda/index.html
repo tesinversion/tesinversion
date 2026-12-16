@@ -30,7 +30,7 @@ function calc(){
  const validYear=Number.isInteger(year)&&year>=1900&&year<=2200;
  const validPeriod=['FY','Q1','Q2','Q3','Q4'].includes(period);const r=validYear&&validPeriod?operatingMetrics(revenue,ebit,da):operatingMetrics(NaN,NaN,NaN);
  $('ebitda').textContent=fmt(r.ebitda);$('ebitdaMargin').textContent=pct(r.ebitdaMargin);$('ebitMargin').textContent=pct(r.ebitMargin);
- $('unit').textContent=$('currency').value+' · '+$('scale').value+' · '+(period==='FY'?'Año fiscal':period)+' '+(validYear?year:'—');
+ $('unit').textContent=$('currency').value+' · '+$('scale').value+' · '+AICalcCommon.fiscalLabel('ebitda',period,validYear?year:'—');
  $('resultCompany').textContent=String($('company').value||'Empresa sin identificar').trim().slice(0,120);
  $('periodHelp').textContent=period==='FY'?'Utiliza las cifras del mismo año fiscal.':'Utiliza solo los tres meses de '+period+', no cifras acumuladas.';
  const factor=Math.max(100,Math.abs(r.ebitdaMargin??0),Math.abs(r.ebitMargin??0)),lo=Math.min(0,(r.ebitdaMargin??0)/factor,(r.ebitMargin??0)/factor),hi=Math.max(100/factor,(r.ebitdaMargin??0)/factor,(r.ebitMargin??0)/factor),range=hi-lo;const zero=-lo/range*100;

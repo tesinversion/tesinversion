@@ -18,6 +18,23 @@ for(const slug of ['roic','ebitda','posicion-financiera','beneficio-neto','cagr'
  const interpretation=page.locator('#interpretation');
  const expected={roic:/al cierre/,ebitda:/EBITDA.*resultado operativo/,'posicion-financiera':/millones de USD/,'beneficio-neto':/beneficio neto.*consolidadas/,cagr:/tasa anual compuesta/,'working-capital':/millones de USD/};
  assert.match(await interpretation.innerText(),expected[slug]);
+ const context=page.locator(slug==='roic'?'#resultPeriod':slug==='cagr'?'#periodLabel':'#unit');
+ const balance=['posicion-financiera','working-capital'].includes(slug);
+ const annual=slug==='cagr'?'Ejercicios fiscales':balance?'Cierre fiscal de':'Ejercicio fiscal';
+ assert.ok((await context.innerText()).includes(annual));
+ assert.ok(content.toLowerCase().includes(Buffer.from(annual).toString('hex')));
+ if(await page.locator('#period').count()){
+  await page.locator('#period').selectOption('Q2');
+  const quarter=(balance?'Cierre del segundo':'Segundo')+' trimestre fiscal de '+await page.locator('#year').inputValue()+' (Q2)';
+  assert.ok((await context.innerText()).includes(quarter));
+  assert.equal(await link.count(),0);
+  const request=page.waitForEvent('download');
+  await page.locator('#ai-report-download').click();
+  const result=fs.readFileSync(await (await request).path(),'ascii').toLowerCase();
+  assert.ok(result.includes(Buffer.from(quarter).toString('hex')));
+  assert.ok(!result.includes(Buffer.from('INFORMES CONSULTADOS').toString('hex')));
+  await page.locator('#reset').click();
+ }
  await page.locator('#company').fill('Empresa de prueba');
  assert.equal(await label.innerText(),'Datos manuales');
  assert.equal(await link.count(),0);

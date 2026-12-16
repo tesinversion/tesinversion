@@ -23,11 +23,20 @@ function amountLabel(amount,scale,currency){
  const units=scale==='millones'?(amount==='1'?'millón':'millones'):'mil';
  return amount+' '+units+' '+(currency!=='Otra'&&scale==='millones'?'de ':'')+name;
 }
+function fiscalLabel(mode,period,year){
+ const balance=mode==='posicion-financiera'||mode==='working-capital';
+ if(mode==='cagr')return 'Ejercicios fiscales '+year;
+ if(period==='FY')return (balance?'Cierre fiscal de ':'Ejercicio fiscal ')+year;
+ const quarter={Q1:'primer',Q2:'segundo',Q3:'tercer',Q4:'cuarto'}[period];
+ if(!quarter)return 'Período pendiente';
+ const title=quarter+' trimestre fiscal de '+year+' ('+period+')';
+ return balance?'Cierre del '+title:title[0].toUpperCase()+title.slice(1);
+}
 function markManual(tag){
  if(!tag)return;
  tag.textContent=tag.textContent.startsWith('Datos CSV')?'Datos CSV + cambios manuales':'Datos manuales · editables';
 }
-const api=Object.freeze({amountLabel,markManual,readNumber,numberFormat,percentFormat,parseCSV,setCSVMode});
+const api=Object.freeze({fiscalLabel,amountLabel,markManual,readNumber,numberFormat,percentFormat,parseCSV,setCSVMode});
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.AICalcCommon=api;
 })(typeof globalThis==='object'?globalThis:this);

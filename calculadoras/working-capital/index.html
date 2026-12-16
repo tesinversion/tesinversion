@@ -84,7 +84,7 @@ function calc(){
  const validPay=validYear&&Number.isFinite(pay)&&pay>=0;$('payablesGraph').textContent=validPay?fmt(pay):'—';
  const scale=Math.max(r.assets??0,validPay?pay:0)||1;$('assetsBar').style.width=((r.assets??0)/scale*100)+'%';$('payablesBar').style.width=((validPay?pay:0)/scale*100)+'%';
  $('resultCompany').textContent=String($('company').value).trim().slice(0,120)||'Empresa sin identificar';
- $('unit').textContent=$('currency').value+' · '+$('scale').value+' · Cierre fiscal '+(validYear?year:'—');
+ $('unit').textContent=$('currency').value+' · '+$('scale').value+' · '+AICalcCommon.fiscalLabel('working-capital','FY',validYear?year:'—');
  $('f1').textContent=r.wc===null?'':fmt(inv)+' + '+fmt(rec)+' − '+fmt(pay)+' = '+fmt(r.wc);
  $('f2').textContent=r.ratio===null?'':fmt(r.wc)+' ÷ '+fmt(sales)+' × 100 = '+pct(r.ratio);
  $('bandBox').dataset.band=r.band;$('bandTitle').textContent=bands[r.band][0];$('bandText').textContent=bands[r.band][1];

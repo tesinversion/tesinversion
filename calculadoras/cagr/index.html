@@ -37,7 +37,7 @@ function calc(){
  $('cagr').textContent=pct(r.cagr);$('totalGrowth').textContent=pct(r.total);
  $('growthResult').dataset.state=r.cagr===null||r.cagr===0?'neutral':r.cagr>0?'positive':'negative';
  $('resultCompany').textContent=String($('company').value).trim().slice(0,120)||'Empresa sin identificar';
- $('periodLabel').textContent=($('metric').value.trim().slice(0,120)||'Métrica sin identificar')+' · '+(r.years===null?'Período pendiente':start+'–'+end);
+ $('periodLabel').textContent=($('metric').value.trim().slice(0,120)||'Métrica sin identificar')+' · '+(r.years===null?'Período pendiente':AICalcCommon.fiscalLabel('cagr','FY',start+'–'+end));
  const validInitial=Number.isFinite(initial)&&initial>0,validFinal=Number.isFinite(final)&&final>0,scale=Math.max(validInitial?initial:0,validFinal?final:0,Number.MIN_VALUE);
  for(const [k,v,y,valid] of [['initial',initial,start,validInitial],['final',final,end,validFinal]]){$(k+'Year').textContent=(k==='initial'?'Inicial':'Final')+(Number.isInteger(y)&&y>=1900&&y<=2200?' · '+y:'');$(k+'Graph').textContent=valid?fmt(v):'—';$(k+'Bar').style.width=(valid?v/scale*100:0)+'%';}
  $('unitLabel').textContent=$('currency').value+' · '+$('scale').value;
