@@ -50,7 +50,13 @@
       frame = requestAnimationFrame(fitSuggestions);
     }
   };
-  new MutationObserver(scheduleFit).observe(search, {attributes:true, attributeFilter:['aria-expanded']});
+  new MutationObserver(() => {
+    // Al reabrir, la altura reservada para el teclado anterior ya no es válida.
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    if (search.getAttribute('aria-expanded') === 'true') fitSuggestions();
+    else list.style.removeProperty('--suggestions-room');
+  }).observe(search, {attributes:true, attributeFilter:['aria-expanded']});
   viewport.addEventListener('resize', scheduleFit, {passive:true});
   viewport.addEventListener('scroll', scheduleFit, {passive:true});
   window.addEventListener('scroll', scheduleFit, {passive:true});

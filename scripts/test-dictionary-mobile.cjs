@@ -139,10 +139,13 @@ async function checkSuggestions(page, name) {
   await input.press('Enter');
   await page.locator('#mainContent .search-hd').waitFor();
   assert.ok(await input.evaluate(el => el !== document.activeElement));
+  assert.equal(await list.evaluate(el => el.style.getPropertyValue('--suggestions-room')), '');
   await setKeyboardArea(page, 0);
   await input.tap();
   await options.first().waitFor();
-  assert.ok(await list.evaluate(el => el.getBoundingClientRect().height > 240));
+  const reopened=await list.evaluate(el=>({height:el.getBoundingClientRect().height,room:parseFloat(el.style.getPropertyValue('--suggestions-room'))}));
+  console.log('REOPENED',name,JSON.stringify(reopened));
+  assert.ok(reopened.height > 240 && reopened.room > 240);
   await input.press('Escape');
   await list.waitFor({state:'hidden'});
   console.log('KEYBOARD OK', name);
