@@ -280,7 +280,7 @@ function liveSlots(company){
  const shown=(i)=>i===2?'Metodología pendiente':finite(vals[i])?(i===3?vals[i].toFixed(2).replace('.',',')+'x':pct(vals[i])):i===1&&assumptionKeys.length&&finite(scRoic)?pct(scRoic)+' · provisional':i===3&&assumptionKeys.length&&finite(scLev)?scLev.toFixed(2).replace('.',',')+'x · provisional':'Datos pendientes';
  const ready=scores.filter(x=>x!==null).length;
 
- const quality=[['Ingresos','revenue'],['EBIT','ebit'],['Beneficio neto','netIncome'],['Costo de ventas','cost'],['Beneficio antes de impuestos','pretax'],['Impuesto sobre beneficios','tax'],['Patrimonio','equity'],['Efectivo','cash'],['Valores negociables CP','marketable'],['Deuda financiera CP','debtCP'],['Deuda financiera LP','debtLP'],['CAPEX tangible','capexPPE'],['CAPEX intangible','capexIntangibles'],['Dividendos ordinarios','dividends'],['Recompras','repurchases'],['Inventarios','inventory'],['Clientes comerciales','receivables'],['Proveedores','payables']];
+ const quality=[['Ingresos','revenue'],['EBIT','ebit'],['Beneficio neto','netIncome'],['Costo de ventas','cost'],['Beneficio antes de impuestos','pretax'],['Impuesto sobre beneficios','tax'],['Patrimonio','equity'],['Efectivo','cash'],['Valores negociables CP','marketable'],['Deuda financiera CP','debtCP'],['Deuda financiera LP','debtLP'],...(finite(v('capexTotal'))?[['CAPEX total','capexTotal']]:[['CAPEX tangible','capexPPE'],['CAPEX intangible','capexIntangibles']]),finite(v('dividendsTotal'))?['Dividendos pagados','dividendsTotal']:['Dividendos ordinarios','dividends'],['Recompras','repurchases'],['Inventarios','inventory'],['Clientes comerciales','receivables'],['Proveedores','payables']];
  const coverage=quality.filter(([,key])=>finite(v(key))).length;
  const diagnostics='<details class="atlas-details" id="scanner-coverage"><summary>Ver cobertura y origen de los datos</summary><p>'+coverage+' de '+quality.length+' partidas de esta tabla verificadas. Los datos pendientes no se estiman.</p><div class="atlas-table-wrap"><table class="atlas-table"><thead><tr><th>Concepto</th><th>Ejercicio '+escapeHTML(year)+'</th><th>Origen o motivo</th></tr></thead><tbody>'+quality.map(([label,key])=>{
  const field=f[key],value=v(key),ok=finite(value),src=sourceURL(latest);
@@ -311,8 +311,20 @@ function liveSlots(company){
 
  base.s4='<div class="atlas-table-wrap"><table class="atlas-table"><thead><tr><th scope="col">M USD</th><th scope="col">'+escapeHTML(year)+'</th></tr></thead><tbody>'+[['Deuda financiera CP',v('debtCP'),'debtCP'],['Deuda financiera LP',v('debtLP'),'debtLP'],['Deuda financiera total',debtTotal],['Efectivo y equivalentes',v('cash'),'cash'],['Inversiones CP',v('marketable'),'marketable'],['Caja total',cashTotal],[position===null?'Posición financiera':position<0?'Caja neta':position>0?'Deuda neta':'Posición equilibrada',position===null?null:Math.abs(position)],['Patrimonio',v('equity')]].map(([l,x,k])=>'<tr><th scope="row">'+l+'</th><td>'+(k?fieldDisplay(k):num(x))+'</td></tr>').join('')+'</tbody></table></div>'+scText+note(position===null?'Posición financiera pendiente: faltan partidas verificadas.':'Deuda financiera total menos caja total. '+(finite(lev)?'Posición financiera / EBIT: '+lev.toFixed(2).replace('.',',')+'x.':''))+source;
  base.wc=workingCapitalSection(p);
- base.s7=series('capexPPE','CAPEX tangible identificado · M USD')+series('capexIntangibles','CAPEX intangible identificado · M USD')+note('No se suman partidas ausentes como si fueran cero.')+source;
- base.s8=series('dividends','Dividendos ordinarios pagados · M USD','#b68c51')+series('repurchases','Recompras · M USD')+note('Porcentajes sobre FCF pendientes.')+source;
+ const available=(key,label,color)=>years.some(row=>finite(read(row,key)))?series(key,label,color):'';
+ const capex=v('capexTotal'),ppe=v('capexPPE'),intang=v('capexIntangibles');
+ const capexNotes=finite(capex)?(f.capexTotal.method==='sum'?'Suma de compras tangibles e intangibles del mismo ejercicio.':'Total de compras de activos productivos reportado en el flujo de inversión.')+
+  (finite(ppe)&&finite(intang)?' El desglose ya está incluido.':' El informe consultado no permite verificar aquí el desglose completo.'):
+  f.capexTotal?.reason?.includes('conciliación')?f.capexTotal.reason:
+  finite(ppe)||finite(intang)?'Solo se muestran las partidas identificadas. El componente que falta no se supone igual a cero.':'No se identificaron compras de activos productivos para este cierre.';
+ base.s7=sub('CAPEX · cierre '+year)+note(capexNotes)+
+  available('capexTotal','CAPEX total · M USD')+
+  available('capexPPE','Compras de propiedad y equipo · M USD')+
+  available('capexIntangibles','Compras de intangibles · M USD','#288c80')+
+  note('El CAPEX total no indica cuánto se destinó a mantenimiento o a crecimiento. Se excluyen las compras de empresas y los pagos de financiación.')+source;
+ base.s8=available('dividendsTotal','Dividendos pagados · total en M USD','#b68c51')+
+  (years.some(row=>finite(read(row,'dividends'))&&!finite(read(row,'dividendsTotal')))?available('dividends','Dividendos ordinarios · M USD','#b68c51'):'')+
+  available('repurchases','Recompras · M USD')+note('Porcentajes sobre FCF pendientes.')+source;
  base.s0=sub('Ingresos totales · M USD')+barSeries([...p.years].reverse(),row=>row.end.slice(0,4),row=>read(row,'revenue'),'','var(--atlas-category)')+note(p.dataOrigin==='verified-backup'?'El respaldo conserva ingresos totales. El desglose por segmentos requiere una nueva consulta SEC disponible.':'El desglose por segmentos requiere las notas XBRL del informe anual. Se intentará consultar después de cargar las cifras principales.')+source;
  base.s9=note('Margen operativo: '+pct(margin)+'. Margen neto atribuible: '+pct(netMargin)+'. ROIC: '+pct(roic)+'. Posición financiera / EBIT: '+(finite(lev)?lev.toFixed(2).replace('.',',')+'x':'—')+'. Las partidas pendientes no se estiman.')+source;
  base.s9+=diagnostics;

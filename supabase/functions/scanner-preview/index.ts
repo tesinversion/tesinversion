@@ -657,7 +657,7 @@ __modules["./scanner-annual.cjs"]=(function(){const module={exports:{}};const re
 'use strict';
 // Pure annual normalization, shared across issuers; no I/O or FCF formula.
 const {reports,chooseReport,selectField,CONCEPTS}=require('./sec-facts.cjs');
-const FIELDS=Object.freeze({...Object.fromEntries(['revenue','ebit','netIncome','grossProfit','cost','cashFlow','cash','equity','marketable','capexPPE','capexIntangibles','dividends','repurchases','pretax','tax','debtCP','debtLP','inventory','receivables','payables'].map(k=>[k,CONCEPTS[k]])),receivablesBroad:{tags:['ReceivablesNetCurrent','AccountsAndOtherReceivablesNetCurrent'],kind:'instant',nonnegative:true}});
+const FIELDS=Object.freeze({...Object.fromEntries(['revenue','ebit','netIncome','grossProfit','cost','cashFlow','cash','equity','marketable','capexPPE','capexIntangibles','dividends','repurchases','pretax','tax','debtCP','debtLP','inventory','receivables','payables'].map(k=>[k,CONCEPTS[k]])),capexTotal:{tags:['PaymentsToAcquireProductiveAssets'],kind:'duration',nonnegative:true},dividendsTotal:{tags:['PaymentsOfDividends'],kind:'duration',nonnegative:true},receivablesBroad:{tags:['ReceivablesNetCurrent','AccountsAndOtherReceivablesNetCurrent'],kind:'instant',nonnegative:true}});
 const review=reason=>({state:'review',value:null,reason});
 const valid=f=>f?.state==='imported'&&Number.isFinite(f.value);
 const cik=s=>String(s??'').replace(/^0+/,'');
@@ -676,6 +676,21 @@ function resolveTotals(facts,r,fields){
   fields[key]={...left,tag:left.tag+' − '+right.tag,value,original:value,
    reconciliation:'Calculado en millones de USD. '+label+' = '+left.value+' − '+right.value+' = '+value+'.',method:'difference'};
  }
+ // Confirm alternative current balances only against complete, independently reported totals.
+ const clean=x=>!valid(x)&&!x?.candidates?.length;
+ const ties=(total,items)=>valid(total)&&items.every(valid)&&Math.abs(total.value-items.reduce((sum,x)=>sum+x.value,0))<1e-8;
+ if(clean(fields.marketable)){
+  const combined=instant('CashCashEquivalentsAndShortTermInvestments');
+  if(ties(instant('AssetsCurrent'),[combined,fields.inventory,fields.receivables,instant('PrepaidExpenseAndOtherAssetsCurrent')]))
+   difference('marketable',combined,fields.cash,'Efectivo e inversiones corrientes menos efectivo, conciliado con el activo corriente');
+ }
+ if(clean(fields.debtCP)){
+  const d=instant('DebtCurrent'),m=instant('LongTermDebtCurrent'),paper=instant('CommercialPaper'),short=instant('ShortTermBorrowings');
+  const zero=x=>valid(x)?x.value===0:clean(x);
+  if(valid(d)&&valid(m)&&d.value===m.value&&zero(paper)&&zero(short)&&
+    ties(instant('LiabilitiesCurrent'),[d,fields.payables,instant('OtherLiabilitiesCurrent')]))
+   fields.debtCP={...d,reconciliation:'Deuda corriente igual a vencimientos de deuda a largo plazo. Conciliada con el pasivo corriente.'};
+ }
  const {revenue,cost,grossProfit}=fields;
  difference('cost',revenue,grossProfit,'Ingresos menos beneficio bruto');
  difference('grossProfit',revenue,cost,'Ingresos menos costo de ventas',true);
@@ -685,6 +700,21 @@ function resolveTotals(facts,r,fields){
   if(!valid(broad)||!valid(gross)||!valid(allowance)||gross.value-allowance.value<=broad.value+1e-8)
    difference('receivables',gross,allowance,'Clientes brutos menos provisión para cuentas incobrables');
  }
+}
+function reconcileSpending(f){
+ const total=f.capexTotal,t=f.capexPPE,i=f.capexIntangibles;
+ const parts=[t,i].filter(valid);
+ if(valid(total)){
+  if(parts.some(x=>x.start!==total.start||x.value>total.value+1e-8)||
+    (parts.length===2&&Math.abs(total.value-t.value-i.value)>1e-8)){
+   f.capexTotal=review('El total y el desglose de CAPEX requieren conciliación.');
+  }else total.reconciliation='Compras de activos productivos. El total se cuenta una sola vez.';
+ }else if(!total.candidates?.length&&parts.length===2&&t.start===i.start&&t.accession===i.accession&&t.end===i.end&&t.source===i.source){
+  const value=Math.round((t.value+i.value)*1e6)/1e6;
+  if(Number.isFinite(value))f.capexTotal={...t,value,original:value,tag:t.tag+' + '+i.tag,method:'sum',reconciliation:'CAPEX calculado con las compras tangibles e intangibles del mismo ejercicio.'};
+ }
+ if(valid(f.dividendsTotal)&&valid(f.dividends)&&f.dividends.value>f.dividendsTotal.value+1e-8)
+  f.dividendsTotal=review('Los dividendos ordinarios exceden el total. Revisar.');
 }
 function buildAnnual(sub,facts){
  if(!/^\d{1,10}$/.test(cik(sub?.cik))||cik(sub.cik)!==cik(facts?.cik))throw Error('Identidad SEC inconsistente.');
@@ -720,6 +750,7 @@ function buildAnnual(sub,facts){
    if(valid(f)&&(report.amendments.length||(f.start&&(primaryPeriods.size>1||primaryStart&&f.start!==primaryStart))))fields[k]=review('Enmienda o inicio fiscal incompatible: revisar.');
    else if(f.candidates)f.candidates=f.candidates.slice(0,5);
   }
+  reconcileSpending(fields);
   out.years.push({end,report,fields});
  }
  const latest=out.years[0]?.fields||{};

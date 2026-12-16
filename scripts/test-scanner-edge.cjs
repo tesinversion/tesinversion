@@ -45,5 +45,22 @@ console.log('Scanner edge: shared engine, auth/allowlist, origin, daily limit, u
  assert.equal(resolve({CostOfRevenue:rows(fact(60),fact(70))}).cost.value,null);
  assert.equal(resolve({GrossProfit:rows(fact(40,{start:'2025-01-02'}))}).cost.value,null);
  assert.equal(resolve({GrossProfit:undefined,CostOfRevenue:rows(fact(110))}).grossProfit.value,-10);
+ const cap=(all,ppe,intangible)=>resolve({PaymentsToAcquireProductiveAssets:all,PaymentsToAcquirePropertyPlantAndEquipment:ppe,PaymentsToAcquireIntangibleAssets:intangible}).capexTotal;
+ const amt=n=>rows(fact(n));
+ assert.equal(cap(amt(6042)).value,6042);
+ assert.equal(cap(undefined,amt(6435)).value,null);
+ assert.equal(cap(amt(10),amt(8),amt(2)).value,10);
+ assert.equal(cap(undefined,amt(8),amt(2)).value,10);
+ assert.equal(cap(undefined,amt(8),amt(0)).value,8);
+ assert.equal(cap(amt(9),amt(8),amt(2)).value,null);
+ assert.equal(cap(undefined,amt(8),rows(fact(2,{accn:'other'}))).value,null);
+ assert.equal(cap(amt(-10)).value,null);
+ assert.equal(cap(undefined,amt(8),rows(fact(2,{start:'2025-01-02'}))).value,null);
+ assert.equal(resolve({PaymentsOfDividends:amt(974)}).dividendsTotal.value,974);
+ const totals={CashCashEquivalentsAndShortTermInvestments:balance(62556),CashAndCashEquivalentsAtCarryingValue:balance(10605),InventoryNet:balance(21403),AccountsReceivableNetCurrent:balance(38466),PrepaidExpenseAndOtherAssetsCurrent:balance(3180),AssetsCurrent:balance(125605),DebtCurrent:balance(999),LongTermDebtCurrent:balance(999),AccountsPayableCurrent:balance(9812),OtherLiabilitiesCurrent:balance(21352),LiabilitiesCurrent:balance(32163)};
+ assert.equal(resolve(totals).marketable.value,51951);
+ assert.equal(resolve(totals).debtCP.value,999);
+ assert.equal(resolve({...totals,AssetsCurrent:balance(125604)}).marketable.value,null);
+ assert.equal(resolve({...totals,LiabilitiesCurrent:balance(32162)}).debtCP.value,null);
  console.log('Scanner reconciliation OK');
 }
