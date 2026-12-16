@@ -1,0 +1,75 @@
+name: Rendimiento web (rama de prueba)
+on:
+  push:
+    branches:
+      - test/home-calculadoras-f06-20261209
+    paths:
+      - '.github/workflows/audit-performance-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lighthouse:
+    if: startsWith(github.ref, 'refs/heads/test/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [mobile, desktop]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Instalar Lighthouse y Chromium
+        run: |
+          npm install --no-save --ignore-scripts lighthouse@12.3.0 playwright@1.51.1
+          npx playwright install --with-deps chromium
+          echo "CHROME_PATH=$(node -p "require('playwright').chromium.executablePath()")" >> "$GITHUB_ENV"
+      - name: Medir cuatro rutas sin sesión
+        env:
+          DEVICE: ${{ matrix.device }}
+        run: |
+          mkdir -p performance-audit
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/perf-http.log 2>&1 &
+          for i in $(seq 1 20); do
+            curl -fsS http://127.0.0.1:8765/ >/dev/null && break
+            sleep 1
+          done
+          for entry in 'inicio:/' 'diccionario:/diccionario/' 'catalogo:/calculadoras/' 'roic:/calculadoras/roic/'; do
+            name="${entry%%:*}"
+            route="${entry#*:}"
+            opts=()
+            if [ "$DEVICE" = desktop ]; then opts+=(--preset=desktop); fi
+            npx --no-install lighthouse "http://127.0.0.1:8765$route" "${opts[@]}" \
+              --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" \
+              --only-categories=performance,accessibility \
+              --output=json --output-path="performance-audit/$DEVICE-$name.json" --quiet
+          done
+      - name: Resumen de métricas de laboratorio
+        if: always()
+        run: |
+          node --input-type=commonjs <<'NODE'
+          const fs=require('node:fs');
+          const dir='performance-audit';
+          const rows=['| Ruta y dispositivo | Rendimiento /100 | Accesibilidad /100 | LCP (ms) | CLS | TBT (ms) | Bytes transferidos |','|---|---:|---:|---:|---:|---:|---:|'];
+          if(fs.existsSync(dir))for(const name of fs.readdirSync(dir).filter(x=>x.endsWith('.json'))){
+            const r=JSON.parse(fs.readFileSync(dir+'/'+name));
+            const n=id=>r.audits[id]?.numericValue;
+            const format=(v,d=0)=>Number.isFinite(v)?v.toFixed(d):'N/D';
+            rows.push('| '+name.replace('.json','')+' | '+format(r.categories?.performance?.score*100)+' | '+format(r.categories?.accessibility?.score*100)+' | '+format(n('largest-contentful-paint'))+' | '+format(n('cumulative-layout-shift'),3)+' | '+format(n('total-blocking-time'))+' | '+format(n('total-byte-weight'))+' |');
+          }
+          const note='Prueba local Lighthouse sin cuenta. LCP, CLS y TBT son métricas de laboratorio; TBT no equivale a INP real. No mide latencia, CDN, compresión de Netlify ni experiencia de usuarios reales. Objetivos orientativos: rendimiento ≥90, LCP ≤2500 ms, CLS ≤0.1.';
+          const summary=rows.join('\n')+'\n\n'+note+'\n';
+          console.log(summary);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,summary);
+          if(rows.length!==6)process.exitCode=1;
+          NODE
+      - name: Conservar informes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-${{ matrix.device }}
+          path: performance-audit/
+          retention-days: 7
