@@ -56,10 +56,87 @@ async function checkSearch(engine) {
     await page.locator('#mainContent .search-hd').waitFor();
     assert.match(await page.locator('#mainContent .search-hd').innerText(), /ROIC/i);
     console.log('SEARCH OK', name);
+    await checkSuggestions(page, name);
   } finally {
     await browser.close();
   }
 }
+
+// Simular únicamente la franja que cubre el teclado sin reducir el viewport de diseño.
+// La prueba no utiliza un dispositivo físico ni abre un teclado nativo.
+async function setKeyboardArea(page, height, offsetTop = 0) {
+  await page.evaluate(({height, offsetTop}) => {
+    const view = window.visualViewport;
+    for (const key of ['height', 'offsetTop']) delete view[key];
+    document.getElementById('test-keyboard')?.remove();
+    if (height) {
+      Object.defineProperties(view, {
+        height: {configurable:true, value:height},
+        offsetTop: {configurable:true, value:offsetTop}
+      });
+      const keyboard = document.createElement('div');
+      keyboard.id = 'test-keyboard';
+      keyboard.textContent = 'Área cubierta por el teclado simulado';
+      keyboard.style.cssText = 'position:fixed;inset:'+(height+offsetTop)+'px 0 0;z-index:2147483646;background:#e7eaf1;color:#263756;text-align:center;padding:12px;font:13px sans-serif';
+      document.body.append(keyboard);
+    }
+    view.dispatchEvent(new Event('resize'));
+    view.dispatchEvent(new Event('scroll'));
+  }, {height, offsetTop});
+}
+
+async function checkSuggestions(page, name) {
+  const input = page.locator('#searchInput');
+  const list = page.locator('#autocomplete');
+  const options = list.locator('[role="option"][data-id]');
+  for (const [width, height, visible, offset] of [[320,568,280,0],[390,844,375,18],[844,390,166,0]]) {
+    await page.setViewportSize({width,height});
+    await page.goto(process.env.PREVIEW+'/diccionario/', {waitUntil:'domcontentloaded'});
+    await input.tap();
+    await input.fill('capital');
+    await options.first().waitFor();
+    const before = await list.evaluate(el => Math.round(el.getBoundingClientRect().bottom));
+    await setKeyboardArea(page, visible, offset);
+    await page.waitForFunction(() => {
+      const box = document.querySelector('#autocomplete').getBoundingClientRect();
+      const view = window.visualViewport;
+      return box.height >= 48 && box.bottom <= view.height + view.offsetTop - 8;
+    });
+    const dimensions = await list.evaluate(el => {
+      const bounds = el.getBoundingClientRect();
+      const canScroll = el.scrollHeight > el.clientHeight;
+      el.scrollTop = el.scrollHeight;
+      return {bottom:Math.round(bounds.bottom), canScroll};
+    });
+    console.log('SUGGESTIONS',name,width,JSON.stringify({before,limit:visible+offset,...dimensions}));
+    assert.ok(dimensions.canScroll && await options.count() > 1);
+    if (width === 390) await page.screenshot({path:'performance-netlify/keyboard-'+name+'.png'});
+    const item = options.last();
+    const id = await item.getAttribute('data-id');
+    await item.tap();
+    await list.waitFor({state:'hidden'});
+    assert.equal(await input.getAttribute('aria-expanded'),'false');
+    await page.waitForFunction(id => document.activeElement?.id === 'term-'+id, id);
+    assert.equal(new URL(page.url()).hash,'#term='+id);
+    await setKeyboardArea(page, 0);
+  }
+  await page.setViewportSize({width:390,height:844});
+  await input.tap();
+  await input.fill('ROIC');
+  await options.first().waitFor();
+  await setKeyboardArea(page, 350);
+  await input.press('Enter');
+  await page.locator('#mainContent .search-hd').waitFor();
+  assert.ok(await input.evaluate(el => el !== document.activeElement));
+  await setKeyboardArea(page, 0);
+  await input.tap();
+  await options.first().waitFor();
+  assert.ok(await list.evaluate(el => el.getBoundingClientRect().height > 240));
+  await input.press('Escape');
+  await list.waitFor({state:'hidden'});
+  console.log('KEYBOARD OK', name);
+}
+
 (async () => {
   for (const engine of [chromium, webkit]) await checkSearch(engine);
 })().catch(error => { console.error(error); process.exitCode = 1; });

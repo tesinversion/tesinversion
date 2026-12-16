@@ -8,6 +8,7 @@ on:
       - 'diccionario/index.html'
       - 'assets/diccionario-oscuro.css'
       - 'assets/ux-diccionario.js'
+      - 'assets/dictionary-app.js'
       - 'scripts/test-dictionary-mobile.cjs'
       - 'assets/account-nav.css'
   workflow_dispatch:
@@ -47,6 +48,8 @@ jobs:
             cmp -s assets/diccionario-oscuro.css /tmp/dictionary-preview.css &&
             curl -fsSL --max-time 12 --compressed "$PREVIEW/assets/ux-diccionario.js" -o /tmp/dictionary-preview.js &&
             cmp -s assets/ux-diccionario.js /tmp/dictionary-preview.js &&
+            curl -fsSL --max-time 12 --compressed "$PREVIEW/assets/dictionary-app.js" -o /tmp/dictionary-app.js &&
+            cmp -s assets/dictionary-app.js /tmp/dictionary-app.js &&
             curl -fsSL --max-time 12 --compressed "$PREVIEW/assets/account-nav.css" -o /tmp/navigation-preview.css &&
             cmp -s assets/account-nav.css /tmp/navigation-preview.css
           }

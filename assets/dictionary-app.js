@@ -4320,6 +4320,10 @@ function doSearch(q) {
   closeAc();
   q=String(q||'').trim().slice(0,120);
   if (!q) { announceSearch('Escribe un concepto financiero.');searchInput.focus();return; }
+  if (window.matchMedia('(pointer: coarse)').matches) {
+    if (document.activeElement === searchInput) searchInput.blur();
+    if (window.scrollY > 0) window.scrollTo({top:0,behavior:'instant'});
+  }
   searchInput.value=q;searchClear.style.display='flex';
 
   currentView = 'search';

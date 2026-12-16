@@ -157,7 +157,7 @@ body.ai-dictionary{--dict-blue:#a5caff;--dict-green:#91e5bf;--dict-violet:#d0b8f
 .ai-dictionary #app .s-clear{right:48px;width:40px;height:40px;border-radius:9px}
 .ai-dictionary .dictionary-search-submit{position:absolute;right:3px;top:50%;transform:translateY(-50%);width:44px;height:42px;border:0;border-radius:10px;background:#253b61;color:#f1f5ff;display:grid;place-items:center;cursor:pointer}
 .ai-dictionary .dictionary-search-submit:focus-visible,.ai-dictionary .s-clear:focus-visible{outline:2px solid #f5ca80;outline-offset:1px}
-.ai-dictionary .autocomplete{max-height:min(340px,42dvh);overscroll-behavior:contain}
+.ai-dictionary .autocomplete{max-height:min(340px,42dvh,var(--suggestions-room,340px));overscroll-behavior:contain}
 .ai-dictionary .ac-item{min-height:48px;padding:10px 12px;gap:8px;box-sizing:border-box}
 .ai-dictionary .ac-name{display:flex;flex:1;flex-direction:column;min-width:0;gap:3px;overflow-wrap:anywhere}
 .ai-dictionary .ac-es mark{color:#f5ca80;background:transparent}
