@@ -30,3 +30,20 @@ calls=[];const cached=await req();assert.equal(cached.status,200);assert.equal(c
 const backup=JSON.parse(fs.readFileSync('supabase/functions/scanner-preview/verified-backup.json','utf8'));assert.equal(Object.keys(backup.profiles).length,8);const cmg={action:'scanner',cik:'0001058090'};authMode='denied';assert.equal((await req(cmg)).status,403);authMode='ok';reserveMode='daily_limit';calls=[];const backed=await req(cmg);assert.equal(backed.status,200);const saved=(await backed.json()).data;assert.equal(saved.dataOrigin,'verified-backup');assert.equal(saved.years[0].fields.debtCP.value,0);assert.equal(saved.years[0].fields.revenue.value,11925.601);assert.equal(calls.filter(x=>x.includes('sec_reserve')).length,0);assert.equal((await req({action:'scanner',cik:'0000000999'})).status,429);
 console.log('Scanner edge: shared engine, auth/allowlist, origin, daily limit, upstream reservations, cache, and source parity passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+{
+ const balance=n=>rows(fact(n,{start:undefined}));
+ const resolve=(overrides)=>buildAnnual(sub,{cik:CIK,facts:{'us-gaap':{Revenues:rows(fact(100)),GrossProfit:rows(fact(40)),AccountsReceivableGrossCurrent:balance(20),AllowanceForDoubtfulAccountsReceivableCurrent:balance(2),...overrides}}}).years[0].fields;
+ const clean=resolve({});
+ assert.equal(clean.cost.value,60);assert.equal(clean.receivables.value,18);
+ assert.equal(clean.receivables.source,clean.revenue.source);
+ assert.equal(resolve({AccountsReceivableNetCurrent:balance(17)}).receivables.value,17);
+ assert.equal(resolve({AllowanceForDoubtfulAccountsReceivableCurrent:balance(20)}).receivables.value,0);
+ assert.equal(resolve({AllowanceForDoubtfulAccountsReceivableCurrent:balance(21)}).receivables.value,null);
+ assert.equal(resolve({AllowanceForDoubtfulAccountsReceivableCurrent:rows(fact(2,{start:undefined,accn:'other'}))}).receivables.value,null);
+ assert.equal(resolve({ReceivablesNetCurrent:balance(12)}).receivables.value,null);
+ assert.equal(resolve({CostOfRevenue:rows(fact(60),fact(70))}).cost.value,null);
+ assert.equal(resolve({GrossProfit:rows(fact(40,{start:'2025-01-02'}))}).cost.value,null);
+ assert.equal(resolve({GrossProfit:undefined,CostOfRevenue:rows(fact(110))}).grossProfit.value,-10);
+ console.log('Scanner reconciliation OK');
+}

@@ -662,6 +662,30 @@ const review=reason=>({state:'review',value:null,reason});
 const valid=f=>f?.state==='imported'&&Number.isFinite(f.value);
 const cik=s=>String(s??'').replace(/^0+/,'');
 const dateAnnual=(s,e)=>/^\d{4}-\d{2}-\d{2}$/.test(s||'')&&/^\d{4}-\d{2}-\d{2}$/.test(e||'')&&((Date.parse(e)-Date.parse(s))/86400000)>=350&&((Date.parse(e)-Date.parse(s))/86400000)<=380;
+// Only reconstruct missing totals from compatible facts in this filing.
+function resolveTotals(facts,r,fields){
+ if(r.amendments?.length)return;
+ const instant=tag=>selectField(facts,r,{tags:[tag],kind:'instant',nonnegative:true});
+ function difference(key,left,right,label,allowLoss=false){
+  const target=fields[key];
+  if(valid(target)||target?.candidates?.length||!valid(left)||!valid(right))return;
+  if(left.start!==right.start||left.end!==right.end||left.accession!==right.accession||
+     left.unit!==right.unit||left.scale!==right.scale||left.source!==right.source)return;
+  const value=(Math.round(left.value*1e6)-Math.round(right.value*1e6))/1e6;
+  if(!Number.isFinite(value)||(!allowLoss&&value<0))return;
+  fields[key]={...left,tag:left.tag+' − '+right.tag,value,original:value,
+   reconciliation:'Calculado en millones de USD. '+label+' = '+left.value+' − '+right.value+' = '+value+'.',method:'difference'};
+ }
+ const {revenue,cost,grossProfit}=fields;
+ difference('cost',revenue,grossProfit,'Ingresos menos beneficio bruto');
+ difference('grossProfit',revenue,cost,'Ingresos menos costo de ventas',true);
+ if(!valid(fields.receivables)){
+  const gross=instant('AccountsReceivableGrossCurrent'),allowance=instant('AllowanceForDoubtfulAccountsReceivableCurrent');
+  const broad=fields.receivablesBroad;
+  if(!valid(broad)||!valid(gross)||!valid(allowance)||gross.value-allowance.value<=broad.value+1e-8)
+   difference('receivables',gross,allowance,'Clientes brutos menos provisión para cuentas incobrables');
+ }
+}
 function buildAnnual(sub,facts){
  if(!/^\d{1,10}$/.test(cik(sub?.cik))||cik(sub.cik)!==cik(facts?.cik))throw Error('Identidad SEC inconsistente.');
  const sic=String(sub.sic??'');
@@ -684,6 +708,7 @@ function buildAnnual(sub,facts){
   for(const choice of choices){
    const candidate={...choice,reportEnd:choice.end,end,comparative:choice.end!==end};
    const selected=Object.fromEntries(Object.entries(FIELDS).map(([k,s])=>[k,selectField(facts,candidate,s)]));
+   resolveTotals(facts,candidate,selected);
    if(!report||['revenue','ebit','netIncome'].every(k=>valid(selected[k]))){report=candidate;fields=selected;}
    if(['revenue','ebit','netIncome'].every(k=>valid(selected[k])))break;
   }

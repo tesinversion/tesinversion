@@ -46,6 +46,11 @@ const profile={schema:'scanner-annual-v1',company:{cik:rawCik,name:'Example Comp
   await page.goto(host+'/escaner/?ticker='+ticker);
   const wc=page.locator('#eficiencia-operativa');
   await wc.waitFor();
+  if(ticker==='COST'||ticker==='TGT'){
+   assert.match(await wc.locator('.atlas-wc-kpis').innerText(),/Working Capital provisional/i);
+   assert.match(await wc.innerText(),/Cuentas por cobrar agregadas/i);
+   if(ticker==='COST')assert.match(await wc.locator('.atlas-wc-kpis').innerText(),/692 M USD/);
+  }
   assert.match(await wc.innerText(),/Working Capital/);
   assert.match(await page.locator('.atlas-hero-copy').innerText(),/Respaldo guardado/);
   assert.match(await wc.locator('.atlas-wc-kpis').innerText(),/Working Capital/);
