@@ -288,13 +288,33 @@ function liveSlots(company){
  base.disclaimer='Consulta automática SEC · informes 10-K originales en USD. Datos pendientes de conciliación indicados. Contenido educativo.';
  return base;
 }
+let publicBackups=null;
+async function publicBackup(cik){
+ if(!publicBackups)publicBackups=fetch('/data/scanner-public-backups.json',{cache:'no-cache',signal:AbortSignal.timeout(10000)})
+ .then(r=>{if(!r.ok)throw Error('backup_unavailable');return r.json()})
+ .catch(()=>{publicBackups=null;return null});
+ const data=await publicBackups,key=String(cik).padStart(10,'0'),item=data?.profiles?.[key];
+ if(!item||!Number.isFinite(Date.parse(item.capturedAt))||String(item.profile?.company?.cik).padStart(10,'0')!==key)return null;
+ return {...item.profile,dataOrigin:'verified-backup',capturedAt:item.capturedAt};
+}
 const profileCache=new Map();
 async function selectLive(company,writeHistory=true){
  if(company.ticker==='RACE'){show(ferrari,writeHistory);return;}
 
- if(company.kind!=='live'){show(company,writeHistory);return;}
+ if(company.kind!=='live'){
+  const cik=company.data?.ebitda?.report?.cik,profile=cik?await publicBackup(cik):null;
+  if(profile){show({...company,kind:'live',cik:String(cik).padStart(10,'0'),profile,receivedAt:Date.now()},writeHistory);return;}
+  show(company,writeHistory);return;
+ }
  const id=++generation;list.hidden=true;status.textContent='Consultando informes anuales de la SEC…';
- try{const cached=profileCache.get(company.cik);const reuse=freshProfile(cached,Date.now());const profile=reuse?cached.data:await liveCall({action:'scanner',cik:company.cik});{const latest=profile?.years?.[0],cik=x=>String(x??'').replace(/^0+/,'');if(!latest?.report){if(id===generation)status.textContent=profile?.reason||'No hay informe anual compatible.';return;}if(!fiscalDate(latest.end)||latest.end!==latest.report.end||profile.currency!=='USD'||profile.scale!=='millones'||cik(profile.company?.cik)!==cik(company.cik)||cik(latest.report?.cik)!==cik(company.cik)||!sourceURL(latest)||['revenue','ebit','netIncome'].some(k=>latest.fields?.[k]?.state==='imported'&&!finite(get(k,latest))))throw Error('data_review');if(!['revenue','ebit','netIncome','cash','equity'].some(k=>finite(get(k,latest)))){if(id===generation)status.textContent=profile?.reason||'No hay cifras verificadas.';return;}if(!reuse)profileCache.set(company.cik,{at:Date.now(),data:profile});if(profileCache.size>20)profileCache.delete(profileCache.keys().next().value);}if(id!==generation)return;show({...company,profile,receivedAt:profileCache.get(company.cik).at,reuse},writeHistory);const rendered=generation;if(!report.hidden&&report.dataset.companyTheme===theme(company.ticker)&&profile.dataOrigin!=='verified-backup'&&get('revenue',profile.years[0])>0)loadSegments(company,profile,rendered);}
+ try{const cached=profileCache.get(company.cik);const reuse=freshProfile(cached,Date.now());let profile;
+ if(reuse)profile=cached.data;
+ else try{profile=await liveCall({action:'scanner',cik:company.cik});}
+ catch(error){
+  const backup=await publicBackup(company.cik);
+  if(!backup)throw error;
+  profile=backup;
+ }{const latest=profile?.years?.[0],cik=x=>String(x??'').replace(/^0+/,'');if(!latest?.report){if(id===generation)status.textContent=profile?.reason||'No hay informe anual compatible.';return;}if(!fiscalDate(latest.end)||latest.end!==latest.report.end||profile.currency!=='USD'||profile.scale!=='millones'||cik(profile.company?.cik)!==cik(company.cik)||cik(latest.report?.cik)!==cik(company.cik)||!sourceURL(latest)||['revenue','ebit','netIncome'].some(k=>latest.fields?.[k]?.state==='imported'&&!finite(get(k,latest))))throw Error('data_review');if(!['revenue','ebit','netIncome','cash','equity'].some(k=>finite(get(k,latest)))){if(id===generation)status.textContent=profile?.reason||'No hay cifras verificadas.';return;}if(!reuse)profileCache.set(company.cik,{at:Date.now(),data:profile});if(profileCache.size>20)profileCache.delete(profileCache.keys().next().value);}if(id!==generation)return;show({...company,profile,receivedAt:profileCache.get(company.cik).at,reuse},writeHistory);const rendered=generation;if(!report.hidden&&report.dataset.companyTheme===theme(company.ticker)&&profile.dataOrigin!=='verified-backup'&&get('revenue',profile.years[0])>0)loadSegments(company,profile,rendered);}
  catch(e){if(id===generation)status.textContent=liveError(e);}
 }
 async function loadSegments(company,profile,rendered){
