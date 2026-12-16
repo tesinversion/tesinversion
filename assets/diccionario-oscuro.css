@@ -202,3 +202,7 @@ body.ai-dictionary{--dict-blue:#a5caff;--dict-green:#91e5bf;--dict-violet:#d0b8f
 
 /* D07 — guide directory. */
 .ai-dictionary .dictionary-guides{margin:0 0 20px;padding:16px;border:1px solid #6079a6;border-radius:14px;background:#192e50}.ai-dictionary .dictionary-guides h2{font-size:16px;color:#f1f5ff;margin:0 0 8px}.ai-dictionary .dictionary-guide-links{display:flex;flex-wrap:wrap;gap:8px}.ai-dictionary .dictionary-guide-links a{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 12px;border:1px solid #8494b4;border-radius:9px;color:#d0dcf2;text-decoration:none;font-size:13px}.ai-dictionary .dictionary-guide-links a:focus-visible{outline:2px solid #f5ca80;outline-offset:2px}
+
+/* Performance: keep the footer out of the initial viewport while the index initializes.
+   Preserve the document flow, including direct term links and shorter views. */
+@media(max-width:740px){.ai-dictionary .ai-dictionary-main{min-height:calc(100vh - 64px);min-height:calc(100svh - 64px)}}
