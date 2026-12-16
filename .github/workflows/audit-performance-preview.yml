@@ -5,6 +5,10 @@ on:
       - test/home-calculadoras-f06-20261209
     paths:
       - '.github/workflows/audit-performance-preview.yml'
+      - 'index.html'
+      - 'diccionario/**'
+      - 'calculadoras/**'
+      - 'assets/**'
   workflow_dispatch:
 permissions:
   contents: read
