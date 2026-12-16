@@ -206,3 +206,11 @@ body.ai-dictionary{--dict-blue:#a5caff;--dict-green:#91e5bf;--dict-violet:#d0b8f
 /* Performance: keep the footer out of the initial viewport while the index initializes.
    Preserve the document flow, including direct term links and shorter views. */
 @media(max-width:740px){.ai-dictionary .ai-dictionary-main{min-height:calc(100vh - 64px);min-height:calc(100svh - 64px)}}
+
+/* Usar la tipografía de la navegación en los controles iniciales del índice. */
+.ai-dictionary .cover-btn,
+.ai-dictionary #app .cat-btn,
+.ai-dictionary #app .mobile-cat-label,
+.ai-dictionary #app .mobile-cat-select {
+  font-family:var(--ai-font);
+}
