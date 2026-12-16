@@ -111,9 +111,29 @@ async function liveCall(params){
 }
 function liveError(e){return ({data_review:'La procedencia de las cifras principales requiere revisión. No se mostrarán resultados incompatibles.',session_required:'Inicia sesión con tu cuenta de prueba para consultar empresas en la SEC.',test_account_only:'Esta cuenta todavía no tiene acceso a la consulta SEC de prueba.',verified_account_required:'Verifica tu correo para continuar.',daily_limit:'Se alcanzó el límite diario de consultas SEC.',busy:'Hay otras consultas en curso. Vuelve a intentarlo.',session_validation:'No se pudo verificar la sesión.',upstream_denied:'La SEC rechazó temporalmente la conexión. La empresa existe en el catálogo, pero no hay un análisis reciente guardado.',upstream_unavailable:'No se pudieron recuperar los informes SEC. La empresa existe en el catálogo; el servicio financiero no está disponible temporalmente.'})[e.message]||'No se pudo completar la consulta SEC. Intenta nuevamente.';}
 // Identity is independent of the financial model. Verified logos only.
-const brands={CMG:{name:'Chipotle Mexican Grill',aliases:['chipotle mexicano','chipotle mexicana','chipotle mexican','chipotle']},TGT:{name:'Target',logo:'https://upload.wikimedia.org/wikipedia/commons/c/c5/Target_Corporation_logo_%28vector%29.svg'},NKE:{name:'Nike',logo:'https://upload.wikimedia.org/wikipedia/commons/a/a6/Logo_NIKE.svg'},WMT:{name:'Walmart',logo:'https://upload.wikimedia.org/wikipedia/commons/6/60/Walmart_spark_%282025%29.svg'},COST:{name:'Costco',logo:'https://upload.wikimedia.org/wikipedia/commons/5/59/Costco_Wholesale_logo_2010-10-26.svg'},MSFT:{name:'Microsoft'},AAPL:{name:'Apple'},META:{name:'Meta'},NVDA:{name:'NVIDIA'},RACE:{name:'Ferrari',logo:'https://www.sec.gov/Archives/edgar/data/1648416/000164841626000024/race-20251231_g25.jpg'},MCO:{name:"Moody’s"},GOOGL:{name:'Alphabet'},GOOG:{name:'Alphabet'}};
+const brands={CMG:{name:'Chipotle Mexican Grill',domain:'chipotle.com',aliases:['chipotle mexicano','chipotle mexicana','chipotle mexican','chipotle']},TGT:{name:'Target',logo:'https://upload.wikimedia.org/wikipedia/commons/c/c5/Target_Corporation_logo_%28vector%29.svg'},NKE:{name:'Nike',logo:'https://upload.wikimedia.org/wikipedia/commons/a/a6/Logo_NIKE.svg'},WMT:{name:'Walmart',logo:'https://upload.wikimedia.org/wikipedia/commons/6/60/Walmart_spark_%282025%29.svg'},COST:{name:'Costco',logo:'https://upload.wikimedia.org/wikipedia/commons/5/59/Costco_Wholesale_logo_2010-10-26.svg'},MSFT:{name:'Microsoft'},AAPL:{name:'Apple'},META:{name:'Meta'},NVDA:{name:'NVIDIA'},RACE:{name:'Ferrari',logo:'https://www.sec.gov/Archives/edgar/data/1648416/000164841626000024/race-20251231_g25.jpg'},MCO:{name:"Moody’s"},GOOGL:{name:'Alphabet'},GOOG:{name:'Alphabet'}};
 function displayName(c){const b=brands[c.ticker];if(b)return b.name;let n=String(c.name||c.ticker).trim().replace(/\s*\/\s*(?:NEW|DE|MD|NV)\s*\/?$/i,'').replace(/[,\s]+(?:INCORPORATED|CORPORATION|CORP\.?|INC\.?|PLC|LTD\.?|LIMITED|CO\.?)$/i,'').trim();if(n===n.toUpperCase())n=n.split(/\s+/).map(w=>w.length<=3?w:w[0]+w.slice(1).toLowerCase()).join(' ');return n||c.ticker;}
-function identityMarkup(c){const b=brands[c.ticker];if(b?.logo)return '<span class="atlas-ticker-mark atlas-brand-mark"><img src="'+escapeHTML(b.logo)+'" alt="'+escapeHTML(b.name)+'" referrerpolicy="no-referrer" onerror="this.hidden=true"><span>'+escapeHTML(c.ticker)+'</span></span>';const known=logoMarkup(c.ticker);if(known)return known;const ticker=String(c.ticker||'').toUpperCase();if(/^[A-Z][A-Z0-9.-]{0,9}$/.test(ticker))return '<span class="atlas-ticker-mark atlas-brand-mark"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="https://logoapi.sh/ticker/'+encodeURIComponent(ticker)+'.svg?fallback=none" alt="'+escapeHTML(displayName(c))+'" onerror="this.hidden=true"><span>'+escapeHTML(ticker)+'</span></span>';return '<span class="atlas-ticker-mark" aria-hidden="true">'+escapeHTML(ticker)+'</span>';}
+// Try a catalog logo, then verified domain (when known), then the provider's automatic favicon/name tile.
+// Keep the ticker visible until an image actually loads. No speculative domains.
+const logoCache=new Map();
+function rememberLogo(url,ok){logoCache.delete(url);logoCache.set(url,{ok,until:Date.now()+(ok?3600000:300000)});if(logoCache.size>128)logoCache.delete(logoCache.keys().next().value);}
+function identityMarkup(c){
+ const ticker=String(c.ticker||'').toUpperCase(),b=brands[ticker];
+ if(ticker==='MSFT')return logoMarkup(ticker);
+ if(!/^[A-Z][A-Z0-9.-]{0,9}$/.test(ticker))return '<span class="atlas-ticker-mark" aria-hidden="true">'+escapeHTML(ticker)+'</span>';
+ const base='https://logoapi.sh/ticker/'+encodeURIComponent(ticker)+'.svg';
+ const urls=[b?.logo,ticker==='AAPL'?'https://upload.wikimedia.org/wikipedia/commons/f/fa/Apple_logo_black.svg':null,base+'?fallback=404',b?.domain?'https://logoapi.sh/icon/'+b.domain+'.svg':null,base].filter(Boolean);
+ return '<span class="atlas-ticker-mark atlas-brand-mark"><img hidden decoding="async" referrerpolicy="no-referrer" data-logo-candidates="'+escapeHTML(JSON.stringify(urls))+'" alt="'+escapeHTML(displayName(c))+'"><span>'+escapeHTML(ticker)+'</span></span>';
+}
+function hydrateIdentity(root){
+ for(const img of root.querySelectorAll('img[data-logo-candidates]')){
+  const urls=JSON.parse(img.dataset.logoCandidates);delete img.dataset.logoCandidates;
+  const now=Date.now(),active=urls.filter(u=>{const c=logoCache.get(u);return !c||c.until<=now||c.ok;});
+  active.sort((a,b)=>Number(Boolean(logoCache.get(b)?.ok&&logoCache.get(b).until>now))-Number(Boolean(logoCache.get(a)?.ok&&logoCache.get(a).until>now)));
+  let i=0;function next(){if(!img.isConnected||i>=active.length){img.hidden=true;return;}const url=active[i++];img.onload=()=>{rememberLogo(url,true);if(img.isConnected)img.hidden=false;};img.onerror=()=>{rememberLogo(url,false);img.hidden=true;next();};img.src=url;}
+  next();
+ }
+}
 let liveCatalog=null,catalogPending=null;
 function catalogRows(d){if(!Array.isArray(d?.companies))throw Error('sec_unavailable');const rows=d.companies.filter(x=>typeof x.ticker==='string'&&typeof x.name==='string'&&/^\d{10}$/.test(x.cik)).map(x=>({...x,kind:'live'}));if(!rows.length)throw Error('sec_unavailable');return rows;}
 async function getLiveCatalog(refresh=false){
@@ -269,7 +289,7 @@ function show(company,writeHistory=true){
  try{
  const slots=company.kind==='live'?liveSlots(company):company.kind==='editorial'?JSON.parse($('scanner-editorial').textContent):enrich(company,generic(company));
  const markup=SHELL.replace(/\[\[ (\w+) \]\]/g,(_,k)=>{if(k==='wc'&&!Object.hasOwn(slots,k))return '';if(!Object.hasOwn(slots,k))throw Error('Falta sección '+k);return slots[k]});
- report.innerHTML=markup;report.dataset.companyTheme=theme(company.ticker);const brandMark=report.querySelector('.atlas-company-title .atlas-ticker-mark');if(brandMark&&company.kind!=='editorial')brandMark.outerHTML=identityMarkup(company);
+ report.innerHTML=markup;report.dataset.companyTheme=theme(company.ticker);const brandMark=report.querySelector('.atlas-company-title .atlas-ticker-mark');if(brandMark&&company.kind!=='editorial')brandMark.outerHTML=identityMarkup(company);hydrateIdentity(report);
  const method=report.querySelector('.atlas-pillar-method');if(method){method.removeAttribute('onclick');method.addEventListener('click',()=>{const d=report.querySelector('#pilares-metodo');if(d){d.open=true;d.scrollIntoView({block:'nearest'});d.querySelector('summary')?.focus()}})}
  if(writeHistory){const url='/escaner/?ticker='+encodeURIComponent(company.ticker);if(location.search!=='?ticker='+company.ticker)try{history.pushState(null,'',url)}catch(e){console.warn('Historial no disponible',e)}}
  ++generation;list.hidden=true;status.textContent='';q.value=company.ticker;report.hidden=false;landing.hidden=true;window.scrollTo(0,0);
@@ -285,7 +305,7 @@ async function search(openExact=false,writeHistory=true){
  if(!match.length){status.textContent=live?'No se encontraron empresas con ese nombre o ticker.':'Escribe al menos dos caracteres o pulsa Buscar.';return;}
  if(openExact){const exact=match.find(x=>normalize(x.ticker)===query||normalize(x.name)===query||normalize(displayName(x))===query||(brands[x.ticker]?.aliases||[]).some(a=>normalize(a)===query));if(exact||match.length===1){await selectLive(exact||match[0],writeHistory);return;}}
  status.textContent=match.length+' coincidencia'+(match.length===1?'':'s')+(live?(liveCatalog?.origin==='snapshot'?' · catálogo SEC descargado':' · SEC EDGAR'):' · muestra histórica');
- for(const company of match){const li=el('li'),b=el('button',undefined,'scanner-result');b.type='button';const desc=el('span');desc.append(el('strong',displayName(company)),el('small',company.ticker+' · '+company.name));const mark=el('span',undefined,'scanner-result-mark');mark.innerHTML=identityMarkup(company);const group=el('span',undefined,'scanner-result-identity');group.append(mark,desc);b.append(group,el('span','→'));b.addEventListener('click',()=>selectLive(company,writeHistory));li.append(b);list.append(li)}list.hidden=false;
+ for(const company of match){const li=el('li'),b=el('button',undefined,'scanner-result');b.type='button';const desc=el('span');desc.append(el('strong',displayName(company)),el('small',company.ticker+' · '+company.name));const mark=el('span',undefined,'scanner-result-mark');mark.innerHTML=identityMarkup(company);const group=el('span',undefined,'scanner-result-identity');group.append(mark,desc);b.append(group,el('span','→'));b.addEventListener('click',()=>selectLive(company,writeHistory));li.append(b);list.append(li)}list.hidden=false;hydrateIdentity(list);
 }
 $('scanner-form').addEventListener('submit',e=>{e.preventDefault();clearTimeout(timer);search(true)});
 q.addEventListener('input',()=>{clearTimeout(timer);++generation;clear();status.textContent='';if(normalize(q.value).length>=2)timer=setTimeout(()=>search(false),250)});
