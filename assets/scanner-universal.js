@@ -35,7 +35,7 @@ function barSeries(rows,year,value,suffix='',color='var(--atlas-series)',minimum
 function generic(company){
  const entry=company.data.ebitda,balance=company.data.roic,rev=get('revenue',entry),ebit=get('ebit',entry),equity=get('equity',balance),cash=get('cash',balance),margin=finite(rev)&&rev>0&&finite(ebit)?ebit/rev*100:null,year=entry.report.end.slice(0,4),url=sourceURL(entry),src=url?'<a class="atlas-source" href="'+escapeHTML(url)+'">Fuente: informe 10-K original.</a>':'';
  const name=({MSFT:'Microsoft',AAPL:'Apple',META:'Meta'})[company.ticker]||company.name;
- const s={hero:'<a class="atlas-source" href="/escaner/">← Buscar otra empresa</a><p class="atlas-meta">Escáner · '+escapeHTML(company.ticker)+' · '+escapeHTML(entry.report.end)+'</p><div class="atlas-company-title"><span class="atlas-ticker-mark" aria-hidden="true">'+escapeHTML(company.ticker)+'</span><h1 class="atlas-title">'+escapeHTML(name)+'</h1></div><p class="atlas-lead">'+escapeHTML(company.name)+'</p><p class="atlas-meta">Cifras en millones de USD · Muestra histórica parcial</p>',
+ const s={hero:'<a class="atlas-source" href="/escaner/">← Buscar otra empresa</a><p class="atlas-meta">Escáner · '+escapeHTML(company.ticker)+' · Cierre fiscal del '+fiscalDate(entry.report.end)+'</p><div class="atlas-company-title"><span class="atlas-ticker-mark" aria-hidden="true">'+escapeHTML(company.ticker)+'</span><h1 class="atlas-title">'+escapeHTML(name)+'</h1></div><p class="atlas-lead">'+escapeHTML(company.name)+'</p><p class="atlas-meta">Cifras en millones de USD · Muestra histórica parcial</p>',
  pillars:'<div class="atlas-pillar-heading"><div><h2 id="pilares-title">Pilares del negocio</h2><span>'+escapeHTML(year)+'</span></div><div class="atlas-pillar-average"><small>Promedio</small><div><strong>—</strong><span> / 5</span></div></div></div><div class="atlas-pillar-grid">'+['Crecimiento','Rentabilidad','Conversión FCF','Salud financiera'].map(l=>'<div class="atlas-pillar"><span class="atlas-pillar-label">'+l+'</span><div class="atlas-pillar-meter" data-pending role="img" aria-label="'+l+': no disponible"><i aria-hidden="true"></i></div><strong>—</strong><small>Sin datos</small></div>').join('')+'</div><button type="button" class="atlas-pillar-method">Cómo se calcula · escala 0–5</button>',
  method:'<summary>Metodología de los pilares del negocio</summary>'+note('Cada dimensión pesa 25%. Si falta alguna puntuación no se calcula el promedio. FCF propio pendiente.'),
  kpis:kpi('Ingresos',money(rev),year)+kpi('Margen operativo',pct(margin),year)+kpi('Beneficio neto','—','Pendiente')+kpi('FCF','—','Metodología pendiente'),
@@ -140,7 +140,7 @@ async function getLiveCatalog(refresh=false){
  if(!refresh&&liveCatalog&&Date.now()-liveCatalog.at<3600000)return liveCatalog.rows;
  if(!catalogPending)catalogPending=(async()=>{
   let d,origin='live';
-  if(!refresh)try{const res=await fetch('/data/sec-company-catalog.json',{cache:'force-cache',signal:AbortSignal.timeout(8000)});if(!res.ok)throw Error('catalog');d=await res.json();if(d.source!=='https://www.sec.gov/files/company_tickers.json'||!Number.isFinite(Date.parse(d.capturedAt))||d.count!==d.companies?.length||d.count<5000)throw Error('catalog');origin='snapshot';}catch{d=null;}
+  if(!refresh)try{const res=await fetch('/data/sec-company-catalog.json',{cache:'no-cache',signal:AbortSignal.timeout(8000)});if(!res.ok)throw Error('catalog');d=await res.json();if(d.source!=='https://www.sec.gov/files/company_tickers.json'||!Number.isFinite(Date.parse(d.capturedAt))||d.count!==d.companies?.length||d.count<5000)throw Error('catalog');origin='snapshot';}catch{d=null;}
   if(!d)d=await liveCall({action:'catalog'});
   const rows=catalogRows(d);liveCatalog={at:Date.now(),rows,origin,capturedAt:d.capturedAt};return rows;
  })().finally(()=>{catalogPending=null});return catalogPending;
@@ -189,6 +189,24 @@ function workingCapitalSection(profile){
  const details=latest?.contributions?.every(finite)?'<div class="atlas-wc-contrib">'+sub('Origen de la variación del último ejercicio')+[['Inventarios',latest.contributions[0]],['Clientes',latest.contributions[1]],['Proveedores (signo invertido)',latest.contributions[2]]].map(([label,v])=>'<div class="atlas-row"><span>'+escapeHTML(label)+'</span><strong>'+escapeHTML(signed(v))+' M USD</strong></div>').join('')+note('Impacto teórico en caja: '+signed(latest.cash)+' M USD (−Δ WC). No equivale al flujo de caja reportado.')+'</div>':note('Desglose pendiente: se necesitan dos cierres consecutivos con saldos completos.');
  return '<section class="atlas-card atlas-full" id="eficiencia-operativa"><h2>Eficiencia operativa · Working Capital</h2>'+note('Hasta cinco ejercicios del mismo histórico SEC · millones de USD. Especialmente útil en negocios con inventario físico; no forma parte de la puntuación de los pilares.')+'<div class="atlas-wc-kpis">'+kpi('Working Capital',money(latest?.wc),latest?.year||'—')+kpi('WC / ventas',pct(latest?.ratio),finite(latest?.ratioDelta)?signed(latest.ratioDelta)+' p.p. vs. año anterior':'Sin comparativo')+kpi('Variación anual',finite(latest?.delta)?signed(latest.delta)+' M USD':'—','WC actual − WC anterior')+kpi('CCC',finite(latest?.ccc)?num(latest.ccc)+' días':'—',finite(latest?.cccDelta)?signed(latest.cccDelta)+' días vs. año anterior':'Sin comparativo')+'</div>'+note(interpretation)+wcScenarioText+(hasComponents?'<div class="atlas-wc-grid">'+(hasWC?series('Working Capital / ventas','ratio','%','#288c80'):note('WC pendiente: falta al menos una partida comercial. Se muestran las partidas disponibles sin imputar ceros.'))+chartIndex+series('Inventarios · M USD','inv') +series('Clientes · M USD','rec','','#288c80')+(rows.some(r=>finite(r.recBroad))?series('Cuentas por cobrar agregadas · M USD (referencia)','recBroad','','#b68c51'):'')+series('Proveedores · M USD','pay','','#b68c51')+(hasCCC?series('Ciclo de conversión de efectivo · días','ccc',' días','#288c80'):note('CCC pendiente: requiere ventas, costo de ventas y saldos medios de dos cierres consecutivos.'))+'</div>':note('No hay saldos comerciales completos y verificables para calcular WC en este histórico.'))+details+'<details class="atlas-details"><summary>Ver histórico y fuentes de Working Capital</summary>'+table+note('WC = inventarios + clientes − proveedores. WC / ventas = WC ÷ ventas anuales × 100. CCC = días de inventario + días de cobro − días de pago; 365 días, saldos medios y costo de ventas como aproximación de compras. Los años no consecutivos y las partidas pendientes no se estiman.')+'</details><a class="atlas-source" href="/calculadoras/working-capital/">Abrir calculadora de Working Capital · hasta 10 ejercicios</a></section>';
 }
+function fiscalDate(value){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(value||''))return '';
+ const d=new Date(value+'T00:00:00Z');
+ return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===value?value.split('-').reverse().join('/'):'';
+}
+function utcStamp(value){
+ if(!value)return '';
+ const ms=typeof value==='number'?value:Date.parse(value);
+ if(!Number.isFinite(ms))return '';
+ const iso=new Date(ms).toISOString();
+ return fiscalDate(iso.slice(0,10))+' · '+iso.slice(11,16)+' UTC';
+}
+function freshProfile(entry,now){
+ if(!entry||now<entry.at||now-entry.at>=3600000)return false;
+ if(entry.data.dataOrigin!=='verified-backup')return true;
+ const age=now-Date.parse(entry.data.capturedAt);
+ return age>=-300000&&age<86400000;
+}
 function liveSlots(company){
  const p=company.profile,latest=p.years[0],f=latest.fields,read=(row,key)=>get(key,row),v=k=>read(latest,k),rev=v('revenue'),ebit=v('ebit'),net=v('netIncome'),margin=finite(rev)&&rev>0&&finite(ebit)?ebit/rev*100:null,year=latest.end.slice(0,4);
  const years=p.years,dates=years.map(row=>Date.parse(row.end)),start=read(years[4],'revenue');
@@ -232,15 +250,24 @@ function liveSlots(company){
 
  const quality=[['Ingresos','revenue'],['EBIT','ebit'],['Beneficio neto','netIncome'],['Costo de ventas','cost'],['Beneficio antes de impuestos','pretax'],['Impuesto sobre beneficios','tax'],['Patrimonio','equity'],['Efectivo','cash'],['Valores negociables CP','marketable'],['Deuda financiera CP','debtCP'],['Deuda financiera LP','debtLP'],['CAPEX tangible','capexPPE'],['CAPEX intangible','capexIntangibles'],['Dividendos ordinarios','dividends'],['Recompras','repurchases'],['Inventarios','inventory'],['Clientes comerciales','receivables'],['Proveedores','payables']];
  const coverage=quality.filter(([,key])=>finite(v(key))).length;
- const diagnostics='<details class="atlas-details"><summary>Ver cobertura y origen de los datos</summary><p>'+coverage+' de '+quality.length+' partidas de esta tabla verificadas. Los datos pendientes no se estiman.</p><div class="atlas-table-wrap"><table class="atlas-table"><thead><tr><th>Concepto</th><th>Ejercicio '+escapeHTML(year)+'</th><th>Origen o motivo</th></tr></thead><tbody>'+quality.map(([label,key])=>{
+ const diagnostics='<details class="atlas-details" id="scanner-coverage"><summary>Ver cobertura y origen de los datos</summary><p>'+coverage+' de '+quality.length+' partidas de esta tabla verificadas. Los datos pendientes no se estiman.</p><div class="atlas-table-wrap"><table class="atlas-table"><thead><tr><th>Concepto</th><th>Ejercicio '+escapeHTML(year)+'</th><th>Origen o motivo</th></tr></thead><tbody>'+quality.map(([label,key])=>{
  const field=f[key],value=v(key),ok=finite(value),src=sourceURL(latest);
  const reason=field?.state==='imported'?'Procedencia, unidad o valor incompatible.':field?.reason||'Sin dato compatible';
  const hints=!ok&&Array.isArray(field?.hints)?field.hints.filter(x=>typeof x?.label==='string').slice(0,5).map(x=>x.label).join(' · '):'';
  const origin=ok?escapeHTML(field.tag)+(field.reconciliation?'<br>'+escapeHTML(field.reconciliation):'')+(src?'<br><a class="atlas-source" href="'+escapeHTML(src)+'">10-K original</a>':''):escapeHTML(reason)+(hints?'<br>'+escapeHTML('Posibles partidas para revisar: '+hints):'');
  return '<tr><th scope="row">'+escapeHTML(label)+'</th><td>'+escapeHTML(ok?num(value)+' M':'—')+'</td><td>'+origin+'</td></tr>';
  }).join('')+'</tbody></table></div></details>';
- base.hero=base.hero.replace('Muestra histórica parcial',p.dataOrigin==='verified-backup'?'Datos SEC guardados · '+escapeHTML(new Date(p.capturedAt).toLocaleDateString('es-ES')):'Consulta SEC · último informe anual disponible').replace(/<h1 class="atlas-title">[\s\S]*?<\/h1>/,'<h1 class="atlas-title">'+escapeHTML(displayName(company))+'</h1>');
- if(p.dataOrigin==='verified-backup')base.hero+=note('Respaldo verificado con informes SEC, consultado el '+new Date(p.capturedAt).toLocaleString('es-ES')+'. No es una nueva extracción en tiempo real.');
+ const saved=p.dataOrigin==='verified-backup',stamp=utcStamp(saved?p.capturedAt:company.receivedAt);
+ const filed=fiscalDate(latest.report.filed);
+ const validFiling=filed&&latest.report.filed>=(latest.report.reportEnd||latest.end);
+ const origin=saved?'Respaldo verificado con informes SEC':company.reuse?'Consulta SEC guardada en este navegador':'Consulta SEC';
+ base.hero=base.hero.replace('Muestra histórica parcial',origin).replace(/<h1 class="atlas-title">[\s\S]*?<\/h1>/,'<h1 class="atlas-title">'+escapeHTML(displayName(company))+'</h1>');
+ const filing=validFiling?'10-K presentado el '+filed:'10-K · Fecha de presentación sin confirmar';
+ base.hero+='<p class="atlas-meta"><a class="atlas-source" href="'+escapeHTML(sourceURL(latest))+'" target="_blank" rel="noopener noreferrer">'+filing+' ↗</a></p>';
+ base.hero+=note((saved?'Respaldo guardado':'Respuesta recibida')+(stamp?' el '+stamp:' · Fecha sin confirmar'));
+ const pending=quality.length-coverage;
+ base.hero+=note(coverage+' de '+quality.length+' partidas verificadas.'+(pending?' '+(pending===1?'Una partida pendiente.':pending+' pendientes.')+' El guion (—) indica que falta un dato o cálculo.':''));
+
  if(p.eligibility!=='eligible')base.hero+=note('Consulta parcial · '+(p.reason||'Metodología de pilares pendiente.'));base.kpis=kpi('Ingresos',finite(rev)?num(rev)+' M':'—','USD · '+year)+kpi('Margen operativo',pct(margin),year)+kpi('Beneficio neto atribuible',finite(net)?num(net)+' M':'—','USD · '+year)+kpi('FCF','—','Metodología pendiente');
  base.pillars='<div class="atlas-pillar-heading"><div><h2 id="pilares-title">Pilares del negocio</h2><span>'+escapeHTML(year)+'</span></div><div class="atlas-pillar-average"><small>Promedio</small><div><strong>—</strong><span> / 5</span></div><small>'+ready+' de 4 pilares</small></div></div><div class="atlas-pillar-grid">'+labels.map((l,i)=>'<div class="atlas-pillar"><span class="atlas-pillar-label">'+l+'</span><div class="atlas-pillar-meter" '+(scores[i]===null?'data-pending ':'')+'role="img" aria-label="'+l+': '+(scores[i]===null?'no disponible':scores[i]+' de 5')+'">'+(scores[i]===null?'':'<span style="--pillar-fill:'+scores[i]*20+'%;--pillar-tone:'+([.83,1,.63,.88][i])+'"></span>')+'<i aria-hidden="true"></i></div><strong>'+(scores[i]===null?'—':scores[i]+'/5')+'</strong><small>'+escapeHTML(shown(i))+'</small></div>').join('')+'</div><button type="button" class="atlas-pillar-method">Cómo se calcula · escala 0–5</button>';
  const definitions=['CAGR de ingresos, 5 cierres consecutivos','ROIC del último ejercicio','FCF acumulado / beneficio neto acumulado (pendiente)','Posición financiera / EBIT del último ejercicio'];
@@ -257,6 +284,7 @@ function liveSlots(company){
  base.s0=sub('Ingresos totales · M USD')+barSeries([...p.years].reverse(),row=>row.end.slice(0,4),row=>read(row,'revenue'),'','var(--atlas-category)')+note(p.dataOrigin==='verified-backup'?'El respaldo conserva ingresos totales. El desglose por segmentos requiere una nueva consulta SEC disponible.':'El desglose por segmentos requiere las notas XBRL del informe anual. Se intentará consultar después de cargar las cifras principales.')+source;
  base.s9=note('Margen operativo: '+pct(margin)+'. Margen neto atribuible: '+pct(netMargin)+'. ROIC: '+pct(roic)+'. Posición financiera / EBIT: '+(finite(lev)?lev.toFixed(2).replace('.',',')+'x':'—')+'. Las partidas pendientes no se estiman.')+source;
  base.s9+=diagnostics;
+ base.hero+='<a class="atlas-source" href="#scanner-coverage">Revisar partidas y fuentes ↓</a>';
  base.disclaimer='Consulta automática SEC · informes 10-K originales en USD. Datos pendientes de conciliación indicados. Contenido educativo.';
  return base;
 }
@@ -266,7 +294,7 @@ async function selectLive(company,writeHistory=true){
 
  if(company.kind!=='live'){show(company,writeHistory);return;}
  const id=++generation;list.hidden=true;status.textContent='Consultando informes anuales de la SEC…';
- try{const cached=profileCache.get(company.cik);const profile=cached&&Date.now()-cached.at<3600000?cached.data:await liveCall({action:'scanner',cik:company.cik});{const latest=profile?.years?.[0],cik=x=>String(x??'').replace(/^0+/,'');if(!latest?.report){if(id===generation)status.textContent=profile?.reason||'No hay informe anual compatible.';return;}if(profile.currency!=='USD'||profile.scale!=='millones'||cik(profile.company?.cik)!==cik(company.cik)||cik(latest.report?.cik)!==cik(company.cik)||!sourceURL(latest)||['revenue','ebit','netIncome'].some(k=>latest.fields?.[k]?.state==='imported'&&!finite(get(k,latest))))throw Error('data_review');if(!['revenue','ebit','netIncome','cash','equity'].some(k=>finite(get(k,latest)))){if(id===generation)status.textContent=profile?.reason||'No hay cifras verificadas.';return;}profileCache.set(company.cik,{at:Date.now(),data:profile});if(profileCache.size>20)profileCache.delete(profileCache.keys().next().value);}if(id!==generation)return;show({...company,profile},writeHistory);const rendered=generation;if(!report.hidden&&report.dataset.companyTheme===theme(company.ticker)&&profile.dataOrigin!=='verified-backup'&&get('revenue',profile.years[0])>0)loadSegments(company,profile,rendered);}
+ try{const cached=profileCache.get(company.cik);const reuse=freshProfile(cached,Date.now());const profile=reuse?cached.data:await liveCall({action:'scanner',cik:company.cik});{const latest=profile?.years?.[0],cik=x=>String(x??'').replace(/^0+/,'');if(!latest?.report){if(id===generation)status.textContent=profile?.reason||'No hay informe anual compatible.';return;}if(!fiscalDate(latest.end)||latest.end!==latest.report.end||profile.currency!=='USD'||profile.scale!=='millones'||cik(profile.company?.cik)!==cik(company.cik)||cik(latest.report?.cik)!==cik(company.cik)||!sourceURL(latest)||['revenue','ebit','netIncome'].some(k=>latest.fields?.[k]?.state==='imported'&&!finite(get(k,latest))))throw Error('data_review');if(!['revenue','ebit','netIncome','cash','equity'].some(k=>finite(get(k,latest)))){if(id===generation)status.textContent=profile?.reason||'No hay cifras verificadas.';return;}if(!reuse)profileCache.set(company.cik,{at:Date.now(),data:profile});if(profileCache.size>20)profileCache.delete(profileCache.keys().next().value);}if(id!==generation)return;show({...company,profile,receivedAt:profileCache.get(company.cik).at,reuse},writeHistory);const rendered=generation;if(!report.hidden&&report.dataset.companyTheme===theme(company.ticker)&&profile.dataOrigin!=='verified-backup'&&get('revenue',profile.years[0])>0)loadSegments(company,profile,rendered);}
  catch(e){if(id===generation)status.textContent=liveError(e);}
 }
 async function loadSegments(company,profile,rendered){
@@ -290,6 +318,14 @@ function show(company,writeHistory=true){
  const slots=company.kind==='live'?liveSlots(company):company.kind==='editorial'?JSON.parse($('scanner-editorial').textContent):enrich(company,generic(company));
  const markup=SHELL.replace(/\[\[ (\w+) \]\]/g,(_,k)=>{if(k==='wc'&&!Object.hasOwn(slots,k))return '';if(!Object.hasOwn(slots,k))throw Error('Falta sección '+k);return slots[k]});
  report.innerHTML=markup;report.dataset.companyTheme=theme(company.ticker);const brandMark=report.querySelector('.atlas-company-title .atlas-ticker-mark');if(brandMark&&company.kind!=='editorial')brandMark.outerHTML=identityMarkup(company);hydrateIdentity(report);
+ const coverageLink=report.querySelector('a[href="#scanner-coverage"]');
+ if(coverageLink)coverageLink.addEventListener('click',e=>{
+  e.preventDefault();
+  const details=report.querySelector('#scanner-coverage');
+  details.open=true;
+  details.querySelector('summary').focus({preventScroll:true});
+  details.scrollIntoView({block:'center'});
+ });
  const method=report.querySelector('.atlas-pillar-method');if(method){method.removeAttribute('onclick');method.addEventListener('click',()=>{const d=report.querySelector('#pilares-metodo');if(d){d.open=true;d.scrollIntoView({block:'nearest'});d.querySelector('summary')?.focus()}})}
  if(writeHistory){const url='/escaner/?ticker='+encodeURIComponent(company.ticker);if(location.search!=='?ticker='+company.ticker)try{history.pushState(null,'',url)}catch(e){console.warn('Historial no disponible',e)}}
  ++generation;list.hidden=true;status.textContent='';q.value=company.ticker;report.hidden=false;landing.hidden=true;window.scrollTo(0,0);
@@ -304,7 +340,7 @@ async function search(openExact=false,writeHistory=true){
  if(id!==generation)return;
  if(!match.length){status.textContent=live?'No se encontraron empresas con ese nombre o ticker.':'Escribe al menos dos caracteres o pulsa Buscar.';return;}
  if(openExact){const exact=match.find(x=>normalize(x.ticker)===query||normalize(x.name)===query||normalize(displayName(x))===query||(brands[x.ticker]?.aliases||[]).some(a=>normalize(a)===query));if(exact||match.length===1){await selectLive(exact||match[0],writeHistory);return;}}
- status.textContent=match.length+' coincidencia'+(match.length===1?'':'s')+(live?(liveCatalog?.origin==='snapshot'?' · catálogo SEC descargado':' · SEC EDGAR'):' · muestra histórica');
+ status.textContent=match.length+' coincidencia'+(match.length===1?'':'s')+(live?(liveCatalog?.origin==='snapshot'?' · Catálogo SEC guardado el '+utcStamp(liveCatalog.capturedAt):' · SEC EDGAR'):' · muestra histórica');
  for(const company of match){const li=el('li'),b=el('button',undefined,'scanner-result');b.type='button';const desc=el('span');desc.append(el('strong',displayName(company)),el('small',company.ticker+' · '+company.name));const mark=el('span',undefined,'scanner-result-mark');mark.innerHTML=identityMarkup(company);const group=el('span',undefined,'scanner-result-identity');group.append(mark,desc);b.append(group,el('span','→'));b.addEventListener('click',()=>selectLive(company,writeHistory));li.append(b);list.append(li)}list.hidden=false;hydrateIdentity(list);
 }
 $('scanner-form').addEventListener('submit',e=>{e.preventDefault();clearTimeout(timer);search(true)});
