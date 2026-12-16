@@ -1,0 +1,61 @@
+name: Rendimiento real de vista previa Netlify
+on:
+  push:
+    branches:
+      - test/home-calculadoras-f06-20261209
+    paths:
+      - '.github/workflows/audit-performance-netlify.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    if: startsWith(github.ref, 'refs/heads/test/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      PREVIEW: https://deploy-preview-7--fabulous-tulumba-30323b.netlify.app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Instalar Lighthouse y Chromium
+        run: |
+          npm install --no-save --ignore-scripts lighthouse@12.3.0 playwright@1.51.1
+          npx playwright install --with-deps chromium
+          echo "CHROME_PATH=$(node -p "require('playwright').chromium.executablePath()")" >> "$GITHUB_ENV"
+      - name: Confirmar versión de prueba y medir transferencia real
+        run: |
+          mkdir -p performance-netlify
+          for i in $(seq 1 24); do
+            if curl -fsSL --compressed "$PREVIEW/diccionario/" -o /tmp/dictionary-preview.html && grep -q 'display=optional' /tmp/dictionary-preview.html; then break; fi
+            sleep 5
+          done
+          grep -q 'display=optional' /tmp/dictionary-preview.html
+          for file in diccionario/ assets/terminos.js assets/dictionary-app.js assets/dictionary-base.css assets/diccionario-oscuro.css; do
+            echo "$file"
+            curl -fsSL --compressed -D /tmp/perf-headers -o /dev/null -w 'bytes de red: %{size_download}; segundos: %{time_total}\n' "$PREVIEW/$file"
+            grep -Ei '^(content-encoding|content-type|cache-control|age|content-length):' /tmp/perf-headers || true
+          done
+      - name: Lighthouse móvil del diccionario en CDN
+        run: |
+          npx --no-install lighthouse "$PREVIEW/diccionario/" \
+            --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" \
+            --only-categories=performance,accessibility \
+            --output=json --output-path=performance-netlify/dictionary-mobile.json --quiet
+          node --input-type=commonjs <<'NODE'
+          const fs=require('node:fs'),r=JSON.parse(fs.readFileSync('performance-netlify/dictionary-mobile.json'));
+          if(r.runtimeError)throw new Error(r.runtimeError.message);
+          const metric=k=>r.audits[k]?.numericValue;
+          const summary={url:r.finalDisplayedUrl,performance:r.categories.performance.score*100,accessibility:r.categories.accessibility.score*100,LCP_ms:metric('largest-contentful-paint'),CLS:metric('cumulative-layout-shift'),TBT_ms:metric('total-blocking-time'),transfer_bytes:metric('total-byte-weight')};
+          console.log(JSON.stringify(summary,null,2));
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Medición Lighthouse de laboratorio en CDN real, sin sesión ni datos de usuarios. No es INP real ni tráfico de producción.\n\n'+JSON.stringify(summary,null,2)+'\n');
+          NODE
+      - name: Conservar informe
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-netlify-mobile
+          path: performance-netlify/
+          retention-days: 7
