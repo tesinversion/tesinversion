@@ -464,6 +464,7 @@ function reconcileCurrentDebt(facts,r,short,current,paper){
   [ap,'OtherLiabilitiesCurrent','ContractWithCustomerLiabilityCurrent','EmployeeRelatedLiabilitiesCurrent','IncomeTaxesPayable'],
   [ap,'OtherLiabilitiesCurrent','ContractWithCustomerLiabilityCurrent','EmployeeRelatedLiabilitiesCurrent','AccruedIncomeTaxesCurrent'],
   [ap,'AccruedLiabilitiesCurrent','OperatingLeaseLiabilityCurrent'],
+  [ap,'AccruedLiabilitiesCurrent','EmployeeRelatedLiabilitiesCurrent','ContractWithCustomerLiabilityCurrent','OperatingLeaseLiabilityCurrent'],
   [ap,'AccruedLiabilitiesCurrent','OperatingLeaseLiabilityCurrent','IncomeTaxesPayable'],
   [ap,'AccruedLiabilitiesCurrent','OperatingLeaseLiabilityCurrent','AccruedIncomeTaxesCurrent'],
   [ap,'AccruedLiabilitiesCurrent','OperatingLeaseLiabilityCurrent','FinanceLeaseLiabilityCurrent','IncomeTaxesPayable'],
@@ -539,6 +540,7 @@ function debtField(facts,report,spec){
   return pending('Las cifras XBRL contradicen el informe revisado.');
  }
  const combined=reconcileCombinedDebt(facts,report,spec,short,current,long,paper);if(combined)return combined;
+ if(spec.debt==='noncurrent'){const total=read('LongTermDebt'),mixed=read('LongTermDebtAndCapitalLeaseObligations');if(!ok(long)&&!conflict(long)&&ok(total)&&total.value===0&&!conflict(total)&&!conflict(current)&&(!ok(current)||current.value===0)&&!conflict(mixed)&&(!ok(mixed)||mixed.value===0))return result(0,'LongTermDebt','Deuda total a largo plazo reportada explícitamente como cero, sin partidas contradictorias.');}
  if(spec.debt==='noncurrent')return ok(long)?long:{...pending('Verificar deuda financiera LP sin arrendamientos.'),...(!conflict(long)?{provisionalValue:0,provisionalReason:'No se confirmó una partida de deuda LP separada.'}:{})};
  if([short,current,paper].some(conflict))return pending('Componentes de deuda CP contradictorios.');
  // Never assume missing components are zero or add commercial paper twice.

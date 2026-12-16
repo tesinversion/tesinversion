@@ -94,3 +94,11 @@ test('Microsoft: current liabilities fully reconcile with current debt and unear
  const x=microsoft();for(const [k,v] of Object.entries({AccountsPayableCurrent:42416,LongTermDebtCurrent:9227,LongTermDebtNoncurrent:31067,EmployeeRelatedLiabilitiesCurrent:14945,ContractWithCustomerLiabilityCurrent:72965,OtherLiabilitiesCurrent:26738,IncomeTaxesPayable:2534,LiabilitiesCurrent:168825}))instant(x,k,v);
  assert.equal(run(x,'roic').short.value,9227);
 });
+
+// Chipotle FY2025: explicit zero total long-term debt and disjoint current liabilities.
+test('Zero long-term debt and full current liability reconciliation (restaurant model)',()=>{
+ const x=fixture(1058090,'Chipotle','0001058090-26-000009','2025-01-01','2025-12-31','cmg-20251231.htm',{OperatingIncomeLoss:1935.798});
+ for(const [k,v] of Object.entries({LongTermDebt:0,AccountsPayableCurrent:212.813,AccruedLiabilitiesCurrent:182.448,EmployeeRelatedLiabilitiesCurrent:250.126,ContractWithCustomerLiabilityCurrent:240.375,OperatingLeaseLiabilityCurrent:302.380,LiabilitiesCurrent:1188.142}))instant(x,k,v);
+ assert.equal(run(x,'roic').short.value,0);assert.equal(run(x,'roic').long.value,0);
+ instant(x,'LongTermDebtCurrent',1);assert.equal(run(x,'roic').long.value,null);assert.equal(run(x,'roic').short.value,null);
+});
