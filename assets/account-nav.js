@@ -38,6 +38,17 @@ function activeSection(){
  (active?articles:home).setAttribute('aria-current',active?'location':'page');
 }
 window.addEventListener('hashchange',activeSection);activeSection();
+// Keep an in-progress calculation available when consulting its related definitions.
+if(/^\/calculadoras\/[a-z-]+\/$/.test(location.pathname)){
+ const main=document.getElementById('contenido-principal');
+ for(const link of main?.querySelectorAll('a[href^="/diccionario/#term="], a.ai-related-all[href="/diccionario/"]')||[]){
+  link.target='_blank';link.rel='noopener noreferrer';
+  const label=link.textContent.trim().replace(/\s*↗\s*$/,'');
+  link.setAttribute('aria-label',label+' (abre en una pestaña nueva)');
+  link.title='Abrir en una pestaña nueva';
+ }
+}
+
 })();
 
 /* F06.3 — navegación con sesión real, exclusiva del preview. */
