@@ -7,6 +7,8 @@ on:
       - '.github/workflows/audit-performance-netlify.yml'
       - 'diccionario/index.html'
       - 'assets/diccionario-oscuro.css'
+      - 'assets/ux-diccionario.js'
+      - 'scripts/test-dictionary-mobile.cjs'
       - 'assets/account-nav.css'
   workflow_dispatch:
 permissions:
@@ -23,10 +25,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Instalar Lighthouse y Chromium
+      - name: Instalar Lighthouse, Chromium y WebKit
         run: |
           npm install --no-save --ignore-scripts lighthouse@12.3.0 playwright@1.51.1
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium webkit
           echo "CHROME_PATH=$(node -p "require('playwright').chromium.executablePath()")" >> "$GITHUB_ENV"
       - name: Confirmar versión de prueba y medir transferencia real
         run: |
@@ -43,6 +45,8 @@ jobs:
             ' &&
             curl -fsSL --max-time 12 --compressed "$PREVIEW/assets/diccionario-oscuro.css" -o /tmp/dictionary-preview.css &&
             cmp -s assets/diccionario-oscuro.css /tmp/dictionary-preview.css &&
+            curl -fsSL --max-time 12 --compressed "$PREVIEW/assets/ux-diccionario.js" -o /tmp/dictionary-preview.js &&
+            cmp -s assets/ux-diccionario.js /tmp/dictionary-preview.js &&
             curl -fsSL --max-time 12 --compressed "$PREVIEW/assets/account-nav.css" -o /tmp/navigation-preview.css &&
             cmp -s assets/account-nav.css /tmp/navigation-preview.css
           }
@@ -152,6 +156,8 @@ jobs:
             } finally { await browser.close(); }
           })().catch(e=>{console.error(e);process.exitCode=1});
           NODE
+      - name: Comprobar búsqueda táctil y espacio del texto en Chromium y WebKit
+        run: node scripts/test-dictionary-mobile.cjs
       - name: Conservar informe
         if: always()
         uses: actions/upload-artifact@v4

@@ -146,7 +146,13 @@ body.ai-dictionary{--dict-blue:#a5caff;--dict-green:#91e5bf;--dict-violet:#d0b8f
 @media(max-width:740px){.ai-dictionary .dictionary-index-head{grid-template-columns:minmax(0,1fr);gap:12px}.ai-dictionary .dictionary-intro-button{justify-self:start}.ai-dictionary .dictionary-index-stats{gap:6px}.ai-dictionary .dictionary-index-stats span{padding:7px 9px}.ai-dictionary .idx-link{padding:10px 9px}}
 
 /* D02 — search controls, keyboard and touch-friendly suggestions. */
-.ai-dictionary #app .search-input{padding-right:92px;padding-left:14px;min-height:48px}
+/* El campo vacío solo necesita espacio para la lupa. */
+.ai-dictionary #app .search-input{padding-right:92px;padding-left:14px;min-height:48px;transition-property:background-color,border-color,box-shadow}
+.ai-dictionary #app .search-input:placeholder-shown{padding-right:54px}
+.ai-dictionary #app .search-input::placeholder{opacity:1}
+/* El botón de borrado propio conserva su etiqueta accesible y restablece el índice. */
+.ai-dictionary #app .search-input::-webkit-search-cancel-button,
+.ai-dictionary #app .search-input::-webkit-search-decoration{display:none;-webkit-appearance:none}
 .ai-dictionary #app .s-icon{display:none}
 .ai-dictionary #app .s-clear{right:48px;width:40px;height:40px;border-radius:9px}
 .ai-dictionary .dictionary-search-submit{position:absolute;right:3px;top:50%;transform:translateY(-50%);width:44px;height:42px;border:0;border-radius:10px;background:#253b61;color:#f1f5ff;display:grid;place-items:center;cursor:pointer}
