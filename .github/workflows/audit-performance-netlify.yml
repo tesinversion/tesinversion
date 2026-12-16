@@ -5,6 +5,7 @@ on:
       - test/home-calculadoras-f06-20261209
     paths:
       - '.github/workflows/audit-performance-netlify.yml'
+      - 'diccionario/index.html'
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,10 +30,10 @@ jobs:
         run: |
           mkdir -p performance-netlify
           for i in $(seq 1 24); do
-            if curl -fsSL --compressed "$PREVIEW/diccionario/" -o /tmp/dictionary-preview.html && grep -q 'display=optional' /tmp/dictionary-preview.html; then break; fi
+            if curl -fsSL --compressed "$PREVIEW/diccionario/" -o /tmp/dictionary-preview.html && grep -q 'Reservar el alto del menú móvil' /tmp/dictionary-preview.html; then break; fi
             sleep 5
           done
-          grep -q 'display=optional' /tmp/dictionary-preview.html
+          grep -q 'Reservar el alto del menú móvil' /tmp/dictionary-preview.html
           for file in diccionario/ assets/terminos.js assets/dictionary-app.js assets/dictionary-base.css assets/diccionario-oscuro.css; do
             echo "$file"
             curl -fsSL --compressed -D /tmp/perf-headers -o /dev/null -w 'bytes de red: %{size_download}; segundos: %{time_total}\n' "$PREVIEW/$file"
@@ -40,17 +41,31 @@ jobs:
           done
       - name: Lighthouse móvil del diccionario en CDN
         run: |
-          npx --no-install lighthouse "$PREVIEW/diccionario/" \
+          for sample in 1 2 3; do
+            npx --no-install lighthouse "$PREVIEW/diccionario/" \
             --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" \
             --only-categories=performance,accessibility \
-            --output=json --output-path=performance-netlify/dictionary-mobile.json --quiet
+            --output=json --output-path=performance-netlify/dictionary-mobile-$sample.json --quiet
+          done
           node --input-type=commonjs <<'NODE'
-          const fs=require('node:fs'),r=JSON.parse(fs.readFileSync('performance-netlify/dictionary-mobile.json'));
-          if(r.runtimeError)throw new Error(r.runtimeError.message);
-          const metric=k=>r.audits[k]?.numericValue;
-          const summary={url:r.finalDisplayedUrl,performance:r.categories.performance.score*100,accessibility:r.categories.accessibility.score*100,LCP_ms:metric('largest-contentful-paint'),CLS:metric('cumulative-layout-shift'),TBT_ms:metric('total-blocking-time'),transfer_bytes:metric('total-byte-weight')};
-          console.log(JSON.stringify(summary,null,2));
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Medición Lighthouse de laboratorio en CDN real, sin sesión ni datos de usuarios. No es INP real ni tráfico de producción.\n\n'+JSON.stringify(summary,null,2)+'\n');
+          const fs=require('node:fs');
+          const samples=[1,2,3].map(i=>{
+            const r=JSON.parse(fs.readFileSync('performance-netlify/dictionary-mobile-'+i+'.json'));
+            if(r.runtimeError)throw new Error(r.runtimeError.message);
+            const u=new URL(r.finalDisplayedUrl);
+            if(u.origin!==process.env.PREVIEW||u.pathname!=='/diccionario/')throw Error('Destino inesperado');
+            const metric=k=>r.audits[k]?.numericValue;
+            const requests=r.audits['network-requests'].details.items;
+            const site=requests.filter(x=>x.url.startsWith(u.origin+'/assets/')||x.url===u.origin+u.pathname);
+            if(!site.some(x=>x.url.endsWith('/assets/dictionary-app.js')&&x.statusCode===200))throw Error('Aplicación ausente');
+            const summary={performance:r.categories.performance.score*100,accessibility:r.categories.accessibility.score*100,LCP_ms:metric('largest-contentful-paint'),CLS:metric('cumulative-layout-shift'),TBT_ms:metric('total-blocking-time'),transfer_bytes:metric('total-byte-weight'),site_html_assets_bytes:site.reduce((sum,x)=>sum+x.transferSize,0)};
+            if(!Object.values(summary).every(Number.isFinite))throw Error('Datos incompletos');
+            console.log('SAMPLE',i,JSON.stringify(summary));
+            return summary;
+          });
+          const median=Object.fromEntries(Object.keys(samples[0]).map(key=>[key,samples.map(s=>s[key]).sort((a,b)=>a-b)[1]]));
+          console.log('MEDIAN',JSON.stringify(median));
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Medianas de tres pruebas móviles de laboratorio en la vista de Netlify, sin sesión. Incluyen la barra de colaboración. El subtotal de HTML y recursos propios excluye fuentes externas y la barra.\n\n'+JSON.stringify(median)+'\n');
           NODE
       - name: Conservar informe
         if: always()
