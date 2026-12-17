@@ -15,7 +15,11 @@ async function audit(cik){
  const row=buildAnnual(sub,facts,evidence).years[0],r=row.report;
  const f=row.fields;
  const update=debtExtension(facts,row);
- if(update)update(await read(r.url.replace(/\.htm$/,'_htm.xml')));
+ if(update){
+ const xml=await read(r.url.replace(/\.htm$/,'_htm.xml'));
+ console.log('XMLDEBUG',xml.length,xml.match(/<tsla:(?:LongTermDebtAndFinanceLeasesCurrent|LongTermDebtAndFinanceLeasesNoncurrent|AccruedAndOtherCurrentLiabilities)[^>]*>\d+</g)?.slice(0,6),xml.match(/<[^>]*:unit id="USD"[^>]*>[^<]*<[^>]+>[^<]+/)?.[0],xml.match(/xmlns:iso4217="[^"]+"/)?.[0]);
+ update(xml);
+ }
  const check={1652044:[1996,46547],1318605:[1569,6584],1543151:[0,10521],1559720:[1999,0]}[Number(cik)];
  if(check&&r.end==='2025-12-31'&&(f.debtCP.value!==check[0]||f.debtLP.value!==check[1]))throw Error('DEBT_FAIL '+[cik,f.debtCP.value,f.debtLP.value,!!update]);
  console.log('DEBT_CHECK',sub.tickers[0],r.end,f.debtCP.value,f.debtLP.value);
