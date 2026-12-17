@@ -14,6 +14,7 @@ async function audit(cik){
  const evidence=await reviewAmendment(sub,facts,read);
  const row=buildAnnual(sub,facts,evidence).years[0],r=row.report;
  const f=row.fields;
+ if(['GOOGL','TSLA','UBER','ABNB'].includes(sub.tickers[0]))console.log('DFACT',sub.tickers[0],Object.entries(facts.facts['us-gaap']).flatMap(([k,v])=>(v.units?.USD||[]).filter(x=>x.accn===r.accession&&x.end===r.end&&!x.start&&/Debt|Paper|Borrow|NotesPayable|Liabilit.*Current|PayableCurrent|CurrentLiabilit|FinanceLeaseLiability|DeferredRevenueCurrent|CustomerFunds/.test(k)).map(x=>k+'='+x.val/1e6)).join(' '));
  console.log('DEBT_CHECK',sub.tickers[0],r.end,f.debtCP.value,f.debtLP.value);
  if(Number(cik)===21344&&r.end==='2025-12-31'&&(f.debtCP.value!==3373||f.marketable.value!==5536))throw Error('Debt or investment duplication');
  if(Number(cik)===1898496&&r.end==='2025-12-31'){
