@@ -1,6 +1,6 @@
 'use strict';
 // Public SEC filings only. Compare normalized company facts with dimensional and custom XML lines.
-const {marketableGap,extensionBalance,debtExtension,buildAnnual,reviewAmendment}=require('../lib/scanner-annual.cjs');
+const {needsOperating,marketableGap,extensionBalance,debtExtension,buildAnnual,reviewAmendment}=require('../lib/scanner-annual.cjs');
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function read(url){
  await pause(500);
@@ -12,7 +12,17 @@ async function audit(cik){
  const sub=JSON.parse(await read('https://data.sec.gov/submissions/CIK'+cik+'.json'));
  const facts=JSON.parse(await read('https://data.sec.gov/api/xbrl/companyfacts/CIK'+cik+'.json'));
  const evidence=await reviewAmendment(sub,facts,read);
- const row=buildAnnual(sub,facts,evidence).years[0],r=row.report;
+ let row=buildAnnual(sub,facts,evidence).years[0];
+ const r=row.report;
+ if(needsOperating(row)){
+  const xml=await read(r.url.replace(/\.htm$/,'_htm.xml'));
+  row=buildAnnual(sub,facts,evidence,{accession:r.accession,xml}).years[0];
+ }
+ const expectedOp={78003:[62579,14244],200406:[94193,25287],310158:[65011,21218],34088:[323905,33938],93410:[184432,16674]}[Number(cik)];
+ if(expectedOp&&r.end===(Number(cik)===200406?'2025-12-28':'2025-12-31')){
+  console.log('OPCHECK',cik,row.fields.revenue.value,row.fields.ebit.value);
+  if(row.fields.revenue.value!==expectedOp[0]||row.fields.ebit.value!==expectedOp[1])throw Error('Operating result mismatch');
+ }
  const f=row.fields;
  const update=debtExtension(facts,row);
  const gap=marketableGap(facts,row);
@@ -34,12 +44,6 @@ async function audit(cik){
   const actual=[f.inventory.value,f.receivables.value,f.receivablesBroad.value];
   console.log('WC_CHECK',cik,actual.join('/'));
   if(actual.some((n,i)=>n!==wcCases[i+1]))throw Error('Working capital classification mismatch');
- }
- if(missing.includes('ebit')&&!r.amendments.length){
- const xml=await read(r.url.replace(/\.htm$/,'_htm.xml'));
- const ids=[...xml.matchAll(/<us-gaap:Revenues\b[^>]+contextRef="([^"]+)"[^>]*>(323905|5064|3269|332238)000000</g)];
- for(const [,id,num] of ids.slice(0,6))console.log('DIM',id,num,xml.split('id="'+id+'"')[1]?.split('</context>')[0].slice(0,430).replace(/\s+/g,' '));
- console.log('CONTROL',cik,f.cost.value,f.grossProfit.value,f.netIncome.start,Object.entries(facts.facts['us-gaap']).flatMap(([k,v])=>(v.units?.USD||[]).filter(x=>x.accn===r.accession&&x.end===r.end&&x.start&&Date.parse(x.end)-Date.parse(x.start)>300*86400000&&[400,313,971,1056,14665,10437,1613,151,228,889,3000,19743,603,1217,16382,30256,16067].includes(Math.abs(x.val/1e6))).map(x=>k+'='+x.val/1e6)).join(' '));
  }
  console.log('COVER',(sub.tickers[0]||cik),r.end,missing.join(',')||'ok');
  for(const [field,tag] of [['debtCP','LiabilitiesCurrent'],['cash','AssetsCurrent']]){
