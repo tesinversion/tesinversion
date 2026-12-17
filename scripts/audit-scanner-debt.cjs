@@ -1,0 +1,41 @@
+'use strict';
+// Public SEC filings only. Compare normalized company facts with dimensional and custom XML lines.
+const {buildAnnual}=require('../lib/scanner-annual.cjs');
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function read(url){
+ await pause(500);
+ const response=await fetch(url,{headers:{'User-Agent':'Arquitectura de la Inversion info@tesinversion.com'},signal:AbortSignal.timeout(30000)});
+ if(!response.ok)throw Error('SEC HTTP '+response.status);
+ return response.text();
+}
+async function audit(cik){
+ const sub=JSON.parse(await read('https://data.sec.gov/submissions/CIK'+cik+'.json'));
+ const facts=JSON.parse(await read('https://data.sec.gov/api/xbrl/companyfacts/CIK'+cik+'.json'));
+ const row=buildAnnual(sub,facts).years[0],r=row.report;
+ const relevant=/Debt|Borrowing|Paper|Payable|Accrued|LeaseLiabilit|LiabilitiesCurrent|EmployeeRelated|ContractWithCustomerLiability|SalesTax|HeldForSale|CustomerAdvance/i;
+ const lines=new Set();
+ for(const [tag,entry] of Object.entries(facts.facts['us-gaap'])){
+  if(!relevant.test(tag))continue;
+  for(const f of entry.units?.USD||[])if(!f.start&&f.end===r.end&&f.accn===r.accession)lines.add(tag+'='+f.val/1e6);
+ }
+ console.log('SECFACTS',cik,r.end,row.fields.debtCP.state,[...lines].sort().join(' '));
+ const xml=await read(r.url.replace(/\.htm$/,'_htm.xml'));
+ const ctx=new Map();
+ for(const m of xml.matchAll(/<(?:[\w.-]+:)?context\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?context>/g)){
+  if(!m[2].includes('instant>'+r.end+'<'))continue;
+  const dims=Array.from(m[2].matchAll(/explicitMember[^>]*>([\w.:-]+)</g),x=>x[1]);
+  if(dims.length<=1)ctx.set(m[1],dims.join());
+ }
+ const extra=new Set();
+ for(const m of xml.matchAll(/<([\w.-]+):([\w.-]+)\b([^>]*?)>\s*(-?\d+(?:\.\d+)?)\s*<\/\1:\2>/g)){
+  if(!relevant.test(m[2])||!(/unitRef="[^"]*USD[^"]*"/i.test(m[3])))continue;
+  const dim=ctx.get(/contextRef="([^"]+)"/.exec(m[3])?.[1]);
+  if(dim===undefined||dim&&!/Debt|Borrowing|Paper/i.test(m[2]))continue;
+  const value=m[2]+'='+Number(m[4])/1e6;
+  if(dim||!lines.has(value))extra.add(m[1]+':'+value+'@'+(dim||'total'));
+ }
+ console.log('SECXML',cik,ctx.size,[...extra].sort().slice(0,60).join(' '));
+}
+(async()=>{for(const cik of ['0000354950','0000021344','0000018230']){
+ try{await audit(cik)}catch(e){console.error(cik,e.message);process.exitCode=1;if(/403|429/.test(e.message))break}
+}})();
