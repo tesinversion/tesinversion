@@ -24,7 +24,8 @@ async function audit(cik){
  }
  const keys=['revenue','ebit','netIncome','cash','debtCP','debtLP','marketable','inventory','receivables','payables'];
  const missing=keys.filter(k=>f[k]?.state!=='imported'||!Number.isFinite(f[k].value));
- if(missing.includes('debtCP'))console.log('OTHER',cik,Object.entries(facts.facts['us-gaap']).flatMap(([k,v])=>(v.units?.USD||[]).filter(x=>x.accn===r.accession&&x.end===r.end&&!x.start&&[55,190,604,4726,4084.854,19124,1388,2123,844,1523,2831,4030,6661,9296,11296,8495].includes(x.val/1e6)).map(x=>k+'='+x.val/1e6)).join(' '));
+ const expectedCurrent={78003:3154,66740:1670,77476:6861,858877:10161,50863:2499,1283699:5135,100885:1481,310158:2589}[Number(cik)];
+ if(expectedCurrent&&r.end===({858877:'2026-07-25',77476:'2025-12-27',50863:'2025-12-27'}[Number(cik)]||'2025-12-31')&&f.debtCP.value!==expectedCurrent)throw Error('CURRENT_MISMATCH '+cik+' '+f.debtCP.value);
  console.log('COVER',(sub.tickers[0]||cik),r.end,missing.join(',')||'ok');
  for(const [field,tag] of [['debtCP','LiabilitiesCurrent'],['cash','AssetsCurrent']]){
   const totals=facts.facts['us-gaap'][tag]?.units?.USD?.filter(x=>x.accn===r.accession&&x.end===r.end&&!x.start)||[];

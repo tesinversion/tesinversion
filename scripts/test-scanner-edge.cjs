@@ -120,6 +120,9 @@ console.log('Scanner edge: shared engine, auth/allowlist, origin, daily limit, u
   require('../lib/scanner-annual.cjs').debtExtension(leaseData,row)(sample);
   assert.deepEqual([row.fields.debtCP.value,row.fields.debtLP.value],(sample===leaseXml||sample===repeated)?[20,60]:[null,null]);
  }
+ const groupedDebt=balances({AccountsPayableAndAccruedLiabilitiesCurrent:60,LiabilitiesCurrent:100,DebtCurrent:40,LongTermDebt:80,LongTermDebtNoncurrent:60});
+ assert.equal(resolve(groupedDebt).debtCP.value,40);
+ for(const [key,n] of Object.entries({LiabilitiesCurrent:101,FinanceLeaseLiabilityCurrent:5,LongTermDebt:110,CommercialPaper:51}))assert.equal(resolve({...groupedDebt,[key]:balance(n)}).debtCP.value,null,key);
  const loans=balances({LiabilitiesCurrent:21281,AccountsPayableAndAccruedLiabilitiesCurrent:14813,NotesAndLoansPayable:1551,CommercialPaper:1495,OtherShortTermBorrowings:56,AccruedIncomeTaxesCurrent:525,LiabilitiesOfDisposalGroupIncludingDiscontinuedOperation:2570,LongTermDebtAndCapitalLeaseObligations:42119,LongTermDebtAndCapitalLeaseObligationsCurrent:1822,LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities:43941,LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths:1822});
  assert.equal(resolve(loans).debtCP.value,3373);
  const note={...loans,...balances({LongTermDebtMaturitiesRepaymentsOfPrincipalInYearTwo:4817,LongTermDebtMaturitiesRepaymentsOfPrincipalInYearThree:2923})};
