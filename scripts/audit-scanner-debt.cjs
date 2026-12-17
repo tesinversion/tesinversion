@@ -14,6 +14,10 @@ async function audit(cik){
  const evidence=await reviewAmendment(sub,facts,read);
  const row=buildAnnual(sub,facts,evidence).years[0],r=row.report;
  const f=row.fields;
+ if(Number(cik)===1898496&&r.end==='2025-12-31'){
+  console.log('PARTIII',r.accession,evidence?.accession,f.revenue.value,f.cash.value);
+  if(evidence?.accession!=='0001628280-26-027529'||r.amendments.length||!(f.revenue.value>0))throw Error('Part III review failed');
+ }
  const balances=Object.entries(facts.facts['us-gaap']).flatMap(([tag,item])=>
   (item.units?.USD||[]).filter(x=>!x.start&&x.end===r.end&&x.accn===r.accession&&/^(Cash|Restricted|ShortTermInvestments|MarketableSecurities|AssetsCurrent|OtherShortTermInvestments|PrepaidExpenseAndOtherAssetsCurrent|Funds)/.test(tag)).map(x=>tag+'='+x.val/1e6));
  console.log('LIQUID',sub.tickers[0],r.end,r.url,f.cash.value,f.marketable.value,balances.join(' '));
@@ -50,6 +54,6 @@ async function audit(cik){
  }
  console.log('SECXML',cik,ctx.size,[...extra].sort().slice(0,60).join(' '));
 }
-(async()=>{for(const cik of ['0001018724','0001652044','0001318605','0001543151','0001559720','0000354950','0000021344','0000018230']){
+(async()=>{for(const cik of ['0001898496','0001018724','0001652044','0001318605','0001543151','0001559720','0000354950','0000021344','0000018230']){
  try{await audit(cik)}catch(e){console.error(cik,e.message);process.exitCode=1;if(/403|429/.test(e.message))break}
 }})();

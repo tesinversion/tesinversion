@@ -23,6 +23,12 @@ async function req(body={action:'scanner',cik:CIK},headers={},method='POST'){ret
  const amended=structuredClone(sub),am='0000000123-26-000002';
  for(const [key,val] of Object.entries({form:'10-K/A',accessionNumber:am,reportDate:end,filingDate:'2026-04-20',primaryDocument:'am.htm'}))amended.filings.recent[key].push(val);
  const note='Explanatory note. Filed solely to: amend Part III, Items 10, 11, 12, 13 and 14 of the original Form 10-K to include the information required by such items and file new certifications of our principal executive officer and principal financial officer as exhibits to this amendment under Item 15 of Part IV hereof pursuant to Rule 12b-15 under the Securities Exchange Act of 1934, as amended (the Exchange Act). This amendment does not otherwise change or update any of the disclosures set forth in the original Form 10-K.';
+ const alternative='Explanatory note. Filed for the sole purpose of amending Part III of the original Form 10-K to include the information required by Part III (items 10, 11, 12, 13 and 14) of Form 10-K. Item 15 of Part IV has been amended to include contemporaneously dated certifications. This amendment does not contain any financial statements or other financial information, nor does it contain or amend any disclosure with respect to Items 307 and 308. Except as described above, no other changes have been made to the original Form 10-K.';
+ assert.ok(await reviewAmendment(amended,facts,async()=>alternative));
+ for(const change of ['Item 8 amended','restated results','Part II','revised balance sheet','material weakness']){
+  assert.equal(await reviewAmendment(amended,facts,async()=>alternative.replace('Item 15',change+' Item 15')),undefined);
+ }
+ for(const phrase of ['sole purpose','no other changes','does not contain','certifications'])assert.equal(await reviewAmendment(amended,facts,async()=>alternative.replace(phrase,'')),undefined);
  const proof=await reviewAmendment(amended,facts,async()=>note);
  assert.equal(proof?.accession,am);
  assert.deepEqual(buildAnnual(amended,facts,proof).years[0].report.amendments,[]);
