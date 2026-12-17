@@ -26,10 +26,9 @@ async function audit(cik){
  const missing=keys.filter(k=>f[k]?.state!=='imported'||!Number.isFinite(f[k].value));
  const expectedCurrent={78003:3154,66740:1670,77476:6861,858877:10161,50863:2499,1283699:5135,100885:1481,310158:2589}[Number(cik)];
  if(expectedCurrent&&r.end===({858877:'2026-07-25',77476:'2025-12-27',50863:'2025-12-27'}[Number(cik)]||'2025-12-31')&&f.debtCP.value!==expectedCurrent)throw Error('CURRENT_MISMATCH '+cik+' '+f.debtCP.value);
- if([66740,78003,93410,1898496].includes(Number(cik))){
- const xml=await read(r.url.replace(/\.htm$/,'_htm.xml'));
- console.log('XMLINV',cik,[...new Set([...xml.matchAll(/<([\w.-]+:[\w.-]+)\s[^>]*?>\s*(-?\d+)\s*</g)].filter(m=>[698,5235,3967,12454,4,6293,10.342].includes(+m[2]/1e6)).map(m=>m[1]+'='+m[2]/1e6))].join(' '));
- }
+ if(f.marketable.separateLine===false)console.log('NO_LINE',cik);
+ const liquidCases={50863:['2025-12-27',23151],100885:['2025-12-31',250],93410:['2025-12-31',4],66740:['2025-12-31',698]}[Number(cik)];
+ if(liquidCases&&r.end===liquidCases[0]&&(f.marketable.value!==liquidCases[1]||Number(cik)===93410&&f.cash.value!==6293))throw Error('LIQ_FAIL '+cik+' '+f.cash.value+' '+f.marketable.value);
  console.log('COVER',(sub.tickers[0]||cik),r.end,missing.join(',')||'ok');
  for(const [field,tag] of [['debtCP','LiabilitiesCurrent'],['cash','AssetsCurrent']]){
   const totals=facts.facts['us-gaap'][tag]?.units?.USD?.filter(x=>x.accn===r.accession&&x.end===r.end&&!x.start)||[];

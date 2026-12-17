@@ -733,6 +733,50 @@ function resolveTotals(facts,r,fields){
   if(ties(instant('AssetsCurrent'),[combined,fields.inventory,fields.receivables,instant('PrepaidExpenseAndOtherAssetsCurrent')]))
    difference('marketable',combined,fields.cash,'Efectivo e inversiones corrientes menos efectivo, conciliado con el activo corriente');
  }
+ // Only include a security when the other balance lines independently
+ // reconcile. A generic securities disclosure can be a subset.
+ const ar=instant('AccountsReceivableNetCurrent'),stock=instant('InventoryNet');
+ const misc=instant('OtherAssetsCurrent'),advances=instant('PrepaidExpenseCurrent');
+ const loans=instant('NotesAndLoansReceivableNetCurrent');
+ const afs=instant('AvailableForSaleSecuritiesDebtSecuritiesCurrent'),htm=instant('HeldToMaturitySecuritiesCurrent');
+ const restricted=instant('RestrictedCashCurrent'),locked=instant('RestrictedCashNoncurrent');
+ const combinedCash=instant('CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents');
+ const splitAssets=items=>ties(assets,[fields.cash,...items]);
+ const absent=list=>list.every(clean);
+ if(clean(fields.marketable)&&absent([funds,inv,other,securities,sale,instant('TimeDepositsAtCarryingValue'),instant('DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent')])){
+  if(valid(afs)&&clean(htm)&&(clean(generic)||valid(generic)&&generic.value<=afs.value)&&
+     splitAssets([ar,stock,misc,afs])){
+   fields.marketable={...afs,reconciliation:'Los títulos corrientes disponibles para la venta completan el activo corriente. No se suman desgloses adicionales.'};
+  }else if(valid(htm)&&absent([afs,generic,stock])&&splitAssets([ar,instant('MaterialsSuppliesAndOther'),misc,htm])){
+   fields.marketable={...htm,reconciliation:'Inversiones corrientes mantenidas hasta el vencimiento conciliadas con el balance.'};
+  }
+ }
+ const deposits=instant('TimeDepositsAtCarryingValue');
+ const debtAFS=instant('DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent');
+ const heldSale=instant('AssetsOfDisposalGroupIncludingDiscontinuedOperationCurrent');
+ if(clean(fields.cash)&&valid(combinedCash)&&valid(restricted)&&valid(locked)&&valid(deposits)&&
+    valid(fields.marketable)&&fields.marketable.value===0&&absent([inv,other,generic,afs,htm,debtAFS,funds])&&
+    ties(instant('RestrictedInvestmentsCurrent'),[restricted,locked])){
+  const liquid=Math.round((combinedCash.value-restricted.value-locked.value)*1e6)/1e6;
+  if(liquid>=0&&ties(assets,[{...combinedCash,value:liquid},deposits,instant('AccountsNotesAndLoansReceivableNetCurrent'),stock,advances])){
+   fields.cash={...combinedCash,value:liquid,original:liquid,method:'difference',tag:combinedCash.tag+' − '+restricted.tag+' − '+locked.tag,
+    reconciliation:'Efectivo total menos efectivo restringido corriente y no corriente. El balance cuadra con los depósitos separados.'};
+   fields.marketable={...deposits,reconciliation:'Depósitos a plazo separados del efectivo en el activo corriente. Valores negociables declarados en cero.'};
+  }
+ }
+ if(clean(fields.marketable)&&absent([inv,other,funds,securities,generic,afs,htm,deposits])&&valid(debtAFS)&&
+    clean(fields.cash)&&absent([restricted,locked])&&ties(assets,[combinedCash,debtAFS,ar,stock,advances,heldSale,misc])){
+  fields.marketable={...debtAFS,reconciliation:'Títulos disponibles para la venta clasificados como corrientes. El efectivo combinado solo se usa para comprobar el balance.'};
+ }
+ // Record no separate line only when the entire balance is explained.
+ // Do not convert a missing investment into an imported numeric zero.
+ if(clean(fields.marketable)&&absent([inv,other,funds,securities,generic,afs,htm,deposits,debtAFS,sale,heldSale])&&
+   [[ar,stock,misc],[ar,loans,stock,prepaid],[ar,loans,stock,advances,misc],
+    [instant('ReceivablesNetCurrent'),instant('EnergyRelatedInventory'),instant('InventoryPartsAndComponentsNetOfReserves'),misc],
+    [restricted,ar,advances,instant('LossContingencyReceivableCurrent'),instant('IncomeTaxesReceivable'),misc]
+   ].some(splitAssets)){
+  fields.marketable={...review('El balance cuadra sin una línea separada de inversiones corrientes.'),separateLine:false,source:r.url,accession:r.accession};
+ }
  // Separate financial debt from leases. Never infer a missing borrowing as zero.
  const totalDebt=instant('LongTermDebt'),maturity=instant('LongTermDebtCurrent'),noncurrent=instant('LongTermDebtNoncurrent');
  if(clean(fields.debtLP)&&clean(noncurrent)&&clean(instant('LongTermDebtAndCapitalLeaseObligations')))

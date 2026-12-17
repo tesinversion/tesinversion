@@ -123,6 +123,16 @@ console.log('Scanner edge: shared engine, auth/allowlist, origin, daily limit, u
  const groupedDebt=balances({AccountsPayableAndAccruedLiabilitiesCurrent:60,LiabilitiesCurrent:100,DebtCurrent:40,LongTermDebt:80,LongTermDebtNoncurrent:60});
  assert.equal(resolve(groupedDebt).debtCP.value,40);
  for(const [key,n] of Object.entries({LiabilitiesCurrent:101,FinanceLeaseLiabilityCurrent:5,LongTermDebt:110,CommercialPaper:51}))assert.equal(resolve({...groupedDebt,[key]:balance(n)}).debtCP.value,null,key);
+ const listed=balances({AssetsCurrent:100,CashAndCashEquivalentsAtCarryingValue:10,AccountsReceivableNetCurrent:20,InventoryNet:30,OtherAssetsCurrent:15,AvailableForSaleSecuritiesDebtSecuritiesCurrent:25,MarketableSecurities:4});
+ assert.equal(resolve(listed).marketable.value,25);
+ for(const [key,n] of Object.entries({AssetsCurrent:101,MarketableSecurities:26,HeldToMaturitySecuritiesCurrent:2}))assert.equal(resolve({...listed,[key]:balance(n)}).marketable.value,null,key);
+ const unlisted=balances({AssetsCurrent:75,CashAndCashEquivalentsAtCarryingValue:10,AccountsReceivableNetCurrent:20,InventoryNet:30,OtherAssetsCurrent:15});
+ assert.equal(resolve(unlisted).marketable.separateLine,false);
+ assert.equal(resolve(unlisted).marketable.value,null);
+ const bank=balances({AssetsCurrent:100,CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents:30,RestrictedCashCurrent:5,RestrictedCashNoncurrent:3,RestrictedInvestmentsCurrent:8,TimeDepositsAtCarryingValue:3,MarketableSecuritiesCurrent:0,AccountsNotesAndLoansReceivableNetCurrent:35,InventoryNet:30,PrepaidExpenseCurrent:10});
+ assert.equal(resolve(bank).cash.value,22);
+ assert.equal(resolve(bank).marketable.value,3);
+ assert.equal(resolve({...bank,RestrictedCashCurrent:balance(6)}).cash.value,null);
  const loans=balances({LiabilitiesCurrent:21281,AccountsPayableAndAccruedLiabilitiesCurrent:14813,NotesAndLoansPayable:1551,CommercialPaper:1495,OtherShortTermBorrowings:56,AccruedIncomeTaxesCurrent:525,LiabilitiesOfDisposalGroupIncludingDiscontinuedOperation:2570,LongTermDebtAndCapitalLeaseObligations:42119,LongTermDebtAndCapitalLeaseObligationsCurrent:1822,LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities:43941,LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths:1822});
  assert.equal(resolve(loans).debtCP.value,3373);
  const note={...loans,...balances({LongTermDebtMaturitiesRepaymentsOfPrincipalInYearTwo:4817,LongTermDebtMaturitiesRepaymentsOfPrincipalInYearThree:2923})};
