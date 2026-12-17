@@ -27,13 +27,36 @@ reserveMode='daily_limit';assert.equal((await req()).status,429);assert.ok(!call
 reserveMode='ok';calls=[];const r=await req();assert.equal(r.status,200);assert.deepEqual((await r.json()).data,expected);assert.equal(calls.filter(x=>x.includes('sec_reserve')).length,2);assert.equal(calls.filter(x=>x.includes('/submissions/')||x.includes('/companyfacts/')).length,2);
 calls=[];const cached=await req();assert.equal(cached.status,200);assert.equal(calls.filter(x=>x.includes('sec_reserve')).length,0);assert.ok(calls.includes('/auth/v1/user'));assert.ok(calls.includes('/rest/v1/account_consent_preview'));
 // Actual SEC backup remains behind verified-account authorization and avoids upstream requests.
-const backup=JSON.parse(fs.readFileSync('supabase/functions/scanner-preview/verified-backup.json','utf8'));assert.equal(Object.keys(backup.profiles).length,8);const cmg={action:'scanner',cik:'0001058090'};authMode='denied';assert.equal((await req(cmg)).status,403);authMode='ok';reserveMode='daily_limit';calls=[];const backed=await req(cmg);assert.equal(backed.status,200);const saved=(await backed.json()).data;assert.equal(saved.dataOrigin,'verified-backup');assert.equal(saved.years[0].fields.debtCP.value,0);assert.equal(saved.years[0].fields.revenue.value,11925.601);assert.equal(calls.filter(x=>x.includes('sec_reserve')).length,0);assert.equal((await req({action:'scanner',cik:'0000000999'})).status,429);
+const backup=JSON.parse(fs.readFileSync('supabase/functions/scanner-preview/verified-backup.json','utf8'));assert.equal(Object.keys(backup.profiles).length,8);const cmg={action:'scanner',cik:'0001058090'};authMode='denied';assert.equal((await req(cmg)).status,403);authMode='ok';reserveMode='daily_limit';calls=[];const realNow=Date.now,captured=Date.parse(backup.profiles[cmg.cik].capturedAt);
+try{
+ Date.now=()=>captured+60000;
+ const backed=await req(cmg);assert.equal(backed.status,200);const saved=(await backed.json()).data;assert.equal(saved.dataOrigin,'verified-backup');assert.equal(saved.years[0].fields.debtCP.value,0);assert.equal(saved.years[0].fields.revenue.value,11925.601);assert.equal(calls.filter(x=>x.includes('sec_reserve')).length,0);Date.now=()=>captured+25*3600000;
+ calls=[];
+ const expired=await req(cmg);
+ assert.equal(expired.status,200);
+ assert.equal((await expired.json()).data.dataOrigin,'verified-backup');
+ assert.equal(calls.filter(x=>x.includes('sec_reserve')).length,1);
+}finally{Date.now=realNow}
+assert.equal((await req({action:'scanner',cik:'0000000999'})).status,429);
 console.log('Scanner edge: shared engine, auth/allowlist, origin, daily limit, upstream reservations, cache, and source parity passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
 
 {
  const balance=n=>rows(fact(n,{start:undefined}));
  const resolve=(overrides)=>buildAnnual(sub,{cik:CIK,facts:{'us-gaap':{Revenues:rows(fact(100)),GrossProfit:rows(fact(40)),AccountsReceivableGrossCurrent:balance(20),AllowanceForDoubtfulAccountsReceivableCurrent:balance(2),...overrides}}}).years[0].fields;
+ const amt=n=>rows(fact(n));
+ const debt={LongTermDebt:balance(100),LongTermDebtNoncurrent:balance(80),ShortTermBorrowings:balance(7),DebtCurrent:balance(27)};
+ assert.equal(resolve(debt).debtCP.value,27);
+ assert.equal(resolve({...debt,DebtCurrent:balance(28)}).debtCP.value,null);
+ assert.equal(resolve({...debt,CommercialPaper:balance(8)}).debtCP.value,null);
+ assert.equal(resolve({LongTermDebt:balance(100),LongTermDebtCurrent:balance(20)}).debtLP.value,80);
+ assert.equal(resolve({LongTermDebt:balance(10),LongTermDebtCurrent:balance(20)}).debtLP.value,null);
+ const group={StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest:balance(40),MinorityInterest:balance(2),ProfitLoss:amt(9),NetIncomeLossAttributableToNoncontrollingInterest:amt(-1)};
+ assert.equal(resolve(group).equity.value,38);
+ assert.equal(resolve(group).netIncome.value,10);
+ assert.equal(resolve({...group,MinorityInterest:undefined}).equity.value,null);
+ assert.equal(resolve({...group,NetIncomeLoss:amt(8)}).netIncome.value,8);
+ assert.equal(resolve({...group,NetIncomeLossAttributableToNoncontrollingInterest:rows(fact(1,{start:'2025-01-02'}))}).netIncome.value,null);
  const clean=resolve({});
  assert.equal(clean.cost.value,60);assert.equal(clean.receivables.value,18);
  assert.equal(clean.receivables.source,clean.revenue.source);
@@ -46,7 +69,7 @@ console.log('Scanner edge: shared engine, auth/allowlist, origin, daily limit, u
  assert.equal(resolve({GrossProfit:rows(fact(40,{start:'2025-01-02'}))}).cost.value,null);
  assert.equal(resolve({GrossProfit:undefined,CostOfRevenue:rows(fact(110))}).grossProfit.value,-10);
  const cap=(all,ppe,intangible)=>resolve({PaymentsToAcquireProductiveAssets:all,PaymentsToAcquirePropertyPlantAndEquipment:ppe,PaymentsToAcquireIntangibleAssets:intangible}).capexTotal;
- const amt=n=>rows(fact(n));
+ 
  assert.equal(cap(amt(6042)).value,6042);
  assert.equal(cap(undefined,amt(6435)).value,null);
  assert.equal(cap(amt(10),amt(8),amt(2)).value,10);

@@ -684,6 +684,22 @@ function resolveTotals(facts,r,fields){
   if(ties(instant('AssetsCurrent'),[combined,fields.inventory,fields.receivables,instant('PrepaidExpenseAndOtherAssetsCurrent')]))
    difference('marketable',combined,fields.cash,'Efectivo e inversiones corrientes menos efectivo, conciliado con el activo corriente');
  }
+ // Separate financial debt from leases. Never infer a missing borrowing as zero.
+ const totalDebt=instant('LongTermDebt'),maturity=instant('LongTermDebtCurrent'),noncurrent=instant('LongTermDebtNoncurrent');
+ if(clean(fields.debtLP)&&clean(noncurrent)&&clean(instant('LongTermDebtAndCapitalLeaseObligations')))
+  difference('debtLP',totalDebt,maturity,'Deuda a largo plazo menos vencimientos corrientes');
+ if(clean(fields.debtCP)&&clean(maturity)&&valid(totalDebt)&&valid(noncurrent)&&totalDebt.value>=noncurrent.value){
+  const d=instant('DebtCurrent'),short=instant('ShortTermBorrowings'),paper=instant('CommercialPaper');
+  if(valid(d)&&valid(short)&&(clean(paper)||valid(paper)&&paper.value<=short.value)&&
+     clean(instant('LongTermDebtAndCapitalLeaseObligationsCurrent'))&&
+     Math.abs(d.value-short.value-(totalDebt.value-noncurrent.value))<1e-8)
+   fields.debtCP={...d,reconciliation:'Deuda corriente conciliada con préstamos a corto plazo más deuda a largo plazo menos su parte no corriente.'};
+ }
+ const signed=(tag,kind)=>selectField(facts,r,{tags:[tag],kind});
+ difference('equity',signed('StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest','instant'),
+  signed('MinorityInterest','instant'),'Patrimonio consolidado menos participación no controladora',true);
+ difference('netIncome',signed('ProfitLoss','duration'),signed('NetIncomeLossAttributableToNoncontrollingInterest','duration'),
+  'Resultado consolidado menos resultado atribuible a participaciones no controladoras',true);
  if(clean(fields.debtCP)){
   const d=instant('DebtCurrent'),m=instant('LongTermDebtCurrent'),paper=instant('CommercialPaper'),short=instant('ShortTermBorrowings');
   const zero=x=>valid(x)?x.value===0:clean(x);
