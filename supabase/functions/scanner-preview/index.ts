@@ -739,12 +739,15 @@ function resolveTotals(facts,r,fields){
    fields.debtCP={...notes,value,original:value,tag:notes.tag+' + '+principal.tag,
     reconciliation:'Préstamos conciliados con papel comercial y otros préstamos. Los vencimientos coinciden con el principal y el pasivo corriente cuadra.'};
   }
+  // Principal at face value can differ from carrying value. Require both schedules to tie independently.
+  const principalSchedule=[principal,...['InYearTwo','InYearThree','InYearFour','InYearFive','AfterYearFive'].map(s=>instant('LongTermDebtMaturitiesRepaymentsOfPrincipal'+s))];
+  const separateBasis=ties(totalDebt,principalSchedule)&&ties(instant('DebtAndCapitalLeaseObligations'),[cp,lp]);
   if(clean(fields.debtCP)&&valid(borrowing)&&agrees(notes,borrowing.value)&&agrees(otherLoans,0)&&
      (clean(fullDeferred)||valid(fullDeferred)&&(clean(contract)||valid(contract)&&contract.value<=fullDeferred.value))&&valid(cp)&&valid(lp)&&valid(fc)&&valid(fl)&&
      cp.value>=fc.value&&lp.value>=fl.value&&ties(instant('FinanceLeaseLiability'),[fc,fl])&&
      (clean(paper)||valid(paper)&&paper.value<=borrowing.value)&&agrees(maturity,cp.value-fc.value)&&
      agrees(noncurrent,lp.value-fl.value)&&agrees(broad,borrowing.value+cp.value-fc.value)&&
-     agrees(totalDebt,cp.value+lp.value-fc.value-fl.value)&&
+     (agrees(totalDebt,cp.value+lp.value-fc.value-fl.value)||separateBasis)&&
      [clean(fullDeferred)?contract:fullDeferred].some(def=>ties(liabilities,[fields.payables,def,taxes,leases,borrowing,cp,wages,salesTax,other]))){
    const value=Math.round((borrowing.value+cp.value-fc.value)*1e6)/1e6;
    fields.debtCP={...borrowing,value,original:value,tag:borrowing.tag+' + '+cp.tag+' − '+fc.tag,

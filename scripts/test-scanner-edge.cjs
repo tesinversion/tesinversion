@@ -57,6 +57,10 @@ console.log('Scanner edge: shared engine, auth/allowlist, origin, daily limit, u
  assert.equal(resolve(retail).debtCP.state,"imported");
  assert.equal(resolve(retail).debtCP.value,9143);
  assert.equal(resolve({...retail,OtherShortTermBorrowings:balance(10)}).debtCP.value,null);
+ const schedule={...retail,...balances({LongTermDebt:49397,DebtAndCapitalLeaseObligations:51308,LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths:4684,LongTermDebtMaturitiesRepaymentsOfPrincipalInYearTwo:3625,LongTermDebtMaturitiesRepaymentsOfPrincipalInYearThree:3115,LongTermDebtMaturitiesRepaymentsOfPrincipalInYearFour:3852,LongTermDebtMaturitiesRepaymentsOfPrincipalInYearFive:2072,LongTermDebtMaturitiesRepaymentsOfPrincipalAfterYearFive:32049})};
+ assert.equal(resolve(schedule).debtCP.value,9143);
+ assert.equal(resolve({...schedule,LongTermDebt:balance(49398)}).debtCP.value,null);
+ assert.equal(resolve({...schedule,DebtAndCapitalLeaseObligations:balance(51307)}).debtCP.value,null);
  const divisions=balances({LiabilitiesCurrent:36558,ShortTermBorrowings:5514,AccountsPayableCurrent:8968,AccruedLiabilitiesCurrent:5587,EmployeeRelatedLiabilitiesCurrent:2554,ContractWithCustomerLiabilityCurrent:3314,DividendsPayableCurrent:703,OtherLiabilitiesCurrent:2798,LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths:7120});
  assert.equal(resolve(divisions).debtCP.value,12634);
  assert.equal(resolve({...divisions,LiabilitiesCurrent:balance(36559)}).debtCP.value,null);

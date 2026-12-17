@@ -19,6 +19,7 @@ async function audit(cik){
   for(const f of entry.units?.USD||[])if((relevant.test(tag)||[2575,2570,7120].includes(f.val/1e6))&&!f.start&&f.end===r.end&&f.accn===r.accession)lines.add(tag+'='+f.val/1e6);
  }
  console.log('SECFACTS',cik,r.end,row.fields.debtCP.state,row.fields.debtCP.tag,row.fields.debtCP.value,row.fields.debtLP.value,[...lines].sort().join(' '));
+ if(row.fields.debtCP.state!=='imported')throw Error('Unresolved consolidated current debt');
  const xml=await read(r.url.replace(/\.htm$/,'_htm.xml'));
  const ctx=new Map();
  for(const m of xml.matchAll(/<(?:[\w.-]+:)?context\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?context>/g)){
