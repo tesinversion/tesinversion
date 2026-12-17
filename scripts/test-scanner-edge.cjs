@@ -133,6 +133,17 @@ console.log('Scanner edge: shared engine, auth/allowlist, origin, daily limit, u
  assert.equal(resolve(bank).cash.value,22);
  assert.equal(resolve(bank).marketable.value,3);
  assert.equal(resolve({...bank,RestrictedCashCurrent:balance(6)}).cash.value,null);
+ const commodity=balances({AssetsCurrent:100,CashAndCashEquivalentsAtCarryingValue:10,AccountsReceivableNetCurrent:20,NotesAndLoansReceivableNetCurrent:10,ReceivablesNetCurrent:30,EnergyRelatedInventory:35,InventoryPartsAndComponentsNetOfReserves:5,OtherAssetsCurrent:20});
+ assert.equal(resolve(commodity).inventory.value,40);
+ for(const [key,n] of Object.entries({AssetsCurrent:101,NotesAndLoansReceivableNetCurrent:11,MaterialsSuppliesAndOther:5}))assert.equal(resolve({...commodity,[key]:balance(n)}).inventory.value,null,key);
+ const service=balances({AccountsReceivableGrossCurrent:undefined,TradeReceivablesHeldForSaleAmount:40,OtherReceivablesNetCurrent:50,PrepaidExpenseCurrent:10,OtherAssetsCurrent:100});
+ assert.equal(resolve(service).receivables.value,40);
+ assert.equal(resolve({...service,OtherAssetsCurrent:balance(101)}).receivables.value,null);
+ for(const tag of ['AccountsNotesAndLoansReceivableNetCurrent','ReceivablesNetCurrent','AccountsAndOtherReceivablesNetCurrent']){
+  const result=resolve({...service,[tag]:balance(90)});
+  assert.equal(result.receivables.value,null);
+  assert.equal(result.receivablesBroad.value,90);
+ }
  const loans=balances({LiabilitiesCurrent:21281,AccountsPayableAndAccruedLiabilitiesCurrent:14813,NotesAndLoansPayable:1551,CommercialPaper:1495,OtherShortTermBorrowings:56,AccruedIncomeTaxesCurrent:525,LiabilitiesOfDisposalGroupIncludingDiscontinuedOperation:2570,LongTermDebtAndCapitalLeaseObligations:42119,LongTermDebtAndCapitalLeaseObligationsCurrent:1822,LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities:43941,LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths:1822});
  assert.equal(resolve(loans).debtCP.value,3373);
  const note={...loans,...balances({LongTermDebtMaturitiesRepaymentsOfPrincipalInYearTwo:4817,LongTermDebtMaturitiesRepaymentsOfPrincipalInYearThree:2923})};

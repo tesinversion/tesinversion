@@ -29,12 +29,12 @@ async function audit(cik){
  if(f.marketable.separateLine===false)console.log('NO_LINE',cik);
  const liquidCases={50863:['2025-12-27',23151],100885:['2025-12-31',250],93410:['2025-12-31',4],66740:['2025-12-31',698]}[Number(cik)];
  if(liquidCases&&r.end===liquidCases[0]&&(f.marketable.value!==liquidCases[1]||Number(cik)===93410&&f.cash.value!==6293))throw Error('LIQ_FAIL '+cik+' '+f.cash.value+' '+f.marketable.value);
- if(missing.includes('receivables')||missing.includes('inventory')){
- console.log('WORK',cik,f.receivablesBroad?.value,Object.entries(facts.facts['us-gaap']).flatMap(([k,v])=>(v.units?.USD||[]).filter(x=>x.accn===r.accession&&x.end===r.end&&!x.start&&(/Receivable|Inventory|MaterialsSupplies|OtherAssetsCurrent/.test(k)||[1265,2031.476,3959,2466].includes(x.val/1e6))).map(x=>k+'='+x.val/1e6)).join(' '));
- if(missing.includes('receivables')&&!r.amendments.length){
- const xml=await read(r.url.replace(/\.htm$/,'_htm.xml'));
- console.log('WCXML',cik,[...new Set([...xml.matchAll(/<([\w.-]+:[\w.-]+)\s[^>]*?>\s*(-?\d+)\s*</g)].filter(m=>[1265,2031.476,3959,2466].includes(+m[2]/1e6)).map(m=>m[1]+'='+m[2]/1e6))].join(' '));
- }}
+ const wcCases={909832:['2026-08-30',19324,null,3959],27419:['2026-01-31',12304,null,1265],63908:['2025-12-31',61,null,2466],34088:['2025-12-31',26302,35744,44562],100885:['2025-12-31',787,1860,null],1065280:['2025-12-31',null,2031.476,null]}[Number(cik)];
+ if(wcCases&&r.end===wcCases[0]){
+  const actual=[f.inventory.value,f.receivables.value,f.receivablesBroad.value];
+  console.log('WC_CHECK',cik,actual.join('/'));
+  if(actual.some((n,i)=>n!==wcCases[i+1]))throw Error('Working capital classification mismatch');
+ }
  console.log('COVER',(sub.tickers[0]||cik),r.end,missing.join(',')||'ok');
  for(const [field,tag] of [['debtCP','LiabilitiesCurrent'],['cash','AssetsCurrent']]){
   const totals=facts.facts['us-gaap'][tag]?.units?.USD?.filter(x=>x.accn===r.accession&&x.end===r.end&&!x.start)||[];
