@@ -24,7 +24,7 @@ async function audit(cik){
  }
  const keys=['revenue','ebit','netIncome','cash','debtCP','debtLP','marketable','inventory','receivables','payables'];
  const missing=keys.filter(k=>f[k]?.state!=='imported'||!Number.isFinite(f[k].value));
- if(missing.includes('debtCP'))console.log('GAPS',cik,r.amendments.length,Object.entries(facts.facts['us-gaap']).flatMap(([k,v])=>(v.units?.USD||[]).filter(x=>x.accn===r.accession&&x.end===r.end&&!x.start&&/^(DebtCurrent|LongTermDebt|ShortTermBorrow|NotesAndLoans|CommercialPaper|OtherShortTerm|FinanceLeaseLiability|.*LiabilitiesCurrent|.*PayableCurrent|DeferredRevenueCurrent|ContractWithCustomerLiabilityCurrent|IncomeTaxesPayable|OperatingLeaseLiabilityCurrent)/.test(k)&&!/Payments|FairValue|Year|Interest|Undiscounted/.test(k)).map(x=>k+'='+x.val/1e6)).join(' '));
+ if(missing.includes('debtCP'))console.log('OTHER',cik,Object.entries(facts.facts['us-gaap']).flatMap(([k,v])=>(v.units?.USD||[]).filter(x=>x.accn===r.accession&&x.end===r.end&&!x.start&&[55,190,604,4726,4084.854,19124,1388,2123,844,1523,2831,4030,6661,9296,11296,8495].includes(x.val/1e6)).map(x=>k+'='+x.val/1e6)).join(' '));
  console.log('COVER',(sub.tickers[0]||cik),r.end,missing.join(',')||'ok');
  for(const [field,tag] of [['debtCP','LiabilitiesCurrent'],['cash','AssetsCurrent']]){
   const totals=facts.facts['us-gaap'][tag]?.units?.USD?.filter(x=>x.accn===r.accession&&x.end===r.end&&!x.start)||[];
