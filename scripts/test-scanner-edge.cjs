@@ -114,10 +114,11 @@ console.log('Scanner edge: shared engine, auth/allowlist, origin, daily limit, u
  for(const key of ['FundsHeldForClients','LiabilitiesCurrent','ContractWithCustomerLiability','ShortTermBorrowings'])assert.equal(resolve({...platform,[key]:balance(1)}).debtCP.value,null,key);
  const leaseData={cik:CIK,facts:{'us-gaap':balances({DebtCurrent:20,LongTermDebt:60,FinanceLeaseLiabilityCurrent:2,FinanceLeaseLiabilityNoncurrent:3,FinanceLeaseLiability:5,AccountsPayableCurrent:8,ContractWithCustomerLiabilityCurrent:10,LiabilitiesCurrent:50})}};
  const leaseXml='<xbrl xmlns:iso4217="http://www.xbrl.org/2003/iso4217" xmlns:issuer="https://example.com"><unit id="u"><measure>iso4217:USD</measure></unit><context id="x"><entity><identifier>123</identifier></entity><period><instant>2025-12-31</instant></period></context>'+Object.entries({LongTermDebtAndFinanceLeasesCurrent:22,LongTermDebtAndFinanceLeasesNoncurrent:63,AccruedAndOtherCurrentLiabilities:10}).map(([tag,n])=>'<issuer:'+tag+' contextRef="x" unitRef="u">'+n*1e6+'</issuer:'+tag+'>').join('')+'</xbrl>';
- for(const sample of [leaseXml,leaseXml.replace('22000000','23000000'),leaseXml.replace('63000000','64000000'),leaseXml.replace('123','124'),leaseXml.replace('USD','EUR')]){
+ const repeated=leaseXml.replace('</xbrl>','<issuer:LongTermDebtAndFinanceLeasesCurrent contextRef="x" unitRef="u">22000000</issuer:LongTermDebtAndFinanceLeasesCurrent></xbrl>');
+ for(const sample of [repeated,repeated.replace('22000000','21000000'),leaseXml,leaseXml.replace('22000000','23000000'),leaseXml.replace('63000000','64000000'),leaseXml.replace('123','124'),leaseXml.replace('USD','EUR')]){
   const row=buildAnnual(sub,leaseData).years[0];
   require('../lib/scanner-annual.cjs').debtExtension(leaseData,row)(sample);
-  assert.deepEqual([row.fields.debtCP.value,row.fields.debtLP.value],sample===leaseXml?[20,60]:[null,null]);
+  assert.deepEqual([row.fields.debtCP.value,row.fields.debtLP.value],(sample===leaseXml||sample===repeated)?[20,60]:[null,null]);
  }
  const loans=balances({LiabilitiesCurrent:21281,AccountsPayableAndAccruedLiabilitiesCurrent:14813,NotesAndLoansPayable:1551,CommercialPaper:1495,OtherShortTermBorrowings:56,AccruedIncomeTaxesCurrent:525,LiabilitiesOfDisposalGroupIncludingDiscontinuedOperation:2570,LongTermDebtAndCapitalLeaseObligations:42119,LongTermDebtAndCapitalLeaseObligationsCurrent:1822,LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities:43941,LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths:1822});
  assert.equal(resolve(loans).debtCP.value,3373);

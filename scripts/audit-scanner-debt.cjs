@@ -16,9 +16,9 @@ async function audit(cik){
  const f=row.fields;
  const update=debtExtension(facts,row);
  if(update){
- const xml=await read(r.url.replace(/\.htm$/,'_htm.xml'));
- console.log('CTX',xml.match(/<[^>]*context id="c-4"[\s\S]*?<\/(?:xbrli:)?context>/)?.[0]?.slice(0,500),xml.match(/<[^>]*unit id="usd"[\s\S]*?<\/(?:xbrli:)?unit>/)?.[0]?.slice(0,230),xml.match(/xmlns:tsla="[^"]+"/)?.[0],xml.slice(0,155),/<!DOCTYPE|<!ENTITY/i.test(xml));
- update(xml);
+  const xml=await read(r.url.replace(/\.htm$/,'_htm.xml'));
+  update(xml);
+  if(f.debtCP.value===null)console.log('UNRESOLVED',xml.match(/<tsla:(?:LongTermDebtAndFinanceLeasesCurrent|LongTermDebtAndFinanceLeasesNoncurrent|AccruedAndOtherCurrentLiabilities)[^>]*contextRef="c-4"[^>]*>\d+</g),r.end,r.cik);
  }
  const check={1652044:[1996,46547],1318605:[1569,6584],1543151:[0,10521],1559720:[1999,0]}[Number(cik)];
  if(check&&r.end==='2025-12-31'&&(f.debtCP.value!==check[0]||f.debtLP.value!==check[1]))throw Error('DEBT_FAIL '+[cik,f.debtCP.value,f.debtLP.value,!!update]);
