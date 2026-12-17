@@ -53,6 +53,17 @@ console.log('Scanner edge: shared engine, auth/allowlist, origin, daily limit, u
  assert.equal(resolve(mixedDebt).debtCP.value,9143);
  assert.equal(resolve(mixedDebt).debtLP.value,43666);
  for(const bad of [{FinanceLeaseLiability:balance(2962)},{LiabilitiesCurrent:balance(32423)},{FinanceLeaseLiabilityCurrent:undefined},{CommercialPaper:balance(4500)}])assert.equal(resolve({...mixedDebt,...bad}).debtCP.value,null);
+ const retail={...mixedDebt,ShortTermBorrowings:undefined,CommercialPaper:balance(4464),DeferredRevenueCurrent:balance(2575),ContractWithCustomerLiabilityCurrent:balance(1500)};
+ assert.equal(resolve(retail).debtCP.state,"imported");
+ assert.equal(resolve(retail).debtCP.value,9143);
+ assert.equal(resolve({...retail,OtherShortTermBorrowings:balance(10)}).debtCP.value,null);
+ const divisions=balances({LiabilitiesCurrent:36558,ShortTermBorrowings:5514,AccountsPayableCurrent:8968,AccruedLiabilitiesCurrent:5587,EmployeeRelatedLiabilitiesCurrent:2554,ContractWithCustomerLiabilityCurrent:3314,DividendsPayableCurrent:703,OtherLiabilitiesCurrent:2798,LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths:7120});
+ assert.equal(resolve(divisions).debtCP.value,12634);
+ assert.equal(resolve({...divisions,LiabilitiesCurrent:balance(36559)}).debtCP.value,null);
+ const loans=balances({LiabilitiesCurrent:21281,AccountsPayableAndAccruedLiabilitiesCurrent:14813,NotesAndLoansPayable:1551,CommercialPaper:1495,OtherShortTermBorrowings:56,AccruedIncomeTaxesCurrent:525,LiabilitiesOfDisposalGroupIncludingDiscontinuedOperation:2570,LongTermDebtAndCapitalLeaseObligations:42119,LongTermDebtAndCapitalLeaseObligationsCurrent:1822,LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities:43941,LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths:1822});
+ assert.equal(resolve(loans).debtCP.value,3373);
+ assert.equal(resolve({...loans,CommercialPaper:balance(1494)}).debtCP.value,null);
+ assert.equal(resolve({...loans,FinanceLeaseLiabilityCurrent:balance(4)}).debtCP.value,null);
  const debt={LongTermDebt:balance(100),LongTermDebtNoncurrent:balance(80),ShortTermBorrowings:balance(7),DebtCurrent:balance(27)};
  assert.equal(resolve(debt).debtCP.value,27);
  assert.equal(resolve({...debt,DebtCurrent:balance(28)}).debtCP.value,null);
