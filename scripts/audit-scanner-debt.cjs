@@ -17,6 +17,7 @@ async function audit(cik){
  console.log('DEBT_CHECK',sub.tickers[0],r.end,f.debtCP.value,f.debtLP.value);
  if(Number(cik)===21344&&r.end==='2025-12-31'&&(f.debtCP.value!==3373||f.marketable.value!==5536))throw Error('Debt or investment duplication');
  if(Number(cik)===1898496&&r.end==='2025-12-31'){
+  console.log('LAYOUT',Object.entries(facts.facts['us-gaap']).flatMap(([k,v])=>(v.units?.USD||[]).filter(x=>x.accn===r.accession&&x.end===r.end&&!x.start&&[114231,89854,13772,696474,205324,188338,1307993,1967362].includes(x.val/1000)).map(x=>k+'='+x.val/1000)).join(' '),f.debtCP.tag);
   console.log('PARTIII',r.accession,evidence?.accession,f.revenue.value,f.cash.value);
   if(evidence?.accession!=='0001628280-26-027529'||r.amendments.length||!(f.revenue.value>0))throw Error('Part III review failed');
  }
