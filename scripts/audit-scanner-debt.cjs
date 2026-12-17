@@ -13,7 +13,8 @@ async function audit(cik){
  const facts=JSON.parse(await read('https://data.sec.gov/api/xbrl/companyfacts/CIK'+cik+'.json'));
  const evidence=await reviewAmendment(sub,facts,async url=>{
   const html=await read(url);
-  console.log('Numeric tags',html.match(/<ix:nonfraction[^>]*>/ig)?.slice(0,4));
+  const words=html.slice(0,500000).replace(/<[^>]*>/g,' ').replace(/&(?:#\d+|#x[\da-f]+|nbsp|middot|bull);/gi,' ').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  console.log('scope-check',html.length,html.match(/restatement of|restate (?:our|the) (?:consolidated )?financial statements/i)?.[0],words.indexOf('explanatory note'),words.split('filed solely to ').length,words.split('filed solely to ')[1]?.slice(0,830));
   return html;
  });
  const row=buildAnnual(sub,facts,evidence).years[0],r=row.report;
