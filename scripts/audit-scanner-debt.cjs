@@ -12,13 +12,13 @@ async function audit(cik){
  const sub=JSON.parse(await read('https://data.sec.gov/submissions/CIK'+cik+'.json'));
  const facts=JSON.parse(await read('https://data.sec.gov/api/xbrl/companyfacts/CIK'+cik+'.json'));
  const row=buildAnnual(sub,facts).years[0],r=row.report;
- const relevant=/Debt|Borrowing|Paper|Payable|Accrued|LeaseLiabilit|LiabilitiesCurrent|EmployeeRelated|ContractWithCustomerLiability|SalesTax|HeldForSale|CustomerAdvance|DeferredRevenue|DisposalGroup|DeferredIncome|Unearned/i;
+ const relevant=/Cash|Investments|Marketable|AssetsCurrent|Receivable|Inventory|Prepaid|Debt|Borrowing|Paper|Payable|Accrued|LeaseLiabilit|LiabilitiesCurrent|EmployeeRelated|ContractWithCustomerLiability|SalesTax|HeldForSale|CustomerAdvance|DeferredRevenue|DisposalGroup|DeferredIncome|Unearned/i;
  const lines=new Set();
  for(const [tag,entry] of Object.entries(facts.facts['us-gaap'])){
   
-  for(const f of entry.units?.USD||[])if((relevant.test(tag)||[2575,2570,7120].includes(f.val/1e6))&&!f.start&&f.end===r.end&&f.accn===r.accession)lines.add(tag+'='+f.val/1e6);
+  for(const f of entry.units?.USD||[])if((relevant.test(tag)||[2575,2570,7120,1934,3602,5342,42119,43941].includes(f.val/1e6))&&!f.start&&f.end===r.end&&f.accn===r.accession)lines.add(tag+'='+f.val/1e6);
  }
- console.log('SECFACTS',cik,r.end,row.fields.debtCP.state,row.fields.debtCP.tag,row.fields.debtCP.value,row.fields.debtLP.value,[...lines].sort().join(' '));
+ console.log('SECFACTS',cik,r.end,row.fields.debtCP.state,row.fields.debtCP.tag,row.fields.debtCP.value,row.fields.debtLP.value,row.fields.cash.value,row.fields.marketable.value,[...lines].sort().join(' '));
  if(row.fields.debtCP.state!=='imported')throw Error('Unresolved consolidated current debt');
  const xml=await read(r.url.replace(/\.htm$/,'_htm.xml'));
  const ctx=new Map();
@@ -29,9 +29,9 @@ async function audit(cik){
  }
  const extra=new Set();
  for(const m of xml.matchAll(/<([\w.-]+):([\w.-]+)\b([^>]*?)>\s*(-?\d+(?:\.\d+)?)\s*<\/\1:\2>/g)){
-  if((!relevant.test(m[2])&&![35,7085,2575,2570].includes(Number(m[4])/1e6))||!(/unitRef="[^"]*USD[^"]*"/i.test(m[3])))continue;
+  if((!relevant.test(m[2])&&![35,7085,2575,2570,1934,3602,5342,42119,43941].includes(Number(m[4])/1e6))||!(/unitRef="[^"]*USD[^"]*"/i.test(m[3])))continue;
   const dim=ctx.get(/contextRef="([^"]+)"/.exec(m[3])?.[1]);
-  if(dim===undefined||dim&&![35,7085,2575,2570].includes(Number(m[4])/1e6))continue;
+  if(dim===undefined||dim&&![35,7085,2575,2570,1934,3602,5342,42119,43941].includes(Number(m[4])/1e6))continue;
   const value=m[2]+'='+Number(m[4])/1e6;
   if(dim||!lines.has(value))extra.add(m[1]+':'+value+'@'+(dim||'total'));
  }
