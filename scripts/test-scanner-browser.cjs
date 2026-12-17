@@ -6,7 +6,7 @@ const report=(y)=>({form:'10-K',cik:rawCik,accession:'0000000123-'+String(y).sli
 function row(y,values){const r=report(y);return {end:r.end,report:r,fields:Object.fromEntries(Object.entries(values).map(([k,v])=>[k,v===null?{state:'review',value:null,reason:'Pendiente de prueba',hints:[{label:'Deuda financiera corriente'}]}:{state:'imported',value:v,original:v,unit:'USD',scale:'millones',tag:k,start:['revenue','ebit','netIncome','tax','pretax','cost'].includes(k)?y+'-01-01':null,accession:r.accession,end:r.end,source:r.url}]))};}
 const profile={schema:'scanner-annual-v1',company:{cik:rawCik,name:'Example Company',tickers:['TEST'],sic:'3571'},currency:'USD',scale:'millones',eligibility:'eligible',years:[row(2025,{revenue:100,ebit:20,netIncome:10,cash:25,equity:40,marketable:5,debtCP:10,debtLP:12,tax:5,pretax:20,capexTotal:10,capexPPE:8,capexIntangibles:2,dividendsTotal:3,inventory:10,receivables:15,payables:30,cost:60}),row(2024,{revenue:90,ebit:-10,netIncome:-5,inventory:9,receivables:12,payables:25,cost:55}),row(2023,{revenue:80,ebit:0,netIncome:2}),row(2022,{revenue:70,ebit:null,netIncome:2})],metrics:{margin:{value:999},netMargin:{value:999},cagr:{value:999}}};
 (async()=>{const browser=await chromium.launch({headless:true});try{
- const page=await browser.newPage();let signedOut=false,malformed=false,incomplete=false,noSegments=false,partial=false,catalogDown=false,calls=[],logoRequests=[];
+ const page=await browser.newPage();let admin=true,signedOut=false,malformed=false,incomplete=false,noSegments=false,partial=false,catalogDown=false,calls=[],logoRequests=[];
  await page.route('**/*',async route=>{const u=new URL(route.request().url());
  if(u.origin==='https://cdahthwehsffvvpjmery.supabase.co'&&u.pathname.endsWith('/scanner-preview')){
  const action=route.request().postDataJSON().action;calls.push(action);let data;
@@ -19,7 +19,7 @@ const profile={schema:'scanner-annual-v1',company:{cik:rawCik,name:'Example Comp
  if(u.pathname==='/data/sec-company-catalog.json'){const backup=JSON.parse(fs.readFileSync('supabase/functions/scanner-preview/verified-backup.json','utf8'));
  const extra=Object.values(backup.profiles).filter(x=>x.ticker!=='CMG').map(x=>({cik:String(x.profile.company.cik).padStart(10,'0'),ticker:x.ticker,name:x.profile.company.name}));
  const companies=[...extra,{cik,ticker:'TEST',name:'Example Company'},{cik:'0001058090',ticker:'CMG',name:'CHIPOTLE MEXICAN GRILL INC'},...Array.from({length:4998},(_,i)=>({cik:String(i+10000).padStart(10,'0'),ticker:'ZZ'+i,name:'Synthetic Issuer '+i}))];return route.fulfill({json:{source:'https://www.sec.gov/files/company_tickers.json',capturedAt:'2026-12-15T00:00:00Z',count:companies.length,companies}});}
- if(u.pathname==='/assets/account-nav.js')return route.fulfill({contentType:'application/javascript',body:signedOut?"window.AIAccountSession={getClient:async()=>({auth:{getSession:async()=>({data:{session:null}})}})};":"window.AIAccountSession={getClient:async()=>({auth:{getSession:async()=>({data:{session:{access_token:'mock.test.token'}}})}})};"});
+ if(u.pathname==='/assets/account-nav.js')return route.fulfill({contentType:'application/javascript',body:signedOut?"window.AIAccountSession={getClient:async()=>({auth:{getSession:async()=>({data:{session:null}})}})};":"window.AIAccountSession={getClient:async()=>({auth:{getUser:async()=>({data:{user:{app_metadata:{scanner_admin:"+admin+"}}}}),getSession:async()=>({data:{session:{access_token:'mock.test.token'}}})}})};"});
  let file=u.pathname.slice(1);if(!file||file.endsWith('/'))file+='index.html';return fs.existsSync(file)&&fs.statSync(file).isFile()?route.fulfill({path:path.resolve(file)}):route.fulfill({status:404,body:''});
  });
  await page.goto(host+'/escaner/?ticker=TEST');
@@ -44,7 +44,12 @@ const profile={schema:'scanner-annual-v1',company:{cik:rawCik,name:'Example Comp
  await page.setViewportSize({width:375,height:812});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  incomplete=true;noSegments=true;await page.reload();await page.locator('.atlas-pillar-grid .atlas-pillar').nth(1).waitFor();await page.waitForFunction(()=>{const img=document.querySelector('#scanner-report .atlas-company-title .atlas-ticker-mark img');return img&&img.hidden&&img.complete&&img.getAttribute('src')?.endsWith('/ticker/TEST.svg');});assert.equal(await page.locator('#scanner-report .atlas-company-title .atlas-ticker-mark span').innerText(),'TEST');assert.equal(await page.locator('.atlas-pillar-grid .atlas-pillar').nth(1).locator('[data-pending]').count(),1);assert.equal(await page.locator('.atlas-pillar-grid .atlas-pillar').nth(3).locator('[data-pending]').count(),1);assert.match(await page.locator('#eficiencia-operativa').innerText(),/Falta verificar inventarios/);assert.match(await page.locator('.atlas-grid > section').first().innerText(),/Ingresos totales/);incomplete=false;noSegments=true;partial=true;await page.reload();await page.locator('#scanner-report .atlas-title').waitFor();assert.match(await hero.innerText(),/pendiente/);assert.match(await page.locator('.atlas-assumption').innerText(),/Inversiones CP: 0 M/);assert.match(await page.locator('.atlas-grid').innerText(),/0 supuesto · revisar/);assert.match(await page.locator('.atlas-pillar-average').innerText(),/0 de 4 pilares/);partial=false;noSegments=false;malformed=true;await page.reload();await page.getByText('La procedencia de las cifras principales requiere revisión. No se mostrarán resultados incompatibles.',{exact:true}).waitFor();assert.equal(await page.locator('#scanner-report').isVisible(),false);
  catalogDown=true;await page.reload();await page.locator('#scanner-form input').fill('Chipotle mexicano');await page.locator('.scanner-result').filter({hasText:'CMG'}).waitFor();assert.equal(await page.locator('.scanner-result').filter({hasText:'CMG'}).count(),1);await page.locator('.scanner-result').filter({hasText:'CMG'}).click();await page.locator('#scanner-report .atlas-title').waitFor();assert.match(await page.locator('#scanner-report').innerText(),/Respaldo verificado con informes SEC/);assert.match(await hero.innerText(),/Respaldo guardado el .* UTC/);assert.match(await page.locator('#scanner-report').innerText(),/69,4%/);assert.match(await page.locator('#scanner-report').innerText(),/0 confirmado/);await page.locator('#scanner-report .atlas-company-title .atlas-ticker-mark img:not([hidden])').waitFor();assert.match(await page.locator('#scanner-report .atlas-company-title .atlas-ticker-mark img').getAttribute('src'),/logoapi\.sh\/icon\/chipotle\.com\.svg$/);assert.ok(logoRequests.includes('/ticker/CMG.svg?fallback=404'));assert.ok(logoRequests.includes('/icon/chipotle.com.svg'));
- signedOut=true;
+ admin=false;
+await page.goto(host+'/escaner/?ticker=TEST');
+await page.locator('#scanner-report .atlas-title').waitFor();
+assert.equal(await page.locator('#scanner-coverage').count(),0);
+assert.doesNotMatch(await hero.innerText(),/Respuesta recibida|partidas verificadas|Revisar partidas/);
+signedOut=true;
  for(const ticker of ['COST','AAPL','MSFT','META','WMT','NKE','TGT','CMG']){
   await page.goto(host+'/escaner/?ticker='+ticker);
   const wc=page.locator('#eficiencia-operativa');
@@ -54,7 +59,14 @@ const profile={schema:'scanner-annual-v1',company:{cik:rawCik,name:'Example Comp
    assert.equal(await wc.locator('.atlas-wc-grid > :not(.atlas-wc-chart)').count(),0);
    assert.ok(await wc.locator('.atlas-wc-grid').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
    assert.ok(await wc.locator('.atlas-wc-chart').evaluateAll(cards=>cards.every(el=>el.querySelector('.atlas-series-track:not(.atlas-missing) i'))));
-   if(ticker==='COST'){
+   if(ticker==='TGT'){
+   const growth=page.locator('.atlas-pillar').first();
+   assert.equal(await growth.locator('[data-zero] b').innerText(),'0');
+   assert.match(await growth.innerText(),/-0,3%/);
+   assert.match(await page.locator('.atlas-growth-note').innerText(),/bajaron.*2022.*2026/);
+   assert.equal(await page.locator('#scanner-coverage').count(),0);
+  }
+  if(ticker==='COST'){
     assert.equal(await wc.locator('.atlas-wc-chart').count(),6);
     assert.match(await wc.locator('.atlas-wc-kpis').innerText(),/[-−]844 M USD/);
     assert.equal(await wc.locator('.atlas-wc-kpis > *').count(),3);
