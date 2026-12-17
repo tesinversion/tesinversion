@@ -94,6 +94,16 @@ console.log('Scanner edge: shared engine, auth/allowlist, origin, daily limit, u
  assert.equal(resolve({...cashLines,AssetsCurrent:balance(30000)}).marketable.value,null);
  assert.equal(resolve({...cashLines,CashCashEquivalentsAndShortTermInvestments:balance(12000)}).marketable.value,null);
  assert.equal(resolve({...zeroDebt,LongTermDebtCurrent:undefined,DebtCurrent:balance(600),LiabilitiesCurrent:balance(10800)}).debtCP.value,600);
+ const allLiquid={...cashLines,CashCashEquivalentsAndShortTermInvestments:balance(15806)};
+ assert.equal(resolve(allLiquid).marketable.value,5536);
+ assert.equal(resolve({...allLiquid,AssetsCurrent:balance(31045)}).marketable.value,null);
+ const splitDebt={...zeroDebt,...balances({LiabilitiesCurrent:10800,NotesAndLoansPayable:400,LongTermDebtCurrent:200,DebtCurrent:600,LongTermDebt:1200,LongTermDebtNoncurrent:1000,CommercialPaper:350,OtherShortTermBorrowings:50})};
+ assert.equal(resolve(splitDebt).debtCP.value,600);
+ assert.equal(resolve(splitDebt).currentLoans.value,400);
+ for(const [tag,n] of Object.entries({DebtCurrent:601,CommercialPaper:349,LongTermDebt:1199,LiabilitiesCurrent:10799,FinanceLeaseLiabilityCurrent:1,ShortTermBorrowings:390})){
+  assert.equal(resolve({...splitDebt,[tag]:balance(n)}).debtCP.value,null,tag);
+ }
+ assert.equal(resolve({...splitDebt,ShortTermBorrowings:balance(400)}).debtCP.value,600);
  const loans=balances({LiabilitiesCurrent:21281,AccountsPayableAndAccruedLiabilitiesCurrent:14813,NotesAndLoansPayable:1551,CommercialPaper:1495,OtherShortTermBorrowings:56,AccruedIncomeTaxesCurrent:525,LiabilitiesOfDisposalGroupIncludingDiscontinuedOperation:2570,LongTermDebtAndCapitalLeaseObligations:42119,LongTermDebtAndCapitalLeaseObligationsCurrent:1822,LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities:43941,LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths:1822});
  assert.equal(resolve(loans).debtCP.value,3373);
  const note={...loans,...balances({LongTermDebtMaturitiesRepaymentsOfPrincipalInYearTwo:4817,LongTermDebtMaturitiesRepaymentsOfPrincipalInYearThree:2923})};

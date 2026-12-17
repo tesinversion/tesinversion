@@ -552,6 +552,9 @@ function debtField(facts,report,spec){
  return {...pending('Conciliar préstamos CP y vencimientos corrientes de deuda LP.'),...(unambiguous&&Number.isFinite(partial)?{provisionalValue:partial,provisionalReason:'Suma de componentes identificados; los restantes se suponen 0 únicamente en el escenario de revisión.'}:{})};
  }
  const value=short.value+current.value;
+ const reported=read('DebtCurrent');
+ if(conflict(reported)||ok(reported)&&Math.abs(reported.value-value)>1e-8)
+  return {...pending('Los componentes no coinciden con el total de deuda corriente.'),candidates:[short,current,reported]};
  if(!Number.isFinite(value))return pending('Importe de deuda inválido.');
  return result(value,'ShortTermBorrowings + LongTermDebtCurrent','Préstamos CP + vencimientos corrientes de deuda LP, sin duplicar papel comercial ni añadir arrendamientos.');
 }
@@ -690,7 +693,7 @@ function resolveTotals(facts,r,fields){
  const unique=(a,b)=>clean(b)||valid(a)&&valid(b)&&a.value===b.value;
  const balances=items=>ties(assets,[...items,fields.receivables,fields.inventory,prepaid,...(clean(sale)?[]:[sale])]);
  if(valid(inv)&&valid(sec)&&unique(inv,other)&&unique(sec,generic)&&valid(fields.cash)&&
-    (clean(funds)||ties(funds,[fields.cash,inv]))&&balances([fields.cash,inv,sec])){
+    (clean(funds)||ties(funds,[fields.cash,inv])||ties(funds,[fields.cash,inv,sec]))&&balances([fields.cash,inv,sec])){
   const value=Math.round((inv.value+sec.value)*1e6)/1e6;
   fields.shortInvestments=inv;
   fields.currentSecurities=sec;
@@ -746,6 +749,16 @@ function resolveTotals(facts,r,fields){
   const borrowing=clean(short)?paper:short,notes=instant('NotesAndLoansPayable'),otherLoans=instant('OtherShortTermBorrowings');
   const principal=instant('LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths');
   const noLeaseMix=[fc,fl,instant('FinanceLeaseLiability')].every(x=>agrees(x,0));
+  // Current debt and long-term carrying value independently confirm the split.
+  if(clean(fields.debtCP)&&noLeaseMix&&clean(cp)&&clean(lp)&&valid(notes)&&valid(maturity)&&
+     agrees(short,notes.value)&&agrees(principal,maturity.value)&&
+     (clean(paper)&&clean(otherLoans)||ties(notes,[paper,otherLoans]))&&
+     ties(broad,[notes,maturity])&&ties(totalDebt,[maturity,noncurrent])&&
+     ties(liabilities,[...base,accrued,broad])){
+   fields.currentLoans=notes;
+   fields.currentMaturities=maturity;
+   fields.debtCP={...broad,reconciliation:'Los préstamos y vencimientos suman la deuda corriente declarada. El pasivo corriente y la deuda a largo plazo también cuadran.'};
+  }
   if(clean(fields.debtCP)&&valid(broad)&&[short,paper,notes,otherLoans,maturity,cp,principal].every(clean)&&noLeaseMix&&
     ties(liabilities,[broad,fields.payables,accrued,deferred,taxes,leases])){
    fields.debtCP={...broad,reconciliation:'Deuda corriente presentada en una sola línea y conciliada con todo el pasivo corriente.'};

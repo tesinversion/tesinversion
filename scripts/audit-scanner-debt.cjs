@@ -14,6 +14,8 @@ async function audit(cik){
  const evidence=await reviewAmendment(sub,facts,read);
  const row=buildAnnual(sub,facts,evidence).years[0],r=row.report;
  const f=row.fields;
+ console.log('DEBT_CHECK',sub.tickers[0],r.end,f.debtCP.value,f.debtLP.value);
+ if(Number(cik)===21344&&r.end==='2025-12-31'&&(f.debtCP.value!==3373||f.marketable.value!==5536))throw Error('Debt or investment duplication');
  if(Number(cik)===1898496&&r.end==='2025-12-31'){
   console.log('PARTIII',r.accession,evidence?.accession,f.revenue.value,f.cash.value);
   if(evidence?.accession!=='0001628280-26-027529'||r.amendments.length||!(f.revenue.value>0))throw Error('Part III review failed');
