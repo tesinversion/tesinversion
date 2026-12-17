@@ -21,6 +21,7 @@ async function audit(cik){
  const expectedOp={78003:[62579,14244],200406:[94193,25287],310158:[65011,21218],34088:[323905,33938],93410:[184432,16674]}[Number(cik)];
  if(expectedOp&&r.end===(Number(cik)===200406?'2025-12-28':'2025-12-31')){
   console.log('OPCHECK',cik,row.fields.revenue.value,row.fields.ebit.value);
+  if(row.fields.ebit.method!=='calculated')throw Error('Missing operating result provenance');
   if(row.fields.revenue.value!==expectedOp[0]||row.fields.ebit.value!==expectedOp[1])throw Error('Operating result mismatch');
  }
  const f=row.fields;

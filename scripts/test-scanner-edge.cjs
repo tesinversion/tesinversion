@@ -144,6 +144,12 @@ console.log('Scanner edge: shared engine, auth/allowlist, origin, daily limit, u
   assert.equal(result.receivables.value,null);
   assert.equal(result.receivablesBroad.value,90);
  }
+ const operations={Revenues:rows(fact(100)),GrossProfit:rows(fact(60)),CostOfGoodsAndServicesSold:rows(fact(40)),SellingGeneralAndAdministrativeExpense:rows(fact(15)),ResearchAndDevelopmentExpense:rows(fact(20)),RestructuringCharges:rows(fact(5)),OtherNonoperatingIncomeExpense:rows(fact(-2)),IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest:rows(fact(18)),NetIncomeLoss:rows(fact(14))};
+ assert.equal(resolve(operations).ebit.value,20);
+ for(const variant of [{OtherNonoperatingIncomeExpense:rows(fact(2))},{RestructuringCharges:undefined},{GrossProfit:rows(fact(59))},{ResearchAndDevelopmentExpense:rows(fact(20,{start:'2025-01-03'}))},{RestructuringCharges:rows(fact(5),fact(6))}]){
+  assert.equal(resolve({...operations,...variant}).ebit.value,null);
+ }
+ assert.equal(resolve({...operations,OperatingIncomeLoss:rows(fact(19))}).ebit.value,19);
  const loans=balances({LiabilitiesCurrent:21281,AccountsPayableAndAccruedLiabilitiesCurrent:14813,NotesAndLoansPayable:1551,CommercialPaper:1495,OtherShortTermBorrowings:56,AccruedIncomeTaxesCurrent:525,LiabilitiesOfDisposalGroupIncludingDiscontinuedOperation:2570,LongTermDebtAndCapitalLeaseObligations:42119,LongTermDebtAndCapitalLeaseObligationsCurrent:1822,LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities:43941,LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths:1822});
  assert.equal(resolve(loans).debtCP.value,3373);
  const note={...loans,...balances({LongTermDebtMaturitiesRepaymentsOfPrincipalInYearTwo:4817,LongTermDebtMaturitiesRepaymentsOfPrincipalInYearThree:2923})};
