@@ -630,16 +630,16 @@ function createClient({fetcher=globalThis.fetch,delay=sleep,timeout=8000,maxByte
  function prune(t){for(const [url,entry] of cache)if(entry.until<=t)drop(url);}
  function retain(url,value,bytes){const t=now();prune(t);drop(url);if(!cacheMaxEntries||!cacheTtlMs||bytes>cacheMaxBytes)return;while(cache.size&&(cache.size>=cacheMaxEntries||cacheBytes+bytes>cacheMaxBytes))drop(cache.keys().next().value);cache.set(url,{until:t+cacheTtlMs,value,bytes});cacheBytes+=bytes;}
  async function request(url){
-  const xml=url.endsWith('_htm.xml')||url.endsWith('_html.xml');
+  const html=/\.html?$/.test(url),xml=html||url.endsWith('_htm.xml')||url.endsWith('_html.xml');
   if(blocked)throw Error('SEC limitó el acceso; detener consultas.');
   prune(now());
   const existing=cache.get(url);if(existing){cache.delete(url);cache.set(url,existing);return existing.value;}
   await delay(1000); // sequential pilot; no retries on rejection
   await beforeRequest();
-  const response=await fetcher(url,{headers:{'User-Agent':USER_AGENT,'Accept':xml?'application/xml,text/xml':'application/json'},redirect:'error',signal:AbortSignal.timeout(timeout)});
+  const response=await fetcher(url,{headers:{'User-Agent':USER_AGENT,'Accept':html?'text/html':xml?'application/xml,text/xml':'application/json'},redirect:'error',signal:AbortSignal.timeout(timeout)});
   if(response.status===403||response.status===429){blocked=true;throw Error('SEC HTTP '+response.status+'; detener consultas.');}
   if(!response.ok)throw Error('SEC HTTP '+response.status);
-  if(!(xml?/(?:xml|text\/plain|application\/octet-stream)/i:/application\/json/i).test(response.headers.get('content-type')||''))throw Error('Tipo de respuesta incorrecto');
+  if(!(html?/^text\/html\b/i:xml?/(?:xml|text\/plain|application\/octet-stream)/i:/application\/json/i).test(response.headers.get('content-type')||''))throw Error('Tipo de respuesta incorrecto');
   if(Number(response.headers.get('content-length')||0)>maxBytes)throw Error('Respuesta demasiado grande');
   if(!response.body)throw Error('Respuesta vacía');
   const reader=response.body.getReader(),chunks=[];let size=0;
@@ -649,7 +649,7 @@ function createClient({fetcher=globalThis.fetch,delay=sleep,timeout=8000,maxByte
   retain(url,data,size);return data;
  }
  function get(url){const result=queue.then(()=>request(url));queue=result.catch(()=>{});return result;}
- return {instance:report=>{const url=report?.url;if(typeof url!=='string'||!/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/\d+\/\d{18}\/[A-Za-z0-9_.-]+\.htm[l]?$/.test(url))throw Error('Invalid source');return get(url.replace(/\.(htm[l]?)$/,'_$1.xml'));},tickers:()=>get('https://www.sec.gov/files/company_tickers.json'),submissions:cik=>get(BASE+'/submissions/CIK'+canonicalCik(cik)+'.json'),facts:cik=>get(BASE+'/api/xbrl/companyfacts/CIK'+canonicalCik(cik)+'.json')};
+ return {amendment:url=>{if(!/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/\d+\/\d{18}\/[\w.-]+\.html?$/.test(url))throw Error('Invalid source');return get(url);},instance:report=>{const url=report?.url;if(typeof url!=='string'||!/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/\d+\/\d{18}\/[A-Za-z0-9_.-]+\.htm[l]?$/.test(url))throw Error('Invalid source');return get(url.replace(/\.(htm[l]?)$/,'_$1.xml'));},tickers:()=>get('https://www.sec.gov/files/company_tickers.json'),submissions:cik=>get(BASE+'/submissions/CIK'+canonicalCik(cik)+'.json'),facts:cik=>get(BASE+'/api/xbrl/companyfacts/CIK'+canonicalCik(cik)+'.json')};
 }
 module.exports={canonicalCik,createClient};
 return module.exports;})();
@@ -830,7 +830,32 @@ function reconcileSpending(f){
  if(valid(f.dividendsTotal)&&valid(f.dividends)&&f.dividends.value>f.dividendsTotal.value+1e-8)
   f.dividendsTotal=review('Los dividendos ordinarios exceden el total. Revisar.');
 }
-function buildAnnual(sub,facts){
+// Only a complete, closed list of administrative changes is accepted.
+// Unknown wording, conflicting facts or unavailable documents retain the block.
+async function reviewAmendment(sub,facts,read){
+ const list=reports(sub),original=list.find(x=>x.form==='10-K');
+ const changes=list.filter(x=>x.end===original?.end&&x.form==='10-K/A');
+ const id=cik(sub.cik);
+ if(!read||!original||changes.length!==1||id!==cik(facts.cik)||!/^\d{1,10}$/.test(id)||list.filter(x=>x.end===original.end&&x.form==='10-K').length!==1)return;
+ const m=changes[0];
+ if(m.filed<=original.filed||!m.document||!/^[\w.-]+\.html?$/.test(m.document)||m.accession===original.accession)return;
+ for(const [ns,items] of Object.entries(facts.facts||{})){
+  if(ns==='dei')continue;
+  for(const item of Object.values(items))for(const rows of Object.values(item.units||{}))if(rows.some(x=>x.accn===m.accession))return;
+ }
+ const url='https://www.sec.gov/Archives/edgar/data/'+id+'/'+m.accession.replace(/-/g,'')+'/'+m.document;
+ try{
+  const html=await read(url);
+  if(!html||html.length>8e6||/<ix:(?:nonfraction|fraction)\b|restatement of|restate (?:our|the) (?:consolidated )?financial statements/i.test(html))return;
+  const words=html.slice(0,500000).replace(/<[^>]*>/g,' ').replace(/&(?:#\d+|#x[\da-f]+|nbsp|middot|bull);/gi,' ').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const scope=words.split('filed solely to ');
+  if(scope.length!==2||!scope[0].includes('explanatory note'))return;
+  const parts=scope[1].split(' this amendment does not otherwise change or update any of the disclosures set forth in the original form 10 k');
+  if(parts.length!==2||!/^amend part iii items 10 11 12 13 and 14 of the original form 10 k to include the information required by such items (?:delete the reference on the cover of the original form 10 k to the incorporation by reference of portions of our proxy statement into part iii of the original form 10 k )?and file new certifications of our principal executive officer and principal financial officer as exhibits to this amendment under item 15 of part iv hereof pursuant to rule 12b 15 under the securities exchange act of 1934 as amended the exchange act$/.test(parts[0]))return;
+  return {original:original.accession,accession:m.accession,url,scope:'Part III + certifications'};
+ }catch{return;}
+}
+function buildAnnual(sub,facts,evidence){
  if(!/^\d{1,10}$/.test(cik(sub?.cik))||cik(sub.cik)!==cik(facts?.cik))throw Error('Identidad SEC inconsistente.');
  const sic=String(sub.sic??'');
  const out={schema:'scanner-annual-v1',company:{cik:cik(sub.cik),name:sub.name||facts.entityName||'',tickers:sub.tickers||[],sic},currency:'USD',scale:'millones',eligibility:'review',reason:'Clasificación pendiente.',years:[],metrics:{fcf:review('Metodología pendiente.'),roic:review('Conciliar deuda e inversiones.'),score:review('Pilares incompletos.')}};
@@ -839,6 +864,10 @@ function buildAnnual(sub,facts){
  // The SEC's recent submissions may contain only three annual reports. Use
  // comparative annual facts in the available original filings, never quarters.
  const originals=all.flatMap(r=>{try{return [chooseReport(sub,r.accession)];}catch{return [];}}),known=new Set(originals.map(r=>r.accession));
+ for(const r of originals)if(evidence?.original===r.accession&&r.amendments.length===1&&r.amendments[0]===evidence.accession){
+  r.reviewedAmendments=[evidence];
+  r.amendments=[];
+ }
  const datesFromFacts=new Set();
  for(const tag of new Set([...FIELDS.ebit.tags,...FIELDS.revenue.tags]))for(const f of Array.isArray(facts?.facts?.['us-gaap']?.[tag]?.units?.USD)?facts.facts['us-gaap'][tag].units.USD:[]){
   if(f&&typeof f==='object'&&f.form==='10-K'&&known.has(f.accn)&&dateAnnual(f.start,f.end)&&f.end<=originals[0]?.end)datesFromFacts.add(f.end);
@@ -913,7 +942,7 @@ function extensionBalance(xml,r,gap){
  if(values.size!==1||!values.has(gap))return null;
  return {state:'imported',value:gap/1e6,original:gap/1e6,tag:values.get(gap),unit:'USD',scale:'millones',start:null,end:r.end,source:r.url,accession:r.accession,reconciliation:'Etiqueta del informe XBRL. La suma de efectivo, valores negociables, clientes, inventarios y otros activos corrientes coincide con el activo corriente.'};
 }
-module.exports={FIELDS,buildAnnual,marketableGap,extensionBalance};
+module.exports={reviewAmendment,FIELDS,buildAnnual,marketableGap,extensionBalance};
 return module.exports;})();
 __modules["./scanner-segments.cjs"]=(function(){const module={exports:{}};const require=id=>{if(!Object.hasOwn(__modules,id))throw Error('Unexpected dependency '+id);return __modules[id];};
 // Conservative extraction from the SEC's extracted XML instance (not Company Facts).
@@ -1008,7 +1037,7 @@ __modules["./sec-service.cjs"]=(function(){const module={exports:{}};const requi
 'use strict';
 const {canonicalCik}=require('./sec-client.cjs');
 const {reports,extract,chooseReport}=require('./sec-facts.cjs');
-const {buildAnnual,marketableGap,extensionBalance}=require('./scanner-annual.cjs');
+const {reviewAmendment,buildAnnual,marketableGap,extensionBalance}=require('./scanner-annual.cjs');
 const {extractSegments,reviewedSegments}=require('./scanner-segments.cjs');
 class InputError extends Error{}
 const normalize=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
@@ -1035,7 +1064,7 @@ function createService(client){
   if(action==='import'&&(!['roic','ebitda'].includes(params.calculator)||typeof params.accession!=='string'||!/^\d{10}-\d{2}-\d{6}$/.test(params.accession)))throw new InputError('Selecciona calculadora e informe válidos.');
   const sub=await client.submissions(cik);
   if(checkedCik(sub?.cik)!==cik)throw Error('Identidad SEC inconsistente.');
-  if(action==='scanner'||action==='segments'){const facts=await client.facts(cik),profile=buildAnnual(sub,facts),latest=profile.years[0];
+  if(action==='scanner'||action==='segments'){const facts=await client.facts(cik),profile=buildAnnual(sub,facts,await reviewAmendment(sub,facts,client.amendment)),latest=profile.years[0];
    if(action==='scanner'){
     const gap=marketableGap(facts,latest);
     if(gap&&client.instance){

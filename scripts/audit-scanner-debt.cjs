@@ -1,6 +1,6 @@
 'use strict';
 // Public SEC filings only. Compare normalized company facts with dimensional and custom XML lines.
-const {buildAnnual}=require('../lib/scanner-annual.cjs');
+const {buildAnnual,reviewAmendment}=require('../lib/scanner-annual.cjs');
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function read(url){
  await pause(500);
@@ -11,11 +11,18 @@ async function read(url){
 async function audit(cik){
  const sub=JSON.parse(await read('https://data.sec.gov/submissions/CIK'+cik+'.json'));
  const facts=JSON.parse(await read('https://data.sec.gov/api/xbrl/companyfacts/CIK'+cik+'.json'));
- const row=buildAnnual(sub,facts).years[0],r=row.report;
+ const evidence=await reviewAmendment(sub,facts,async url=>{
+  const html=await read(url);
+  console.log('SCOPE',url,html.match(/<ix:nonfraction/ig)?.length,html.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').match(/filed solely to.{0,920}/i)?.[0]);
+  return html;
+ });
+ const row=buildAnnual(sub,facts,evidence).years[0],r=row.report;
  const f=row.fields;
  const balances=Object.entries(facts.facts['us-gaap']).flatMap(([tag,item])=>
   (item.units?.USD||[]).filter(x=>!x.start&&x.end===r.end&&x.accn===r.accession&&/^(Cash|Restricted|ShortTermInvestments|MarketableSecurities|AssetsCurrent|OtherShortTermInvestments|PrepaidExpenseAndOtherAssetsCurrent|Funds)/.test(tag)).map(x=>tag+'='+x.val/1e6));
  console.log('LIQUID',sub.tickers[0],r.end,r.url,f.cash.value,f.marketable.value,balances.join(' '));
+ const expected={1018724:[86810,36219],1652044:[30708,96135],1318605:[16513,27546],1543151:[7105,528],1559720:[6560,4454]}[Number(cik)];
+ if(expected&&r.end==='2025-12-31'&&(f.cash.value!==expected[0]||f.marketable.value!==expected[1]))throw Error('Liquidity mismatch '+JSON.stringify(r.amendments));
  if(/Restricted/.test([f.cash.tag,f.marketable.tag].join(' ')))throw Error('Restricted balance selected');
  if(!['0000354950','0000021344','0000018230'].includes(cik))return;
  const relevant=/Cash|Investments|Marketable|AssetsCurrent|Receivable|Inventory|Prepaid|Debt|Borrowing|Paper|Payable|Accrued|LeaseLiabilit|LiabilitiesCurrent|EmployeeRelated|ContractWithCustomerLiability|SalesTax|HeldForSale|CustomerAdvance|DeferredRevenue|DisposalGroup|DeferredIncome|Unearned/i;
