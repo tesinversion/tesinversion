@@ -48,7 +48,17 @@ async function audit(cik){
  console.log('LIQUID',(sub.tickers[0]||cik),r.end,r.url,f.cash.value,f.marketable.value,balances.join(' '));
  const expected={1018724:[86810,36219],1652044:[30708,96135],1318605:[16513,27546],1543151:[7105,528],1559720:[6560,4454]}[Number(cik)];
  if(expected&&r.end==='2025-12-31'&&(f.cash.value!==expected[0]||f.marketable.value!==expected[1]))throw Error('Liquidity mismatch '+JSON.stringify(r.amendments));
- if(/Restricted/.test([f.cash.tag,f.marketable.tag].join(' ')))throw Error('Restricted balance selected');
+ if(/Restricted/.test(f.marketable.tag||''))throw Error('Restricted investment selected');
+ if(/Restricted/.test(f.cash.tag||'')){
+  const tags=['CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents','RestrictedCashCurrent','RestrictedCashNoncurrent'];
+  const amounts=tags.map(tag=>{
+   const values=new Set((facts.facts['us-gaap'][tag]?.units?.USD||[]).filter(x=>x.accn===r.accession&&x.end===r.end&&!x.start).map(x=>x.val));
+   if(values.size!==1)throw Error('Ambiguous cash bridge');
+   return [...values][0];
+  });
+  if(f.cash.method!=='difference'||f.cash.tag!==tags.join(' − ')||!amounts.every(n=>Number.isFinite(n)&&n>=0)||
+    Math.round(f.cash.value*1e6)!==amounts[0]-amounts[1]-amounts[2])throw Error('Restricted balance selected');
+ }
  if(!['0000354950','0000021344','0000018230'].includes(cik))return;
  const relevant=/Cash|Investments|Marketable|AssetsCurrent|Receivable|Inventory|Prepaid|Debt|Borrowing|Paper|Payable|Accrued|LeaseLiabilit|LiabilitiesCurrent|EmployeeRelated|ContractWithCustomerLiability|SalesTax|HeldForSale|CustomerAdvance|DeferredRevenue|DisposalGroup|DeferredIncome|Unearned/i;
  const lines=new Set();
