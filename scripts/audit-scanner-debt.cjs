@@ -17,7 +17,7 @@ async function audit(cik){
  const update=debtExtension(facts,row);
  if(update){
  const xml=await read(r.url.replace(/\.htm$/,'_htm.xml'));
- console.log('XMLDEBUG',xml.length,xml.match(/<tsla:(?:LongTermDebtAndFinanceLeasesCurrent|LongTermDebtAndFinanceLeasesNoncurrent|AccruedAndOtherCurrentLiabilities)[^>]*>\d+</g)?.slice(0,6),xml.match(/<[^>]*:unit id="USD"[^>]*>[^<]*<[^>]+>[^<]+/)?.[0],xml.match(/xmlns:iso4217="[^"]+"/)?.[0]);
+ console.log('CTX',xml.match(/<[^>]*context id="c-4"[\s\S]*?<\/(?:xbrli:)?context>/)?.[0]?.slice(0,500),xml.match(/<[^>]*unit id="usd"[\s\S]*?<\/(?:xbrli:)?unit>/)?.[0]?.slice(0,230),xml.match(/xmlns:tsla="[^"]+"/)?.[0],xml.slice(0,155),/<!DOCTYPE|<!ENTITY/i.test(xml));
  update(xml);
  }
  const check={1652044:[1996,46547],1318605:[1569,6584],1543151:[0,10521],1559720:[1999,0]}[Number(cik)];

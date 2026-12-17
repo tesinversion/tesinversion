@@ -104,6 +104,11 @@ console.log('Scanner edge: shared engine, auth/allowlist, origin, daily limit, u
   assert.equal(resolve({...splitDebt,[tag]:balance(n)}).debtCP.value,null,tag);
  }
  assert.equal(resolve({...splitDebt,ShortTermBorrowings:balance(400)}).debtCP.value,600);
+ const same=balances({AccountsPayableCurrent:114.231,AccruedLiabilitiesCurrent:89.854,LiabilitiesCurrent:1307.993,AccruedIncomeTaxesCurrent:13.772,LongTermDebtCurrent:696.474,ShortTermBorrowings:696.474,ContractWithCustomerLiabilityCurrent:188.338,LitigationReserveCurrent:205.324});
+ assert.equal(resolve(same).debtCP.value,696.474);
+ assert.equal(resolve({...same,LiabilitiesCurrent:balance(2004.467)}).debtCP.value,1392.948);
+ assert.equal(resolve({...same,LitigationReserveCurrent:undefined}).debtCP.value,null);
+ assert.equal(resolve({...same,ShortTermBorrowings:balance(695)}).debtCP.value,null);
  const platform=balances({LiabilitiesCurrent:100,AccountsPayableAndAccruedLiabilitiesCurrent:20,ContractWithCustomerLiability:40,FundsHeldForClients:40,LongTermDebtCurrent:30,LongTermDebtNoncurrent:0,DeferredRevenueCurrent:10});
  assert.equal(resolve(platform).debtCP.value,30);
  for(const key of ['FundsHeldForClients','LiabilitiesCurrent','ContractWithCustomerLiability','ShortTermBorrowings'])assert.equal(resolve({...platform,[key]:balance(1)}).debtCP.value,null,key);
