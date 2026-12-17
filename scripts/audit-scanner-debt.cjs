@@ -35,6 +35,7 @@ async function audit(cik){
   console.log('WC_CHECK',cik,actual.join('/'));
   if(actual.some((n,i)=>n!==wcCases[i+1]))throw Error('Working capital classification mismatch');
  }
+ if(missing.includes('ebit'))console.log('EBIT_REVIEW',cik,r.amendments.length,f.revenue.value,f.pretax.value,Object.entries(facts.facts['us-gaap']).flatMap(([k,v])=>(v.units?.USD||[]).filter(x=>x.accn===r.accession&&x.end===r.end&&x.start&&Date.parse(x.end)-Date.parse(x.start)>300*86400000&&/^(OperatingIncomeLoss|OperatingExpenses|CostsAndExpenses|Nonoperating|OtherNonoperating|InterestExpense|InterestIncome|GrossProfit|CostOfRevenue|CostOfGoodsAndServicesSold|ResearchAndDevelopmentExpense$|SellingGeneralAndAdministrativeExpense$|RestructuringCharges$|OtherOperating|AcquiredInProcess|OtherIncomeExpenseNet|IncomeLossFromContinuingOperationsBeforeIncomeTaxes)/.test(k)).map(x=>k+'='+x.val/1e6)).join(' '));
  console.log('COVER',(sub.tickers[0]||cik),r.end,missing.join(',')||'ok');
  for(const [field,tag] of [['debtCP','LiabilitiesCurrent'],['cash','AssetsCurrent']]){
   const totals=facts.facts['us-gaap'][tag]?.units?.USD?.filter(x=>x.accn===r.accession&&x.end===r.end&&!x.start)||[];
