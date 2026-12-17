@@ -20,6 +20,10 @@ async function audit(cik){
  }
  console.log('SECFACTS',cik,r.end,row.fields.debtCP.state,row.fields.debtCP.tag,row.fields.debtCP.value,row.fields.debtLP.value,row.fields.cash.value,row.fields.marketable.value,[...lines].sort().join(' '));
  if(row.fields.debtCP.state!=='imported')throw Error('Unresolved consolidated current debt');
+ if(cik==='0000021344'&&r.end==='2025-12-31'){
+  const f=row.fields;
+  if(f.cash.value+f.marketable.value!==15806||f.debtCP.value!==3373||f.debtLP.value!==42119||f.currentSecurities?.value!==1934||f.shortInvestments?.value!==3602)throw Error('Current assets or debt failed annual statement reconciliation');
+ }
  const xml=await read(r.url.replace(/\.htm$/,'_htm.xml'));
  const ctx=new Map();
  for(const m of xml.matchAll(/<(?:[\w.-]+:)?context\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?context>/g)){

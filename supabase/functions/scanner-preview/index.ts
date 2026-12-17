@@ -679,6 +679,32 @@ function resolveTotals(facts,r,fields){
  // Confirm alternative current balances only against complete, independently reported totals.
  const clean=x=>!valid(x)&&!x?.candidates?.length;
  const ties=(total,items)=>valid(total)&&items.every(valid)&&Math.abs(total.value-items.reduce((sum,x)=>sum+x.value,0))<1e-8;
+ // A subtotal is a control, never a third addend. A generic securities tag
+ // is current only if the full current-asset presentation reconciles.
+ const funds=instant('CashCashEquivalentsAndShortTermInvestments');
+ const assets=instant('AssetsCurrent'),prepaid=instant('PrepaidExpenseAndOtherAssetsCurrent');
+ const sale=instant('AssetsOfDisposalGroupIncludingDiscontinuedOperation');
+ const investments=instant('ShortTermInvestments'),other=instant('OtherShortTermInvestments');
+ const securities=instant('MarketableSecuritiesCurrent'),generic=instant('MarketableSecurities');
+ const inv=clean(investments)?other:investments,sec=clean(securities)?generic:securities;
+ const unique=(a,b)=>clean(b)||valid(a)&&valid(b)&&a.value===b.value;
+ const balances=items=>ties(assets,[...items,fields.receivables,fields.inventory,prepaid,...(clean(sale)?[]:[sale])]);
+ if(valid(inv)&&valid(sec)&&unique(inv,other)&&unique(sec,generic)&&valid(fields.cash)&&
+    (clean(funds)||ties(funds,[fields.cash,inv]))&&balances([fields.cash,inv,sec])){
+  const value=Math.round((inv.value+sec.value)*1e6)/1e6;
+  fields.shortInvestments=inv;
+  fields.currentSecurities=sec;
+  fields.marketable={...inv,value,original:value,method:'sum',tag:inv.tag+' + '+sec.tag,
+   reconciliation:'Inversiones a corto plazo y valores negociables separados. El activo corriente cuadra sin duplicar subtotales.'};
+ }else if(valid(inv)&&valid(sec)&&unique(sec,generic)&&balances([fields.cash,inv])&&valid(funds)&&ties(funds,[fields.cash,inv])&&unique(inv,other)){
+  fields.marketable={...inv,reconciliation:'El subtotal de liquidez ya explica el activo corriente. No se añaden otros títulos.'};
+ }else if(valid(inv)&&valid(sec)&&valid(assets)&&valid(fields.cash)&&valid(prepaid)&&valid(fields.receivables)&&valid(fields.inventory)){
+  fields.marketable={...review('Revisar posible solapamiento entre inversiones y valores negociables.'),candidates:[inv,sec]};
+ }else if(valid(inv)&&unique(inv,other)&&clean(sec)&&valid(funds)&&ties(funds,[fields.cash,inv])&&balances([funds])){
+  fields.marketable=inv;
+ }else if(clean(inv)&&valid(sec)&&unique(sec,generic)&&balances([fields.cash,sec])&&(clean(funds)||ties(funds,[fields.cash,sec])||ties(funds,[fields.cash]))){
+  fields.marketable=sec;
+ }
  if(clean(fields.marketable)){
   const combined=instant('CashCashEquivalentsAndShortTermInvestments');
   if(ties(instant('AssetsCurrent'),[combined,fields.inventory,fields.receivables,instant('PrepaidExpenseAndOtherAssetsCurrent')]))
@@ -720,6 +746,10 @@ function resolveTotals(facts,r,fields){
   const borrowing=clean(short)?paper:short,notes=instant('NotesAndLoansPayable'),otherLoans=instant('OtherShortTermBorrowings');
   const principal=instant('LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths');
   const noLeaseMix=[fc,fl,instant('FinanceLeaseLiability')].every(x=>agrees(x,0));
+  if(clean(fields.debtCP)&&valid(broad)&&[short,paper,notes,otherLoans,maturity,cp,principal].every(clean)&&noLeaseMix&&
+    ties(liabilities,[broad,fields.payables,accrued,deferred,taxes,leases])){
+   fields.debtCP={...broad,reconciliation:'Deuda corriente presentada en una sola línea y conciliada con todo el pasivo corriente.'};
+  }
   if(clean(fields.debtCP)&&valid(short)&&valid(principal)&&clean(maturity)&&clean(cp)&&noLeaseMix&&
      agrees(notes,short.value)&&(clean(paper)||valid(paper)&&paper.value<=short.value)&&
      agrees(broad,short.value+principal.value)&&
@@ -735,6 +765,14 @@ function resolveTotals(facts,r,fields){
      ties(instant('LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities'),[cp,lp])&&
      ties(liabilities,[instant('AccountsPayableAndAccruedLiabilitiesCurrent'),notes,cp,taxes,
        instant('LiabilitiesOfDisposalGroupIncludingDiscontinuedOperation')])){
+   const total=instant('LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities');
+   if(clean(fields.debtLP)&&clean(noncurrent)&&agrees(totalDebt,total.value)&&
+      valid(instant('LongTermDebtMaturitiesRepaymentsOfPrincipalInYearTwo'))&&
+      valid(instant('LongTermDebtMaturitiesRepaymentsOfPrincipalInYearThree'))){
+    fields.debtLP={...lp,method:'reported-balance',reconciliation:'Saldo no corriente presentado en el balance. Total menos vencimientos corrientes. No se identificó un importe separado de arrendamientos financieros.'};
+   }
+   fields.currentLoans=notes;
+   fields.currentMaturities=principal;
    const value=Math.round((notes.value+principal.value)*1e6)/1e6;
    fields.debtCP={...notes,value,original:value,tag:notes.tag+' + '+principal.tag,
     reconciliation:'Préstamos conciliados con papel comercial y otros préstamos. Los vencimientos coinciden con el principal y el pasivo corriente cuadra.'};
