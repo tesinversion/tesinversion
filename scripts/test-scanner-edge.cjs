@@ -104,6 +104,11 @@ console.log('Scanner edge: shared engine, auth/allowlist, origin, daily limit, u
   assert.equal(resolve({...splitDebt,[tag]:balance(n)}).debtCP.value,null,tag);
  }
  assert.equal(resolve({...splitDebt,ShortTermBorrowings:balance(400)}).debtCP.value,600);
+ const same=balances({AccountsPayableCurrent:114.231,AccruedLiabilitiesCurrent:89.854,LiabilitiesCurrent:1307.993,AccruedIncomeTaxesCurrent:13.772,LongTermDebtCurrent:696.474,ShortTermBorrowings:696.474,ContractWithCustomerLiabilityCurrent:188.338,LitigationReserveCurrent:205.324});
+ assert.equal(resolve(same).debtCP.value,696.474);
+ assert.equal(resolve({...same,LiabilitiesCurrent:balance(2004.467)}).debtCP.value,1392.948);
+ assert.equal(resolve({...same,LitigationReserveCurrent:undefined}).debtCP.value,null);
+ assert.equal(resolve({...same,ShortTermBorrowings:balance(695)}).debtCP.value,null);
  const loans=balances({LiabilitiesCurrent:21281,AccountsPayableAndAccruedLiabilitiesCurrent:14813,NotesAndLoansPayable:1551,CommercialPaper:1495,OtherShortTermBorrowings:56,AccruedIncomeTaxesCurrent:525,LiabilitiesOfDisposalGroupIncludingDiscontinuedOperation:2570,LongTermDebtAndCapitalLeaseObligations:42119,LongTermDebtAndCapitalLeaseObligationsCurrent:1822,LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities:43941,LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths:1822});
  assert.equal(resolve(loans).debtCP.value,3373);
  const note={...loans,...balances({LongTermDebtMaturitiesRepaymentsOfPrincipalInYearTwo:4817,LongTermDebtMaturitiesRepaymentsOfPrincipalInYearThree:2923})};

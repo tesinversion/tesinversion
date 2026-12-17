@@ -553,13 +553,33 @@ function debtField(facts,report,spec){
  }
  const value=short.value+current.value;
  const reported=read('DebtCurrent');
+ if(short.value>0&&exact(short.value,current.value)){
+  const cap=read('LiabilitiesCurrent'),reserve=read('LitigationReserveCurrent');
+  const rest=[read('AccountsPayableCurrent'),read('AccruedLiabilitiesCurrent'),read('AccruedIncomeTaxesCurrent'),read('ContractWithCustomerLiabilityCurrent')];
+  if(ok(reserve))rest.push(reserve);
+  const complete=ok(cap)&&rest.every(ok)&&!conflict(reserve);
+  const residual=complete?cap.value-rest.reduce((n,x)=>n+x.value,0):NaN;
+  if(!conflict(reported)&&(!ok(reported)||exact(reported.value,current.value))&&
+     exact(residual,current.value)&&!conflict(paper)&&(!ok(paper)||paper.value===0))
+   return result(current.value,'LongTermDebtCurrent','Ambas etiquetas tienen el mismo valor y el pasivo corriente concilia con una sola partida.');
+  if(!(ok(reported)&&exact(reported.value,value))&&!exact(residual,value))
+   return {...pending('Dos importes iguales sin conciliación suficiente.'),candidates:[short,current]};
+ }
  if(conflict(reported)||ok(reported)&&Math.abs(reported.value-value)>1e-8)
   return {...pending('Los componentes no coinciden con el total de deuda corriente.'),candidates:[short,current,reported]};
  if(!Number.isFinite(value))return pending('Importe de deuda inválido.');
  return result(value,'ShortTermBorrowings + LongTermDebtCurrent','Préstamos CP + vencimientos corrientes de deuda LP, sin duplicar papel comercial ni añadir arrendamientos.');
 }
 function selectField(facts,report,spec){
- if(spec.debt)return debtField(facts,report,spec);
+ if(spec.debt){
+  const debt=debtField(facts,report,spec);
+  if(spec.debt==='current'&&debt.state==='imported'){
+   const cap=selectField(facts,report,{tags:['LiabilitiesCurrent'],kind:'instant',nonnegative:true});
+   if(cap.state==='imported'&&debt.value>cap.value+1e-8)
+    return {...issue('La deuda supera el pasivo corriente. Revisar partidas duplicadas.'),candidates:[debt,cap]};
+  }
+  return debt;
+ }
  if(spec.manual)return {...issue(spec.manual),hints:labelHints(facts,spec)};
  const candidates=[];
  for(const tag of spec.tags){
