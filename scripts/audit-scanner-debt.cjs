@@ -1,6 +1,6 @@
 'use strict';
 // Public SEC filings only. Compare normalized company facts with dimensional and custom XML lines.
-const {debtExtension,buildAnnual,reviewAmendment}=require('../lib/scanner-annual.cjs');
+const {marketableGap,extensionBalance,debtExtension,buildAnnual,reviewAmendment}=require('../lib/scanner-annual.cjs');
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function read(url){
  await pause(500);
@@ -15,10 +15,19 @@ async function audit(cik){
  const row=buildAnnual(sub,facts,evidence).years[0],r=row.report;
  const f=row.fields;
  const update=debtExtension(facts,row);
- if(update){
-  const xml=await read(r.url.replace(/\.htm$/,'_htm.xml'));
-  update(xml);
-  if(f.debtCP.value===null)console.log('UNRESOLVED',xml.match(/<tsla:(?:LongTermDebtAndFinanceLeasesCurrent|LongTermDebtAndFinanceLeasesNoncurrent|AccruedAndOtherCurrentLiabilities)[^>]*contextRef="c-4"[^>]*>\d+</g),r.end,r.cik);
+ const gap=marketableGap(facts,row);
+ if(update||gap){
+  const xml=await read(r.url.replace(/\.(html?)$/,'_$1.xml'));
+  if(update)update(xml);
+  const extra=extensionBalance(xml,r,gap);
+  if(extra)f.marketable=extra;
+ }
+ const keys=['revenue','ebit','netIncome','cash','debtCP','debtLP','marketable','inventory','receivables','payables'];
+ const missing=keys.filter(k=>f[k]?.state!=='imported'||!Number.isFinite(f[k].value));
+ console.log('COVER',sub.tickers[0],r.end,missing.join(',')||'ok');
+ for(const [field,tag] of [['debtCP','LiabilitiesCurrent'],['cash','AssetsCurrent']]){
+  const totals=facts.facts['us-gaap'][tag]?.units?.USD?.filter(x=>x.accn===r.accession&&x.end===r.end&&!x.start)||[];
+  if(totals.length===1&&f[field]?.value>totals[0].val/1e6)throw Error('Inconsistent '+field);
  }
  const check={1652044:[1996,46547],1318605:[1569,6584],1543151:[0,10521],1559720:[1999,0]}[Number(cik)];
  if(check&&r.end==='2025-12-31'&&(f.debtCP.value!==check[0]||f.debtLP.value!==check[1]))throw Error('DEBT_FAIL '+[cik,f.debtCP.value,f.debtLP.value,!!update]);
@@ -65,6 +74,7 @@ async function audit(cik){
  }
  console.log('SECXML',cik,ctx.size,[...extra].sort().slice(0,60).join(' '));
 }
-(async()=>{for(const cik of ['0001898496','0001018724','0001652044','0001318605','0001543151','0001559720','0000354950','0000021344','0000018230']){
+(async()=>{for(const cik of ['0001898496','0001018724','0001652044','0001318605','0001543151','0001559720','0000354950','0000021344','0000018230',
+ '0000320193','0000789019','0001045810','0000909832','0000027419','0000104169','0000078003','0000200406','0000034088','0000093410','0000066740','0000077476','0000080424','0000858877','0000050863','0000002488','0001065280','0001283699','0000100885','0000310158','0000063908']){
  try{await audit(cik)}catch(e){console.error(cik,e.message);process.exitCode=1;if(/403|429/.test(e.message))break}
 }})();
