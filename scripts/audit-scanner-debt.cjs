@@ -24,14 +24,15 @@ async function audit(cik){
  }
  const keys=['revenue','ebit','netIncome','cash','debtCP','debtLP','marketable','inventory','receivables','payables'];
  const missing=keys.filter(k=>f[k]?.state!=='imported'||!Number.isFinite(f[k].value));
- console.log('COVER',sub.tickers[0],r.end,missing.join(',')||'ok');
+ if(missing.includes('debtCP'))console.log('GAPS',cik,r.amendments.length,Object.entries(facts.facts['us-gaap']).flatMap(([k,v])=>(v.units?.USD||[]).filter(x=>x.accn===r.accession&&x.end===r.end&&!x.start&&/^(DebtCurrent|LongTermDebt|ShortTermBorrow|NotesAndLoans|CommercialPaper|OtherShortTerm|FinanceLeaseLiability|.*LiabilitiesCurrent|.*PayableCurrent|DeferredRevenueCurrent|ContractWithCustomerLiabilityCurrent|IncomeTaxesPayable|OperatingLeaseLiabilityCurrent)/.test(k)&&!/Payments|FairValue|Year|Interest|Undiscounted/.test(k)).map(x=>k+'='+x.val/1e6)).join(' '));
+ console.log('COVER',(sub.tickers[0]||cik),r.end,missing.join(',')||'ok');
  for(const [field,tag] of [['debtCP','LiabilitiesCurrent'],['cash','AssetsCurrent']]){
   const totals=facts.facts['us-gaap'][tag]?.units?.USD?.filter(x=>x.accn===r.accession&&x.end===r.end&&!x.start)||[];
   if(totals.length===1&&f[field]?.value>totals[0].val/1e6)throw Error('Inconsistent '+field);
  }
  const check={1652044:[1996,46547],1318605:[1569,6584],1543151:[0,10521],1559720:[1999,0]}[Number(cik)];
  if(check&&r.end==='2025-12-31'&&(f.debtCP.value!==check[0]||f.debtLP.value!==check[1]))throw Error('DEBT_FAIL '+[cik,f.debtCP.value,f.debtLP.value,!!update]);
- console.log('DEBT_CHECK',sub.tickers[0],r.end,f.debtCP.value,f.debtLP.value);
+ console.log('DEBT_CHECK',(sub.tickers[0]||cik),r.end,f.debtCP.value,f.debtLP.value);
  if(Number(cik)===21344&&r.end==='2025-12-31'&&(f.debtCP.value!==3373||f.marketable.value!==5536))throw Error('Debt or investment duplication');
  if(Number(cik)===1898496&&r.end==='2025-12-31'){
   if(f.debtCP.value!==696.474)throw Error('Repeated current borrowing');
@@ -40,7 +41,7 @@ async function audit(cik){
  }
  const balances=Object.entries(facts.facts['us-gaap']).flatMap(([tag,item])=>
   (item.units?.USD||[]).filter(x=>!x.start&&x.end===r.end&&x.accn===r.accession&&/^(Cash|Restricted|ShortTermInvestments|MarketableSecurities|AssetsCurrent|OtherShortTermInvestments|PrepaidExpenseAndOtherAssetsCurrent|Funds)/.test(tag)).map(x=>tag+'='+x.val/1e6));
- console.log('LIQUID',sub.tickers[0],r.end,r.url,f.cash.value,f.marketable.value,balances.join(' '));
+ console.log('LIQUID',(sub.tickers[0]||cik),r.end,r.url,f.cash.value,f.marketable.value,balances.join(' '));
  const expected={1018724:[86810,36219],1652044:[30708,96135],1318605:[16513,27546],1543151:[7105,528],1559720:[6560,4454]}[Number(cik)];
  if(expected&&r.end==='2025-12-31'&&(f.cash.value!==expected[0]||f.marketable.value!==expected[1]))throw Error('Liquidity mismatch '+JSON.stringify(r.amendments));
  if(/Restricted/.test([f.cash.tag,f.marketable.tag].join(' ')))throw Error('Restricted balance selected');
