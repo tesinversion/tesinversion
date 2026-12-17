@@ -18,7 +18,23 @@ if(u.pathname==='/rest/v1/rpc/sec_reserve_request_v2'){assert.equal(opts.headers
 assert.equal(u.hostname,'data.sec.gov');if(u.pathname.includes('/submissions/'))return json(sub);if(u.pathname.includes('/companyfacts/'))return json(facts);throw Error(u.pathname);};
 const src=fs.readFileSync('supabase/functions/scanner-preview/index.ts','utf8');new Function('Deno','fetch','setTimeout',src.replace('fetcher=globalThis.fetch','fetcher=fetch'))(mockDeno,fakeFetch,(fn)=>{fn();return 0;});
 async function req(body={action:'scanner',cik:CIK},headers={},method='POST'){return handler(new Request('https://edge.invalid',{method,headers:{origin:ORIGIN,authorization:'Bearer test-token','content-type':'application/json',...headers},...(method==='POST'?{body:JSON.stringify(body)}:{})}));}
-(async()=>{assert.equal((await req({}, {origin:'https://other.invalid'})).status,403);assert.equal(calls.length,0);
+(async()=>{
+ const {reviewAmendment}=require('../lib/scanner-annual.cjs');
+ const amended=structuredClone(sub),am='0000000123-26-000002';
+ for(const [key,val] of Object.entries({form:'10-K/A',accessionNumber:am,reportDate:end,filingDate:'2026-04-20',primaryDocument:'am.htm'}))amended.filings.recent[key].push(val);
+ const note='Explanatory note. Filed solely to: amend Part III, Items 10, 11, 12, 13 and 14 of the original Form 10-K to include the information required by such items and file new certifications of our principal executive officer and principal financial officer as exhibits to this amendment under Item 15 of Part IV hereof pursuant to Rule 12b-15 under the Securities Exchange Act of 1934, as amended (the Exchange Act). This amendment does not otherwise change or update any of the disclosures set forth in the original Form 10-K.';
+ const proof=await reviewAmendment(amended,facts,async()=>note);
+ assert.equal(proof?.accession,am);
+ assert.deepEqual(buildAnnual(amended,facts,proof).years[0].report.amendments,[]);
+ assert.deepEqual(buildAnnual(amended,facts).years[0].report.amendments,[am]);
+ for(const bad of ['',note.replace('solely','primarily'),note.replace('and file','revise Item 8 and file'),note+'<ix:nonFraction name="us-gaap:Assets">']){
+  assert.equal(await reviewAmendment(amended,facts,async()=>bad),undefined);
+ }
+ assert.equal(await reviewAmendment(amended,facts,async()=>{throw Error('offline')}),undefined);
+ const conflict=structuredClone(facts);
+ conflict.facts['us-gaap'].Revenues.units.USD.push(fact(999,{accn:am,form:'10-K/A'}));
+ assert.equal(await reviewAmendment(amended,conflict,async()=>note),undefined);
+ assert.equal((await req({}, {origin:'https://other.invalid'})).status,403);assert.equal(calls.length,0);
 assert.equal((await req({}, {},'OPTIONS')).status,204);assert.equal(calls.length,0);
 assert.equal((await req({}, {authorization:''})).status,401);assert.equal(calls.length,0);
 for(const [mode,status] of [['invalid',401],['unverified',403],['denied',403]]){authMode=mode;const r=await req();assert.equal(r.status,status);assert.ok(!calls.some(x=>x.includes('sec_reserve')));}

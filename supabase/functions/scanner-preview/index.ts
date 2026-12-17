@@ -841,12 +841,14 @@ async function reviewAmendment(sub,facts,read){
  if(m.filed<=original.filed||!m.document||!/^[\w.-]+\.html?$/.test(m.document)||m.accession===original.accession)return;
  for(const [ns,items] of Object.entries(facts.facts||{})){
   if(ns==='dei')continue;
-  for(const item of Object.values(items))for(const rows of Object.values(item.units||{}))if(rows.some(x=>x.accn===m.accession))return;
+  for(const item of Object.values(items))for(const rows of Object.values(item.units||{}))if(!Array.isArray(rows)||rows.some(x=>x?.accn===m.accession))return;
  }
  const url='https://www.sec.gov/Archives/edgar/data/'+id+'/'+m.accession.replace(/-/g,'')+'/'+m.document;
  try{
   const html=await read(url);
-  if(!html||html.length>8e6||/<ix:(?:nonfraction|fraction)\b|restatement of|restate (?:our|the) (?:consolidated )?financial statements/i.test(html))return;
+  if(!html||html.length>8e6)return;
+  for(const [tag] of html.matchAll(/<ix:(?:nonfraction|fraction)\b[^>]*>/gi))if(!/\sname=["']dei:(?:EntityCommonStockSharesOutstanding|EntityPublicFloat)["']/i.test(tag))return;
+  if(/restatement of|restate (?:our|the) (?:consolidated )?financial statements/i.test(html))return;
   const words=html.slice(0,500000).replace(/<[^>]*>/g,' ').replace(/&(?:#\d+|#x[\da-f]+|nbsp|middot|bull);/gi,' ').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
   const scope=words.split('filed solely to ');
   if(scope.length!==2||!scope[0].includes('explanatory note'))return;

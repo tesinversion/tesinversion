@@ -13,7 +13,7 @@ async function audit(cik){
  const facts=JSON.parse(await read('https://data.sec.gov/api/xbrl/companyfacts/CIK'+cik+'.json'));
  const evidence=await reviewAmendment(sub,facts,async url=>{
   const html=await read(url);
-  console.log('SCOPE',url,html.match(/<ix:nonfraction/ig)?.length,html.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').match(/filed solely to.{0,920}/i)?.[0]);
+  console.log('Numeric tags',html.match(/<ix:nonfraction[^>]*>/ig)?.slice(0,4));
   return html;
  });
  const row=buildAnnual(sub,facts,evidence).years[0],r=row.report;
