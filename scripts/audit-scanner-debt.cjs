@@ -1,6 +1,6 @@
 'use strict';
 // Public SEC filings only. Compare normalized company facts with dimensional and custom XML lines.
-const {buildAnnual,reviewAmendment}=require('../lib/scanner-annual.cjs');
+const {debtExtension,buildAnnual,reviewAmendment}=require('../lib/scanner-annual.cjs');
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function read(url){
  await pause(500);
@@ -14,10 +14,10 @@ async function audit(cik){
  const evidence=await reviewAmendment(sub,facts,read);
  const row=buildAnnual(sub,facts,evidence).years[0],r=row.report;
  const f=row.fields;
- if(['TSLA','ABNB'].includes(sub.tickers[0])) {
- const xml=await read(r.url.replace(/\.htm$/,'_htm.xml'));
- console.log('SPLIT',sub.tickers[0],[...new Set([...xml.matchAll(/<([\w.-]+:[\w.-]+)\s[^>]*?>\s*(-?\d+)\s*</g)].filter(m=>[1640,6736,6584,1569,24,6959,1999,2000,13279,8153].includes(Math.abs(+m[2]/1e6))).map(m=>m[1]+'='+m[2]/1e6))].join(' '));
- }
+ const update=debtExtension(facts,row);
+ if(update)update(await read(r.url.replace(/\.htm$/,'_htm.xml')));
+ const check={1652044:[1996,46547],1318605:[1569,6584],1543151:[0,10521],1559720:[1999,0]}[Number(cik)];
+ if(check&&r.end==='2025-12-31'&&(f.debtCP.value!==check[0]||f.debtLP.value!==check[1]))throw Error('DEBT_FAIL '+[cik,f.debtCP.value,f.debtLP.value,!!update]);
  console.log('DEBT_CHECK',sub.tickers[0],r.end,f.debtCP.value,f.debtLP.value);
  if(Number(cik)===21344&&r.end==='2025-12-31'&&(f.debtCP.value!==3373||f.marketable.value!==5536))throw Error('Debt or investment duplication');
  if(Number(cik)===1898496&&r.end==='2025-12-31'){
