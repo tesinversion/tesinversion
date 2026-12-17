@@ -45,6 +45,14 @@ console.log('Scanner edge: shared engine, auth/allowlist, origin, daily limit, u
  const balance=n=>rows(fact(n,{start:undefined}));
  const resolve=(overrides)=>buildAnnual(sub,{cik:CIK,facts:{'us-gaap':{Revenues:rows(fact(100)),GrossProfit:rows(fact(40)),AccountsReceivableGrossCurrent:balance(20),AllowanceForDoubtfulAccountsReceivableCurrent:balance(2),...overrides}}}).years[0].fields;
  const amt=n=>rows(fact(n));
+ const balances=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,balance(v)]));
+ const zeroDebt=balances({LiabilitiesCurrent:10200,AccountsPayableCurrent:417,OtherLiabilitiesCurrent:2648,LongTermDebtCurrent:0,ContractWithCustomerLiabilityCurrent:6905,IncomeTaxesPayable:153,OperatingLeaseLiabilityCurrent:77});
+ assert.equal(resolve(zeroDebt).debtCP.value,0);
+ for(const bad of [{LongTermDebtCurrent:undefined},{LiabilitiesCurrent:balance(10201)},{CommercialPaper:balance(1)},{DebtCurrent:balance(2)}])assert.equal(resolve({...zeroDebt,...bad}).debtCP.value,null);
+ const mixedDebt=balances({LiabilitiesCurrent:32424,ShortTermBorrowings:4464,AccountsPayableCurrent:11491,EmployeeRelatedLiabilitiesCurrent:2529,SalesTaxesPayableCurrent:508,ContractWithCustomerLiabilityCurrent:2575,IncomeTaxesPayable:114,LongTermDebtAndCapitalLeaseObligationsCurrent:4967,OperatingLeaseLiabilityCurrent:1418,OtherAccruedLiabilitiesCurrent:4358,LongTermDebtAndCapitalLeaseObligations:46341,FinanceLeaseLiabilityCurrent:288,FinanceLeaseLiabilityNoncurrent:2675,FinanceLeaseLiability:2963});
+ assert.equal(resolve(mixedDebt).debtCP.value,9143);
+ assert.equal(resolve(mixedDebt).debtLP.value,43666);
+ for(const bad of [{FinanceLeaseLiability:balance(2962)},{LiabilitiesCurrent:balance(32423)},{FinanceLeaseLiabilityCurrent:undefined},{CommercialPaper:balance(4500)}])assert.equal(resolve({...mixedDebt,...bad}).debtCP.value,null);
  const debt={LongTermDebt:balance(100),LongTermDebtNoncurrent:balance(80),ShortTermBorrowings:balance(7),DebtCurrent:balance(27)};
  assert.equal(resolve(debt).debtCP.value,27);
  assert.equal(resolve({...debt,DebtCurrent:balance(28)}).debtCP.value,null);
