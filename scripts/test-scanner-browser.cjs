@@ -49,6 +49,11 @@ await page.goto(host+'/escaner/?ticker=TEST');
 await page.locator('#scanner-report .atlas-title').waitFor();
 assert.equal(await page.locator('#scanner-coverage').count(),0);
 assert.doesNotMatch(await hero.innerText(),/Respuesta recibida|partidas verificadas|Revisar partidas/);
+ await page.locator('#scanner-report .atlas-title').evaluate(el=>el.textContent='International Manufacturing & Technology Holdings Corporation');
+ for(const width of [320,375,850,1366]){
+  await page.setViewportSize({width,height:812});
+  assert.ok(await page.locator('.atlas-hero').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+ }
 signedOut=true;
  for(const ticker of ['COST','AAPL','MSFT','META','WMT','NKE','TGT','CMG']){
   await page.goto(host+'/escaner/?ticker='+ticker);
@@ -59,9 +64,13 @@ signedOut=true;
    assert.equal(await wc.locator('.atlas-wc-grid > :not(.atlas-wc-chart)').count(),0);
    assert.ok(await wc.locator('.atlas-wc-grid').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
    assert.ok(await wc.locator('.atlas-wc-chart').evaluateAll(cards=>cards.every(el=>el.querySelector('.atlas-series-track:not(.atlas-missing) i'))));
+   const header=page.locator('.atlas-hero');
+   assert.ok(await header.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+   assert.ok(await header.locator('.atlas-pillar-meter').evaluateAll(ms=>ms.length===4&&ms.every(m=>m.offsetWidth>m.offsetHeight)));
+   if(width>1000)assert.ok(await header.locator('.atlas-pillar-panel').evaluate(el=>el.offsetHeight<230));
    if(ticker==='TGT'){
    const growth=page.locator('.atlas-pillar').first();
-   assert.equal(await growth.locator('[data-zero] b').innerText(),'0');
+   assert.equal(await growth.locator('[data-zero]').count(),1);assert.equal(await growth.locator('strong').innerText(),'0/5');
    assert.match(await growth.innerText(),/-0,3%/);
    assert.match(await page.locator('.atlas-growth-note').innerText(),/bajaron.*2022.*2026/);
    assert.equal(await page.locator('#scanner-coverage').count(),0);

@@ -390,7 +390,15 @@ function show(company,writeHistory=true){
  try{
  const slots=company.kind==='live'?liveSlots(company):company.kind==='editorial'?JSON.parse($('scanner-editorial').textContent):enrich(company,generic(company));
  const markup=SHELL.replace(/\[\[ (\w+) \]\]/g,(_,k)=>{if(k==='wc'&&!Object.hasOwn(slots,k))return '<section class="atlas-card atlas-full" id="eficiencia-operativa"><h2>Eficiencia operativa · Working Capital</h2>'+note('Esta muestra histórica no incluye los saldos necesarios para calcular el capital de trabajo. Consulta el informe anual para completar la información.')+'</section>';if(!Object.hasOwn(slots,k))throw Error('Falta sección '+k);return slots[k]});
- report.innerHTML=markup;report.dataset.companyTheme=theme(company.ticker);const brandMark=report.querySelector('.atlas-company-title .atlas-ticker-mark');if(brandMark&&company.kind!=='editorial')brandMark.outerHTML=identityMarkup(company);hydrateIdentity(report);
+ report.innerHTML=markup;
+ const copy=report.querySelector('.atlas-hero-copy'),growth=report.querySelector('.atlas-growth-note');
+ if(copy&&growth)copy.append(growth);
+ const average=report.querySelector('.atlas-pillar-average');
+ if(average?.querySelector('strong')?.textContent.trim()==='—'){
+  const count=average.querySelector('small:last-child');
+  if(count)average.replaceChildren(count);else average.remove();
+ }
+ report.dataset.companyTheme=theme(company.ticker);const brandMark=report.querySelector('.atlas-company-title .atlas-ticker-mark');if(brandMark&&company.kind!=='editorial')brandMark.outerHTML=identityMarkup(company);hydrateIdentity(report);
  const coverageLink=report.querySelector('a[href="#scanner-coverage"]');
  if(coverageLink)coverageLink.addEventListener('click',e=>{
   e.preventDefault();
