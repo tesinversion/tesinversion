@@ -12,13 +12,13 @@ async function audit(cik){
  const sub=JSON.parse(await read('https://data.sec.gov/submissions/CIK'+cik+'.json'));
  const facts=JSON.parse(await read('https://data.sec.gov/api/xbrl/companyfacts/CIK'+cik+'.json'));
  const row=buildAnnual(sub,facts).years[0],r=row.report;
- const relevant=/Debt|Borrowing|Paper|Payable|Accrued|LeaseLiabilit|LiabilitiesCurrent|EmployeeRelated|ContractWithCustomerLiability|SalesTax|HeldForSale|CustomerAdvance/i;
+ const relevant=/Debt|Borrowing|Paper|Payable|Accrued|LeaseLiabilit|LiabilitiesCurrent|EmployeeRelated|ContractWithCustomerLiability|SalesTax|HeldForSale|CustomerAdvance|DeferredRevenue|DisposalGroup|DeferredIncome|Unearned/i;
  const lines=new Set();
  for(const [tag,entry] of Object.entries(facts.facts['us-gaap'])){
-  if(!relevant.test(tag))continue;
-  for(const f of entry.units?.USD||[])if(!f.start&&f.end===r.end&&f.accn===r.accession)lines.add(tag+'='+f.val/1e6);
+  
+  for(const f of entry.units?.USD||[])if((relevant.test(tag)||[2575,2570,7120].includes(f.val/1e6))&&!f.start&&f.end===r.end&&f.accn===r.accession)lines.add(tag+'='+f.val/1e6);
  }
- console.log('SECFACTS',cik,r.end,row.fields.debtCP.state,[...lines].sort().join(' '));
+ console.log('SECFACTS',cik,r.end,row.fields.debtCP.state,row.fields.debtCP.value,row.fields.debtLP.value,[...lines].sort().join(' '));
  const xml=await read(r.url.replace(/\.htm$/,'_htm.xml'));
  const ctx=new Map();
  for(const m of xml.matchAll(/<(?:[\w.-]+:)?context\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?context>/g)){
@@ -28,9 +28,9 @@ async function audit(cik){
  }
  const extra=new Set();
  for(const m of xml.matchAll(/<([\w.-]+):([\w.-]+)\b([^>]*?)>\s*(-?\d+(?:\.\d+)?)\s*<\/\1:\2>/g)){
-  if(!relevant.test(m[2])||!(/unitRef="[^"]*USD[^"]*"/i.test(m[3])))continue;
+  if((!relevant.test(m[2])&&![35,7085,2575,2570].includes(Number(m[4])/1e6))||!(/unitRef="[^"]*USD[^"]*"/i.test(m[3])))continue;
   const dim=ctx.get(/contextRef="([^"]+)"/.exec(m[3])?.[1]);
-  if(dim===undefined||dim&&!/Debt|Borrowing|Paper/i.test(m[2]))continue;
+  if(dim===undefined||dim&&![35,7085,2575,2570].includes(Number(m[4])/1e6))continue;
   const value=m[2]+'='+Number(m[4])/1e6;
   if(dim||!lines.has(value))extra.add(m[1]+':'+value+'@'+(dim||'total'));
  }
