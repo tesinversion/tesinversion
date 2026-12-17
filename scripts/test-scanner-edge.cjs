@@ -27,7 +27,8 @@ async function req(body={action:'scanner',cik:CIK},headers={},method='POST'){ret
  assert.equal(proof?.accession,am);
  assert.deepEqual(buildAnnual(amended,facts,proof).years[0].report.amendments,[]);
  assert.deepEqual(buildAnnual(amended,facts).years[0].report.amendments,[am]);
- for(const bad of ['',note.replace('solely','primarily'),note.replace('and file','revise Item 8 and file'),note+'<ix:nonFraction name="us-gaap:Assets">']){
+ assert.ok(await reviewAmendment(amended,facts,async()=>note+' In the event of a restatement of our financial statements'));
+ for(const bad of ['',note+' Restatement of our financial statements',note.replace('solely','primarily'),note.replace('and file','revise Item 8 and file'),note+'<ix:nonFraction name="us-gaap:Assets">']){
   assert.equal(await reviewAmendment(amended,facts,async()=>bad),undefined);
  }
  assert.equal(await reviewAmendment(amended,facts,async()=>{throw Error('offline')}),undefined);

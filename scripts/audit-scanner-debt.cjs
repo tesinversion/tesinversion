@@ -11,12 +11,7 @@ async function read(url){
 async function audit(cik){
  const sub=JSON.parse(await read('https://data.sec.gov/submissions/CIK'+cik+'.json'));
  const facts=JSON.parse(await read('https://data.sec.gov/api/xbrl/companyfacts/CIK'+cik+'.json'));
- const evidence=await reviewAmendment(sub,facts,async url=>{
-  const html=await read(url);
-  const words=html.slice(0,500000).replace(/<[^>]*>/g,' ').replace(/&(?:#\d+|#x[\da-f]+|nbsp|middot|bull);/gi,' ').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-  console.log('scope-check',html.length,html.match(/restatement of|restate (?:our|the) (?:consolidated )?financial statements/i)?.[0],words.indexOf('explanatory note'),words.split('filed solely to ').length,words.split('filed solely to ')[1]?.slice(0,830));
-  return html;
- });
+ const evidence=await reviewAmendment(sub,facts,read);
  const row=buildAnnual(sub,facts,evidence).years[0],r=row.report;
  const f=row.fields;
  const balances=Object.entries(facts.facts['us-gaap']).flatMap(([tag,item])=>

@@ -848,7 +848,8 @@ async function reviewAmendment(sub,facts,read){
   const html=await read(url);
   if(!html||html.length>8e6)return;
   for(const [tag] of html.matchAll(/<ix:(?:nonfraction|fraction)\b[^>]*>/gi))if(!/\sname=["']dei:(?:EntityCommonStockSharesOutstanding|EntityPublicFloat)["']/i.test(tag))return;
-  if(/restatement of|restate (?:our|the) (?:consolidated )?financial statements/i.test(html))return;
+  const statement=html.replace(/<[^>]*>/g,' ').replace(/&(?:nbsp|#160);/gi,' ').replace(/\s+/g,' ');
+  if(/restatement of|restate (?:our|the) (?:consolidated )?financial statements|have been restated/i.test(statement.replace(/in the event of a restatement of our financial statements/gi,'')))return;
   const words=html.slice(0,500000).replace(/<[^>]*>/g,' ').replace(/&(?:#\d+|#x[\da-f]+|nbsp|middot|bull);/gi,' ').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
   const scope=words.split('filed solely to ');
   if(scope.length!==2||!scope[0].includes('explanatory note'))return;
