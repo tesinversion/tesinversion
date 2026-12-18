@@ -11,6 +11,19 @@ await page.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abo
 page.on('pageerror',e=>fail('ERROR',route,e.message.slice(0,120)));page.on('response',r=>{if(r.status()===404)fail('404',r.url())});
 for(route of routes){
  await page.goto(base+route);
+ if(width===375){
+  const problems=await page.evaluate(route=>{
+   const expected='https://tesinversion.com'+route,errors=[];
+   const meta=k=>{const nodes=document.querySelectorAll('meta[property="'+k+'"],meta[name="'+k+'"]');if(nodes.length!==1||!nodes[0].content)errors.push(k);return nodes[0]?.content};
+   if(document.querySelectorAll('link[rel=canonical]').length!==1||document.querySelector('link[rel=canonical]').href!==expected||meta('og:url')!==expected)errors.push('canonical');
+   if(meta('robots')!=='noindex,nofollow')errors.push('preview');
+   if(meta('og:title')!==meta('twitter:title')||meta('description')!==meta('og:description')||meta('twitter:description')!==meta('description'))errors.push('texto');
+   if(meta('og:image')!=='https://tesinversion.com/assets/logo-ai.png'||meta('twitter:image')!==meta('og:image'))errors.push('imagen');
+   for(const el of document.querySelectorAll('script[type="application/ld+json"]'))JSON.parse(el.textContent);
+   return errors;
+  },route);
+  if(problems.length)fail('SEO',route,problems);
+ }
  if(await page.locator('[data-cookie="reject"]:visible').count())await page.locator('[data-cookie="reject"]:visible').first().click();
  let a=await page.evaluate(()=>({w:document.documentElement.scrollWidth,h:document.querySelectorAll('h1').length,links:[...document.links].filter(x=>x.origin===location.origin).map(x=>x.pathname),warn:document.body.innerText.match(/.{0,25}(?:vista de prueba|próximamente|borrador|escáner|iniciar sesión|importar SEC|premium|Mariana,|prueba privada).{0,40}/ig),buttons:[...document.querySelectorAll('button')].filter(e=>e.offsetWidth).map(x=>x.innerText).slice(0,8)}));
  let bad=a.links.filter(l=>!routes.includes(l));if(a.w>width||(a.h!==1&&route!=='/diccionario/')||bad.length||a.warn?.some(x=>!x.includes('Mariana,')))fail(width,route,a.w,a.h,[...new Set(bad)].slice(0,6),a.warn?.slice(0,3));

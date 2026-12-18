@@ -113,6 +113,23 @@ for(const [i,p] of pages.entries()){
  if(!s.includes('name="description"'))s=s.replace('</head>','<meta name="description" content="'+(s.match(/<title>(.*?)<\/title>/)?.[1]||'Arquitectura de la Inversión')+'"></head>');
  s=s.replace(/(href|src)=["']\/(assets\/[\w./-]+)(?:\?[^"']*)?["']/g,(_,attr,file)=>attr+'="/'+asset(file)+'"');
  if(/\/escaner\/|\/cuenta\/|\/laboratorio\/|\/membresia\/|Vista de prueba|BORRADOR DE PRUEBA|En pruebas ·|sec-pilot\.js/i.test(s))throw Error('Revisar ruta '+p);
+ // Keep search snippets and social cards in sync without loading a larger image on the page.
+ const title=s.match(/<title>([^<]+)<\/title>/i)?.[1];
+ const summary=s.match(/<meta name="description" content="([^"]+)"/i)?.[1];
+ if(!title||!summary||/borrador|vista de prueba/i.test(title+summary))throw Error('Metadatos incompletos '+route);
+ const brand='Arquitectura de la Inversión';
+ const image=origin+'/'+asset('assets/logo-ai.png');
+ const cardTitle=title.replace(/ (?:·|\|) (?:Arquitectura de la Inversión|Diccionario del Inversor)$/,'');
+ const article=/<meta property="og:type" content="article"/.test(s);
+ const tags={
+  'og:type':article?'article':'website','og:site_name':brand,'og:url':origin+route,
+  'og:title':cardTitle,'og:description':summary,'og:image':image,'og:image:type':'image/png',
+  'og:image:width':'400','og:image:height':'400','og:image:alt':'Logo de '+brand,
+  'twitter:card':'summary','twitter:site':'@tesinversion','twitter:title':cardTitle,
+  'twitter:description':summary,'twitter:image':image,'twitter:image:alt':'Logo de '+brand
+ };
+ s=s.replace(/<meta\s+(?:name|property)=["'](?:og|twitter):[^>]+>/gi,'')
+  .replace('</head>',()=>Object.entries(tags).map(([name,value])=>'<meta '+(name.startsWith('og:')?'property':'name')+'="'+name+'" content="'+value.replaceAll('"','&quot;')+'">').join('')+'</head>');
  put(p,s);
 }
 for(const m of read('assets/dictionary-app.js').matchAll(/\/(assets\/optimized\/[\w.-]+\.webp)/g))asset(m[1]);

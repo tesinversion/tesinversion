@@ -25,6 +25,9 @@ jobs:
           npx playwright install chromium
           node scripts/check-articles.cjs
           node scripts/test-launch.cjs
+          # Check production output inside this disposable runner. No deployment.
+          CONTEXT=production node scripts/build-launch.cjs
+          node scripts/test-indexing.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
