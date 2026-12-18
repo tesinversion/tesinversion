@@ -18,6 +18,15 @@ for(route of routes){
 }
 await page.goto(base+'/');
 if(width<=375){await page.locator('.ai-menu-toggle').click({timeout:3000});if(!await page.locator('.ai-site-nav a[href="/diccionario/"]').isVisible())fail('menu');}
+for(const r of routes.filter(x=>/^\/calculadoras\/.+\/$/.test(x))){
+ await page.goto(base+r);
+ if(await page.locator('#secTab:visible,#secBox:visible').count())fail('SEC',r);
+ const button=page.locator('#ai-report-download');
+ if(await button.isEnabled({timeout:2500})){
+ const download=page.waitForEvent('download',{timeout:5000});await button.click({timeout:3000});
+ const pdf=await download;if(!pdf.suggestedFilename().endsWith('.pdf'))fail('PDF',r);else console.log('PDF',width,r);
+ }else fail('PDF disabled',r);
+}
 await page.goto(base+'/diccionario/?q=capital');
 if(!await page.locator('body').innerText().then(x=>/capital/i.test(x)))fail('diccionario');
 await page.close();console.log('checked',width,routes.length)

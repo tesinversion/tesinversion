@@ -24,6 +24,10 @@ function asset(p){
     .replace(' cuando la solicitas y, cuando corresponde, la sesión',' cuando la solicitas');
    if(s.includes('supabase.co'))throw Error('Acceso privado en navegación');
   }
+  if(p==='assets/dictionary-app.js')s=s
+   .replace('Fórmula educativa habitual, no una definición universal. La metodología propia para el Escáner está pendiente de aprobación.','Esta fórmula es una de las más utilizadas. Comprueba qué partidas incluye cada empresa al presentar su flujo de caja libre.')
+   .replace('Próximamente','Test del diccionario')
+   .replace('Este nivel todavía no tiene preguntas cargadas. Primero estamos dejando perfecto el nivel básico y luego agregamos los demás.','No se pudo cargar este nivel. Vuelve al menú del test y selecciona otro.');
   if(p==='assets/account-nav.css')s=s.slice(s.indexOf('/* H01'));
   if(p.endsWith('.css'))s=s.replace(/\/\*[\s\S]*?\*\//g,'').replace(/\s*([{};])\s*/g,'$1').trim();
   data=Buffer.from(s);
@@ -62,6 +66,11 @@ for(const [i,p] of pages.entries()){
   .replace(/La tabla histórica se conserva[^<]+/,'El histórico se conserva mientras mantengas abierta esta página. Importar un CSV no cambia las filas añadidas. Descarga el PDF antes de salir.')
   .replace(/La importación automática SEC requiere[^']+/,'Selecciona un año de Apple entre 2020 y 2025 o usa «Añadir manualmente».')
   .replace(' del ejemplo verificado Apple (sin consulta ni consumo de cupo).',' del ejemplo de Apple.');
+ s=s.replace('Esta es una definición educativa habitual, no una fórmula universal ni la metodología propia del Escáner.','Las empresas pueden definir el flujo de caja libre de distintas maneras. Antes de comparar dos cifras, revisa qué inversiones descuenta cada una.')
+  .replace('Aquí comparto el proceso que utilizo para analizar empresas, desde entender su modelo de negocio hasta revisar sus estados financieros, sus riesgos y su valoración. Encontrarás conceptos, calculadoras y ejemplos que te ayudarán a interpretar sus cifras y aplicar ese proceso a tus propias inversiones.','Cuando analizo una empresa, empiezo por entender cómo gana dinero. Después reviso sus estados financieros, sus riesgos y cuánto podría valer. Aquí comparto ese proceso con ejemplos, guías y calculadoras que puedes usar con las empresas que te interesan.')
+  .replace('Elige el recurso que necesitas.','Puedes buscar un concepto, hacer un cálculo o leer un análisis.')
+  .replace('Elige la métrica que necesitas. Cada calculadora tiene sus propios datos, fórmulas y resultados.','Empieza con un ejemplo o introduce las cifras de la empresa que estás analizando.')
+  .replace('</head>','<style>body .ai-site-header .ai-brand small{letter-spacing:.01em} .ai-member-legal a{overflow-wrap:anywhere} .ai-home .hero h1 span{display:inline-block} @media(min-width:681px) and (max-width:900px){#explorar .cards{grid-template-columns:1fr}#explorar .card{display:grid;grid-template-columns:32% 1fr;align-items:center}} @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}}</style></head>');
  if(legal[key])s=s.replace(' (borrador)','').replace(/(<main[^>]*>)[\s\S]*?<\/main>/,'$1'+legal[key]+'</main>');
  if(p==='index.html')s=s.replace(/<meta name="description"[^>]*>/,'<meta name="description" content="Aprende a analizar empresas con seis calculadoras gratuitas, un diccionario financiero y guías de análisis fundamental y valoración.">');
  if(!s.includes('name="description"'))s=s.replace('</head>','<meta name="description" content="'+(s.match(/<title>(.*?)<\/title>/)?.[1]||'Arquitectura de la Inversión')+'"></head>');
