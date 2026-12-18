@@ -42,3 +42,12 @@ console.log('CAPEX investing proof and InvestmentIncomeInterest verified');
 const nonopFacts={...otherIncomeFacts,facts:{'us-gaap':{...otherIncomeFacts.facts['us-gaap'],InterestExpenseNonoperating:otherIncomeFacts.facts['us-gaap'].InterestExpense}}};delete nonopFacts.facts['us-gaap'].InterestExpense;
 const secPnl=pnl.replace('us-gaap:InterestIncomeNonoperating','us-gaap:InvestmentIncomeInterest').replace('us-gaap:InterestExpense"','us-gaap:InterestExpenseNonoperating"');
 assert.equal(verifyCapex(ctx+secPnl,report,nonopFacts).interestNet.value,50);
+
+const {verifyReportedSplit}=require('../lib/scanner-fcf-source.cjs');
+const splitTotal={state:'imported',value:35.729,start,statement:'cash-flow-investing',source:url};
+const split='<p>Capital expenditures (in thousands):</p><table><tr><td>Year Ended December 31</td></tr><tr><td></td><td>2025</td><td>2024</td></tr><tr><td>Sustaining capital</td><td>$</td><td>8,522</td><td>8,287</td></tr><tr><td>Growth</td><td>27,207</td><td>18,031</td></tr><tr><td>Total capital expenditures and acquisitions</td><td>35,729</td><td>51,835</td></tr></table>';
+const proven=verifyReportedSplit(split,report,splitTotal);assert.equal(proven.capexMaintenance.value,8.522);assert.equal(proven.capexGrowth.value,27.207);
+assert.equal(verifyReportedSplit(split,report,{...splitTotal,value:40}).capexSplitReview.state,'review');
+assert.deepEqual(verifyReportedSplit(split.replace('Year Ended','Forecast Year Ended'),report,splitTotal),{});
+assert.deepEqual(verifyReportedSplit(split,report,{...splitTotal,statement:'unknown'}),{});
+console.log('Reported CAPEX: actual, reconciliation, conflict and forecasts OK');

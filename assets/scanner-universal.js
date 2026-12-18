@@ -349,7 +349,7 @@ function liveSlots(company){
   const balance=r=>r&&String(r.report?.cik??'').replace(/^0+/,'')===String(p.company?.cik??'').replace(/^0+/,'')?{inventory:commercialRead(r,String(p.company.cik).replace(/^0+/,''),'inventory'),receivables:commercialRead(r,String(p.company.cik).replace(/^0+/,''),'receivables'),payables:commercialRead(r,String(p.company.cik).replace(/^0+/,''),'payables')}:null;
   const da=a.da?.statement==='cash-flow-operating'?same('da'):null;
   const interest=a.interestNet?.statement==='income-statement'?same('interestNet'):null;
-  return window.AIFCF.calculate({ebit:same('ebit'),da,total:same('capexTotal'),maintenance:same('capexMaintenance'),growth:same('capexGrowth'),interest,tax:same('tax'),withWC:wcMode,current:balance(row),previous:days>=350&&days<=380?balance(prior):null,scale:1e6});
+  return window.AIFCF.calculate({ebit:same('ebit'),da,total:same('capexTotal'),maintenance:same('capexMaintenance'),growth:same('capexGrowth'),reportedSplit:a.capexSplitReview?.state==='review',interest,tax:same('tax'),withWC:wcMode,current:balance(row),previous:days>=350&&days<=380?balance(prior):null,scale:1e6});
  };
  const fcfResults=years.map(fcfFor),currentFCF=fcfResults[0];
  const fcfText=currentFCF.value===null?'Datos pendientes':year;
@@ -452,6 +452,7 @@ function show(company,writeHistory=true){
     if(finite(amount)&&f[key].start&&f[key].start===f.capexMaintenance?.start&&f[key].start===f.capexGrowth?.start&&
        (!finite(total)||f[key].start===f.capexTotal.start))widget.setAttribute(attr,amount);
    }
+   if(f.capexSplitReview?.state==='review')widget.setAttribute('reported-split','');
    section.append(widget);
   }
  }

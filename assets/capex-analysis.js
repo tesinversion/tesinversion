@@ -57,7 +57,7 @@ class CapexAnalysis extends HTMLElement {
    el('reason').textContent=messages[r.method];
   }
   const reset=()=>{for(const id of ['total','da','maintenance','growth'])el(id).value=this.getAttribute(id)??'';
-   el('split').checked=el('maintenance').value!==''&&el('growth').value!=='';
+   el('split').checked=this.hasAttribute('reported-split')||(el('maintenance').value!==''&&el('growth').value!=='');
    update()};
   root.querySelector('button').onclick=reset;
   root.addEventListener('input',update);reset();
