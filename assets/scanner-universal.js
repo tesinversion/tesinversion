@@ -98,18 +98,28 @@ function enrich(company,s){
 }
 
 // Live data adapter: same approved layout, never substitutes missing values.
-async function liveCall(params){
+async function liveCall(params,requestId,allowRetry=true){
  if(!window.AIAccountSession)throw Error('session_required');
  const client=await window.AIAccountSession.getClient();
  const session=await client.auth.getSession();
  if(session.error||!session.data.session)throw Error('session_required');
+ if(requestId!==undefined&&requestId!==generation)throw Error('superseded');
  const response=await fetch('https://cdahthwehsffvvpjmery.supabase.co/functions/v1/scanner-preview',{method:'POST',headers:{apikey:'sb_publishable_1ECISQduGZiDnbQXN8w9ew_E5yvE4WV',Authorization:'Bearer '+session.data.session.access_token,'Content-Type':'application/json'},body:JSON.stringify(params),signal:AbortSignal.timeout(45000),cache:'no-store'});
+ if(response.status===546){
+  if(allowRetry&&params.action==='scanner'&&requestId===generation){
+   status.textContent='La consulta se interrumpió. Reintentando una vez…';
+   await new Promise(resolve=>setTimeout(resolve,1500));
+   if(requestId!==generation)throw Error('superseded');
+   return liveCall(params,requestId,false);
+  }
+  throw Error('worker_limit');
+ }
  const body=await response.json();
  if(!response.ok)throw Error(body.code|| (response.status===401?'session_required':'sec_unavailable'));
  if(body.mode!=='live-preview'||!body.data)throw Error('sec_unavailable');
  return body.data;
 }
-function liveError(e){return ({data_review:'La procedencia de las cifras principales requiere revisión. No se mostrarán resultados incompatibles.',session_required:'Inicia sesión con tu cuenta de prueba para consultar empresas en la SEC.',test_account_only:'Esta cuenta todavía no tiene acceso a la consulta SEC de prueba.',verified_account_required:'Verifica tu correo para continuar.',daily_limit:'Se alcanzó el límite diario de consultas SEC.',busy:'Hay otras consultas en curso. Vuelve a intentarlo.',session_validation:'No se pudo verificar la sesión.',upstream_denied:'La SEC rechazó temporalmente la conexión. La empresa existe en el catálogo, pero no hay un análisis reciente guardado.',upstream_unavailable:'No se pudieron recuperar los informes SEC. La empresa existe en el catálogo; el servicio financiero no está disponible temporalmente.'})[e.message]||'No se pudo completar la consulta SEC. Intenta nuevamente.';}
+function liveError(e){return ({worker_limit:'El escáner alcanzó su límite de procesamiento. Inténtalo más tarde.',data_review:'La procedencia de las cifras principales requiere revisión. No se mostrarán resultados incompatibles.',session_required:'Inicia sesión con tu cuenta de prueba para consultar empresas en la SEC.',test_account_only:'Esta cuenta todavía no tiene acceso a la consulta SEC de prueba.',verified_account_required:'Verifica tu correo para continuar.',daily_limit:'Se alcanzó el límite diario de consultas SEC.',busy:'Hay otras consultas en curso. Vuelve a intentarlo.',session_validation:'No se pudo verificar la sesión.',upstream_denied:'La SEC rechazó temporalmente la conexión. La empresa existe en el catálogo, pero no hay un análisis reciente guardado.',upstream_unavailable:'No se pudieron recuperar los informes SEC. La empresa existe en el catálogo; el servicio financiero no está disponible temporalmente.'})[e.message]||'No se pudo completar la consulta SEC. Intenta nuevamente.';}
 // Identity is independent of the financial model. Verified logos only.
 const brands={CMG:{name:'Chipotle Mexican Grill',domain:'chipotle.com',aliases:['chipotle mexicano','chipotle mexicana','chipotle mexican','chipotle']},TGT:{name:'Target',logo:'https://upload.wikimedia.org/wikipedia/commons/c/c5/Target_Corporation_logo_%28vector%29.svg'},NKE:{name:'Nike',logo:'https://upload.wikimedia.org/wikipedia/commons/a/a6/Logo_NIKE.svg'},WMT:{name:'Walmart',logo:'https://upload.wikimedia.org/wikipedia/commons/6/60/Walmart_spark_%282025%29.svg'},COST:{name:'Costco',logo:'https://upload.wikimedia.org/wikipedia/commons/5/59/Costco_Wholesale_logo_2010-10-26.svg'},MSFT:{name:'Microsoft'},AAPL:{name:'Apple'},META:{name:'Meta'},NVDA:{name:'NVIDIA'},RACE:{name:'Ferrari',logo:'https://www.sec.gov/Archives/edgar/data/1648416/000164841626000024/race-20251231_g25.jpg'},MCO:{name:"Moody’s"},GOOGL:{name:'Alphabet'},GOOG:{name:'Alphabet'}};
 function displayName(c){const b=brands[c.ticker];if(b)return b.name;let n=String(c.name||c.ticker).trim().replace(/\s*\/\s*(?:NEW|DE|MD|NV)\s*\/?$/i,'').replace(/[,\s]+(?:INCORPORATED|CORPORATION|CORP\.?|INC\.?|PLC|LTD\.?|LIMITED|CO\.?)$/i,'').trim();if(n===n.toUpperCase())n=n.split(/\s+/).map(w=>w.length<=3?w:w[0]+w.slice(1).toLowerCase()).join(' ');return n||c.ticker;}
@@ -357,8 +367,9 @@ async function selectLive(company,writeHistory=true){
  const id=++generation;list.hidden=true;status.textContent='Consultando informes anuales de la SEC…';
  try{const cached=profileCache.get(company.cik);const reuse=freshProfile(cached,Date.now());let profile;
  if(reuse)profile=cached.data;
- else try{profile=await liveCall({action:'scanner',cik:company.cik});}
+ else try{profile=await liveCall({action:'scanner',cik:company.cik},id);}
  catch(error){
+  if(id!==generation)return;
   const backup=await publicBackup(company.cik);
   if(!backup)throw error;
   profile=backup;
