@@ -1,0 +1,77 @@
+// Build a separate, allowlisted launch candidate. Source pages remain editable.
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const root=path.resolve(__dirname,'..'),out=path.join(root,'public-launch');
+const read=p=>fs.readFileSync(path.join(root,p),'utf8');
+const put=(p,data)=>{const dest=path.join(out,p);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,data)};
+fs.rmSync(out,{recursive:true,force:true});
+const pages=JSON.parse(read('data/site-layout.json')).pages.map(p=>p.path)
+ .filter(p=>/^(?:index|(?:diccionario|calculadoras(?:\/[a-z-]+)?|contacto|roic|wacc|dcf|margen-de-seguridad|flujo-de-caja-libre)\/index)\.html$/.test(p))
+ .concat(['privacidad/index.html','condiciones/index.html']);
+if(pages.length!==17)throw Error('Revisar catálogo de lanzamiento: '+pages.length);
+const origin='https://tesinversion.com',preview=process.env.CONTEXT!=='production';
+const routes=pages.map(p=>'/'+p.replace(/index\.html$/,''));
+const versions=new Map();
+function asset(p){
+ if(versions.has(p))return versions.get(p);
+ let data=fs.readFileSync(path.join(root,p));
+ if(p.endsWith('.css')||p.endsWith('.js')){
+  let s=data.toString();
+  if(p==='assets/account-nav.js'){
+   s=s.replace(/\/\* F06\.3 [\s\S]*?(?=\/\* H07)/,'')
+    .replace('if(!production){const terms','{const terms')
+    .replace(/<p class="ai-cookie-draft">.*?<\/p>/,'')
+    .replace(/'\+\(!production\?'En esta versión de prueba.*?\:''\)\+'/,'')
+    .replace(' cuando la solicitas y, cuando corresponde, la sesión',' cuando la solicitas');
+   if(s.includes('supabase.co'))throw Error('Acceso privado en navegación');
+  }
+  if(p==='assets/account-nav.css')s=s.slice(s.indexOf('/* H01'));
+  if(p.endsWith('.css'))s=s.replace(/\/\*[\s\S]*?\*\//g,'').replace(/\s*([{};])\s*/g,'$1').trim();
+  data=Buffer.from(s);
+ }
+ const name=/\.(css|js)$/.test(p)?p.replace(/\.(css|js)$/,'.'+crypto.createHash('sha256').update(data).digest('hex').slice(0,12)+'.$1'):p;
+ put(name,data);versions.set(p,name);return name;
+}
+const legal={
+ privacidad:'<h1>Política de privacidad</h1><p>Puedes leer las guías y usar las calculadoras sin crear una cuenta.</p><h2>Datos que se guardan en tu dispositivo</h2><p>Las cifras y los archivos CSV se procesan en tu navegador. Los PDF se generan allí mismo. Si añades resultados a un informe, la selección se conserva en la pestaña hasta que la vacíes o cierres la sesión de navegación. Los favoritos y las preferencias del diccionario se guardan en tu navegador. Puedes eliminarlos borrando los datos del sitio.</p><h2>Cookies y medición de visitas</h2><p>Guardamos tu elección de cookies durante un máximo de 180 días. Si aceptas la medición, Google Analytics recibe información sobre las páginas que visitas y cómo usas el sitio. Puedes cambiar tu decisión en «Preferencias de cookies», al pie de la página.</p><h2>Contacto y suscripciones</h2><p>El formulario abre tu aplicación de correo. Solo recibimos el mensaje si lo envías. Usamos la información que compartes para atender tu consulta. Substack gestiona las suscripciones de acuerdo con su <a href="https://substack.com/privacy">política de privacidad</a>.</p><h2>Alojamiento y proveedores</h2><p>Netlify aloja esta web y puede registrar datos técnicos, como la dirección IP y las solicitudes recibidas, para mantener el servicio y protegerlo. Los proveedores pueden procesar datos fuera de Costa Rica.</p><h2>Consultas sobre tus datos</h2><p>Para consultar, corregir o solicitar la eliminación de tus datos, escribe a <a href="mailto:info@tesinversion.com">info@tesinversion.com</a>.</p>',
+ condiciones:'<h1>Condiciones de uso</h1><h2>Contenido educativo</h2><p>Comparto mi análisis y opinión como inversor individual. El contenido es educativo e informativo. No constituye recomendación de compra, venta ni asesoramiento financiero. Invertir implica riesgos, incluida la posible pérdida del capital.</p><h2>Calculadoras e informes</h2><p>Puedes utilizar las seis calculadoras de forma gratuita, introducir cifras manualmente o importar un CSV. Los resultados dependen de los datos, las unidades y los supuestos que elijas. Comprueba las cifras en los informes originales de cada empresa y revisa las fórmulas antes de utilizar los resultados.</p><h2>Enlaces externos</h2><p>Al abrir un artículo o suscribirte en Substack, se aplican las condiciones de esa plataforma.</p><h2>Contacto</h2><p>Si encuentras un error, escribe a <a href="mailto:info@tesinversion.com">info@tesinversion.com</a> e indica la página y el cálculo que revisaste. Evita incluir información financiera personal. Puedes consultar la <a href="/privacidad/">política de privacidad</a>.</p>'
+};
+
+for(const [i,p] of pages.entries()){
+ const route=routes[i],key=p.split('/')[0];
+ let s=read(p).replace(/<a href="\/escaner\/"[^>]*>Escáner<\/a>/g,'')
+ .replace(/<div class="preview">[^<]+<\/div>/g,'')
+ .replace(/<article class="card"><div class="card-art scanner-art"[\s\S]*?<\/article>/g,'')
+ .replace('#explorar .cards{grid-template-columns:repeat(4,minmax(0,1fr))}','#explorar .cards{grid-template-columns:repeat(3,minmax(0,1fr))}')
+ .replace('#explorar .cards{grid-template-columns:repeat(2,minmax(0,1fr))}','#explorar .cards{grid-template-columns:repeat(3,minmax(0,1fr))}')
+ .replace(/<section class="ai-premium-teaser"[\s\S]*?<\/section>/g,'')
+ .replace('Acceso libre: introduce las cifras o importa un CSV. La conexión SEC está en pruebas.','Introduce las cifras manualmente o importa un archivo CSV. Puedes descargar tus resultados en PDF.')
+ .replace('Vista de prueba: al pulsar Enviar se abre tu aplicación de correo. Debes confirmar el envío allí; la web no guarda estos datos.','Se abrirá tu aplicación de correo para que revises y envíes el mensaje. La web no guarda estos datos.')
+ .replace('disabled>Enviar</button>','disabled>Preparar correo</button>')
+ .replace(/<script[^>]*src="\/assets\/sec-pilot.js"[^>]*><\/script>|<link[^>]*href="\/assets\/sec-pilot.css"[^>]*>/g,'')
+ .replace(/<button[^>]*id="secTab"[^>]*>.*?<\/button>/g,'')
+ .replace(/<div class="ai-sec-panel" id="secBox"([^>]+)>[\s\S]*?(?=<div id="secSummary")/g,'<div id="secBox"$1></div>')
+ .replace(/<meta name="robots"[^>]*>|<link rel="canonical"[^>]*>/gi,'')
+ .replace('</head>','<link rel="canonical" href="'+origin+route+'"><meta name="robots" content="'+(preview?'noindex,nofollow':'index,follow')+'"></head>')
+ .replace(/© 2026/g,'© 2027')
+ .replace(/<link rel="preload" href="\/assets\/account-nav.js"[^>]*>/g,'')
+ .replace('<script fetchpriority="high" src="/assets/account-nav.js">','<script defer src="/assets/account-nav.js">');
+ if(route==='/calculadoras/working-capital/')s=s
+  .replace(/Añade el ejercicio del formulario[^<]+/,'Añade el ejercicio actual o introduce otro año y completa sus cifras. Puedes editar o quitar cualquier fila.')
+  .replace(/Prueba el ejemplo Apple 2020–2025[^<]+/,'Si estás usando el ejemplo de Apple, elige un año de 2020 a 2025 para cargar sus cifras. Para otras empresas, usa «Añadir manualmente».')
+  .replace('>Añadir período</button>','>Cargar año de Apple</button>')
+  .replace(/La tabla histórica se conserva[^<]+/,'El histórico se conserva mientras mantengas abierta esta página. Importar un CSV no cambia las filas añadidas. Descarga el PDF antes de salir.')
+  .replace(/La importación automática SEC requiere[^']+/,'Selecciona un año de Apple entre 2020 y 2025 o usa «Añadir manualmente».')
+  .replace(' del ejemplo verificado Apple (sin consulta ni consumo de cupo).',' del ejemplo de Apple.');
+ if(legal[key])s=s.replace(' (borrador)','').replace(/(<main[^>]*>)[\s\S]*?<\/main>/,'$1'+legal[key]+'</main>');
+ if(p==='index.html')s=s.replace(/<meta name="description"[^>]*>/,'<meta name="description" content="Aprende a analizar empresas con seis calculadoras gratuitas, un diccionario financiero y guías de análisis fundamental y valoración.">');
+ if(!s.includes('name="description"'))s=s.replace('</head>','<meta name="description" content="'+(s.match(/<title>(.*?)<\/title>/)?.[1]||'Arquitectura de la Inversión')+'"></head>');
+ s=s.replace(/(href|src)=["']\/(assets\/[\w./-]+)(?:\?[^"']*)?["']/g,(_,attr,file)=>attr+'="/'+asset(file)+'"');
+ if(/\/escaner\/|\/cuenta\/|\/laboratorio\/|\/membresia\/|Vista de prueba|BORRADOR DE PRUEBA|En pruebas ·|sec-pilot\.js/i.test(s))throw Error('Revisar ruta '+p);
+ put(p,s);
+}
+for(const m of read('assets/dictionary-app.js').matchAll(/\/(assets\/optimized\/[\w.-]+\.webp)/g))asset(m[1]);
+put('sitemap.xml','<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+routes.map(r=>'<url><loc>'+origin+r+'</loc></url>').join('')+'</urlset>');
+put('robots.txt',preview?'User-agent: *\nDisallow: /\n':'User-agent: *\nAllow: /\nSitemap: '+origin+'/sitemap.xml\n');
+put('_headers','/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n'+(preview?'  X-Robots-Tag: noindex, nofollow\n':'')+[...versions.values()].filter(x=>/\.(css|js)$/.test(x)).map(x=>'/'+x+'\n  Cache-Control: public, max-age=31536000, immutable\n').join(''));
+put('404.html','<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Página no encontrada · Arquitectura de la Inversión</title><style>body{font:1.1rem/1.6 system-ui;color:#182956;background:#f6f8fc;margin:15vh auto;padding:1.5rem;max-width:36rem}a{color:#204bad}h1{line-height:1.15}</style><main><p>Arquitectura de la Inversión</p><h1>No encontramos esta página</h1><p>El enlace puede haber cambiado. Puedes volver al <a href="/">inicio</a>, buscar en el <a href="/diccionario/">diccionario</a> o abrir las <a href="/calculadoras/">calculadoras</a>.</p></main></html>');
+console.log('Launch pages:',pages.length,'assets:',versions.size);
