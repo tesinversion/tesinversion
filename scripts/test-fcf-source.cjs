@@ -1,0 +1,16 @@
+'use strict';
+const assert=require('node:assert/strict'),{verifyStatements}=require('../lib/scanner-fcf-source.cjs');
+const start='2025-01-01',end='2025-12-31',accession='0000000123-26-000001',filed='2026-02-01',url='https://www.sec.gov/Archives/edgar/data/123/000000012326000001/test.htm',report={cik:'123',start,end,accession,filed,url,amendments:[]};
+const entries={DepreciationDepletionAndAmortization:200,NetCashProvidedByUsedInOperatingActivities:900,OperatingIncomeLoss:1000,NetIncomeLoss:700,InterestIncomeNonoperating:100,InterestExpense:50};
+const facts={cik:'123',facts:{'us-gaap':Object.fromEntries(Object.entries(entries).map(([k,v])=>[k,{units:{USD:[{start,end,accn:accession,filed,form:'10-K',val:v*1e6}]}}]))}};
+const row=(k,l=k)=>'<tr><td>'+l+'</td><td><ix:nonfraction name="us-gaap:'+k+'" contextref="c" unitref="u" scale="6">'+entries[k]+'</ix:nonfraction></td></tr>';
+const ctx='<xbrli:context id="c"><xbrli:entity><xbrli:identifier>123</xbrli:identifier></xbrli:entity><xbrli:period><xbrli:startDate>'+start+'</xbrli:startDate><xbrli:endDate>'+end+'</xbrli:endDate></xbrli:period></xbrli:context><xbrli:unit id="u"><xbrli:measure>iso4217:USD</xbrli:measure></xbrli:unit>';
+const cfo='<table>'+row('DepreciationDepletionAndAmortization','Depreciation and amortization')+row('NetCashProvidedByUsedInOperatingActivities','Net cash from operating activities')+'</table>',pnl='<table>'+row('OperatingIncomeLoss')+row('InterestIncomeNonoperating')+row('InterestExpense')+row('NetIncomeLoss')+'</table>';
+const out=verifyStatements(ctx+cfo+pnl,report,facts);
+assert.equal(out.da.value,200);assert.equal(out.da.statement,'cash-flow-operating');assert.equal(out.interestNet.value,50);assert.equal(out.interestNet.statement,'income-statement');
+assert.equal(verifyStatements(ctx+pnl,report,facts).da,undefined);
+assert.equal(verifyStatements(ctx+cfo,report,facts).interestNet,undefined);
+assert.equal(verifyStatements(ctx+cfo.replace('>200<','>201<'),report,facts).da,undefined);
+assert.equal(verifyStatements(ctx.replace('iso4217:USD','iso4217:EUR')+cfo+pnl,report,facts).da,undefined);
+assert.deepEqual(verifyStatements(ctx+cfo+pnl,{...report,amendments:['amendment']},facts),{});
+console.log('Ubicación de D&A e intereses OK');

@@ -20,35 +20,29 @@ class CapexAnalysis extends HTMLElement {
  <label><input type="checkbox" id="split"> La empresa informa mantenimiento y crecimiento por separado</label>
  <div class="fields" id="parts" hidden><label>Mantenimiento reportado<input type="number" id="maintenance" min="0" step="any" inputmode="decimal"></label><label>Crecimiento reportado<input type="number" id="growth" min="0" step="any" inputmode="decimal"></label></div>
  <div id="estimate"><div class="fields"><label>Depreciación y amortización del flujo de caja operativo<input type="number" id="da" min="0" step="any" inputmode="decimal"></label></div>
- <label><input type="checkbox" id="aggressive"> La empresa está en expansión agresiva en este ejercicio</label>
- <p id="memory"></p>
- <small>Solo en expansión agresiva, si el CAPEX supera la depreciación y amortización por al menos US$1, usamos esta última para estimar el mantenimiento. La diferencia corresponde al crecimiento estimado.</small></div>
+ <small>Si no hay desglose, se selecciona automáticamente el menor entre CAPEX total y D&A. El mantenimiento y crecimiento resultantes son estimaciones.</small></div>
  <div aria-live="polite"><div class="results"></div><p id="reason"></p></div>
  <button type="button">Restablecer cifras</button></details>`;
-  const el=id=>root.getElementById(id),box=el('aggressive');
-  const key='ai:capex:expansion:v1:'+this.getAttribute('ticker')+':'+this.getAttribute('period');
+  const el=id=>root.getElementById(id);
   el('period').textContent=(scan?this.getAttribute('ticker')+' · Cierre '+this.getAttribute('period')+'. ':'')+'Usa importes positivos del mismo ejercicio y en la misma escala. El desglose entre tangibles e intangibles forma parte del total.';
   if(scan){
    el('scale').value='1000000';el('scale').disabled=true;
-   try{box.checked=localStorage.getItem(key)==='1'}catch{}
-   el('memory').textContent='La selección de expansión se guarda en este navegador solo para esta empresa y cierre.';
-   box.addEventListener('change',()=>{try{if(box.checked)localStorage.setItem(key,'1');else localStorage.removeItem(key)}catch{el('memory').textContent='La selección solo se aplica a esta consulta.'}});
   }
   const messages={
    invalid:'Revisa los importes. Usa cifras positivas o cero.',
    missing:'Introduce el CAPEX total del ejercicio.',
    incomplete:'Completa las dos partidas reportadas.',
    conflict:'El desglose no coincide con el total. Revisa las cifras y la escala.',
-   pending:'Falta la depreciación y amortización del flujo operativo para hacer la comparación.',
+   fallback:'Sin D&A verificable se conserva el CAPEX reportado. El desglose queda pendiente.',
    reported:'Usamos el mantenimiento informado por la empresa.',
-   total:'Se conserva el CAPEX total. Sin un desglose, el importe destinado a crecimiento queda sin determinar.',
-   proxy:'El mantenimiento se estima con la depreciación y amortización del flujo operativo. El crecimiento es la diferencia frente al total.'
+   
+   proxy:'Estimación automática: menor entre CAPEX total y D&A. La diferencia frente al total es crecimiento estimado.'
   };
   function update(){
    const split=el('split').checked,scale=Number(el('scale').value);
    el('parts').hidden=!split;el('estimate').hidden=split;
    const read=id=>el(id).validity.badInput?NaN:el(id).value===''?null:el(id).valueAsNumber;
-   const r=window.allocateCapex({total:read('total'),scale,aggressive:box.checked,...(split?{maintenance:read('maintenance'),growth:read('growth')}:{da:read('da')})});
+   const r=window.allocateCapex({total:read('total'),scale,reportedSplit:split,...(split?{maintenance:read('maintenance'),growth:read('growth')}:{da:read('da')})});
    const results=root.querySelector('.results');results.replaceChildren();
    const suffix=scale===1?' USD':scale===1000?' mil USD':' M USD';
    const add=(name,value)=>{const card=document.createElement('div'),n=document.createElement('strong');card.append(name,n);n.textContent=value.toLocaleString('es-ES',{maximumFractionDigits:8})+suffix;results.append(card)};
@@ -64,7 +58,7 @@ class CapexAnalysis extends HTMLElement {
   }
   const reset=()=>{for(const id of ['total','da','maintenance','growth'])el(id).value=this.getAttribute(id)??'';
    el('split').checked=el('maintenance').value!==''&&el('growth').value!=='';
-   if(!scan)box.checked=false;update()};
+   update()};
   root.querySelector('button').onclick=reset;
   root.addEventListener('input',update);reset();
  }

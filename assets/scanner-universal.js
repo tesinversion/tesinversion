@@ -346,7 +346,20 @@ function liveSlots(company){
  const splitCash=finite(v('shortInvestments'))&&finite(v('currentSecurities'))&&finite(v('marketable'))&&Math.abs(v('shortInvestments')+v('currentSecurities')-v('marketable'))<1e-8;
  const splitDebt=finite(v('currentLoans'))&&finite(v('currentMaturities'))&&finite(v('debtCP'))&&Math.abs(v('currentLoans')+v('currentMaturities')-v('debtCP'))<1e-8;
  base.s4='<div class="atlas-table-wrap"><table class="atlas-table"><thead><tr><th scope="col">M USD</th><th scope="col">'+escapeHTML(year)+'</th></tr></thead><tbody>'+[...(splitDebt?[[ 'Préstamos y pagarés CP',v('currentLoans')],['Vencimientos corrientes de deuda LP',v('currentMaturities')]]:[]),[splitDebt?'Total deuda financiera CP':'Deuda financiera CP',v('debtCP'),'debtCP'],['Deuda financiera LP',v('debtLP'),'debtLP'],['Deuda financiera total',debtTotal],...(cashOnly?[]:[['Efectivo y equivalentes',v('cash'),'cash']]),...(cashOnly?[]:splitCash?[[ 'Inversiones a corto plazo',v('shortInvestments')],['Valores negociables corrientes',v('currentSecurities')]]:[['Inversiones CP',v('marketable'),'marketable']]),[cashOnly?'Caja total (efectivo y equivalentes)':splitCash?'Caja e inversiones corrientes':'Caja total',cashTotal],[position===null?'Posición financiera':position<0?'Caja neta':position>0?'Deuda neta':'Posición equilibrada',position===null?null:Math.abs(position)],['Patrimonio',v('equity')]].map(([l,x,k])=>'<tr><th scope="row">'+l+'</th><td>'+(k?fieldDisplay(k):num(x))+'</td></tr>').join('')+'</tbody></table></div>'+(cashOnly?note('El balance cuadra sin inversiones corrientes separadas. Se excluye el efectivo restringido.'):'')+(f.debtLP?.method==='reported-balance'?note('Deuda a largo plazo según balance. No se identificó un desglose separado de arrendamientos financieros.'):'')+scText+note(position===null?'Posición financiera pendiente: faltan partidas verificadas.':'Deuda financiera total menos caja total. '+(finite(lev)?'Posición financiera / EBIT: '+lev.toFixed(2).replace('.',',')+'x.':''))+source;
- base.wc=workingCapitalSection(p);
+ const wcPolicy=window.AIFCF.wcPolicy(p.company),wcMode=wcPolicy===null?(company.wcOverride??null):wcPolicy;
+ base.wc=wcMode===false?'':wcMode===true?workingCapitalSection(p):'<section class="atlas-card atlas-full"><h2>Working Capital</h2>'+note('Clasificación del negocio pendiente. No se presupone que el capital de trabajo sea cero.')+'</section>';
+ const fcfFor=(row,i)=>{
+  const a=row?.fields||{},start=a.ebit?.start,prior=years[i+1],days=prior?(Date.parse(row.end)-Date.parse(prior.end))/86400000:0;
+  const same=k=>start&&a[k]?.start===start?read(row,k):null;
+  const balance=r=>r&&String(r.report?.cik??'').replace(/^0+/,'')===String(p.company?.cik??'').replace(/^0+/,'')?{inventory:read(r,'inventory'),receivables:read(r,'receivables'),payables:read(r,'payables')}:null;
+  const da=a.da?.statement==='cash-flow-operating'?same('da'):null;
+  const interest=a.interestNet?.statement==='income-statement'?same('interestNet'):null;
+  return window.AIFCF.calculate({ebit:same('ebit'),da,total:same('capexTotal'),maintenance:same('capexMaintenance'),growth:same('capexGrowth'),interest,tax:same('tax'),withWC:wcMode,current:balance(row),previous:days>=350&&days<=380?balance(prior):null,scale:1e6});
+ };
+ const fcfResults=years.map(fcfFor),currentFCF=fcfResults[0];
+ const fcfText=currentFCF.value===null?'Datos pendientes':year;
+ base.kpis=kpi('Ingresos',finite(rev)?num(rev)+' M':'—','USD · '+year)+kpi('Margen operativo',pct(margin),year)+kpi('Beneficio neto atribuible',finite(net)?num(net)+' M':'—','USD · '+year)+kpi('FCF',money(currentFCF.value),fcfText);
+ base.s5=(wcPolicy===null?'<label for="fcf-wc-policy">¿Depende el negocio de inventario físico?</label> <select id="fcf-wc-policy"><option value="">Seleccionar</option><option value="yes"'+(wcMode===true?' selected':'')+'>Sí</option><option value="no"'+(wcMode===false?' selected':'')+'>No</option></select>':'')+(currentFCF.value===null?note('FCF pendiente: '+currentFCF.missing.join(' · ')+'.'):note('FCF '+year+': '+money(currentFCF.value)+' · CAPEX de mantenimiento '+money(currentFCF.capex.selected)+(currentFCF.capex.method==='proxy'?' (estimado)':' (reportado)')+'.'))+barSeries([...years].reverse(),row=>row.end.slice(0,4),row=>fcfResults[years.indexOf(row)].value,'','#288c80')+note('EBIT + D&A del flujo operativo − CAPEX de mantenimiento + intereses netos − impuestos − variación WC aplicable. Metodología propia; no equivale al flujo de caja reportado.')+'<a class="atlas-source" href="/calculadoras/free-cash-flow/">Abrir calculadora de Free Cash Flow</a>'+source;
  const available=(key,label,color)=>years.some(row=>finite(read(row,key)))?series(key,label,color):'';
  const capex=v('capexTotal'),ppe=v('capexPPE'),intang=v('capexIntangibles');
  const capexNotes=finite(capex)?(f.capexTotal.method==='sum'?'Suma de compras tangibles e intangibles del mismo ejercicio.':'Total de compras de activos productivos reportado en el flujo de inversión.')+
@@ -429,6 +442,7 @@ function show(company,writeHistory=true){
  const markup=SHELL.replace(/\[\[ (\w+) \]\]/g,(_,k)=>{if(k==='wc'&&!Object.hasOwn(slots,k))return '<section class="atlas-card atlas-full" id="eficiencia-operativa"><h2>Eficiencia operativa · Working Capital</h2>'+note('Esta muestra histórica no incluye los saldos necesarios para calcular el capital de trabajo. Consulta el informe anual para completar la información.')+'</section>';if(!Object.hasOwn(slots,k))throw Error('Falta sección '+k);return slots[k]});
  report.innerHTML=markup;
  if(company.kind==='live'){
+  report.querySelector('#fcf-wc-policy')?.addEventListener('change',event=>{const v=event.target.value;show({...company,wcOverride:v==='yes'?true:v==='no'?false:null},false);});
   const row=company.profile.years[0],section=report.querySelector('#reinversion-capex');
   if(section){
    const widget=document.createElement('ai-capex');
@@ -436,7 +450,7 @@ function show(company,writeHistory=true){
    widget.setAttribute('period',row.end);
    const total=get('capexTotal',row),da=get('da',row),f=row.fields;
    if(finite(total))widget.setAttribute('total',total);
-   if(finite(da)&&finite(get('cashFlow',row))&&f.da.start&&f.da.start===f.cashFlow.start&&
+   if(f.da?.statement==='cash-flow-operating'&&finite(da)&&finite(get('cashFlow',row))&&f.da.start&&f.da.start===f.cashFlow.start&&
       (!finite(total)||f.da.start===f.capexTotal.start))widget.setAttribute('da',da);
    for(const [attr,key] of [['maintenance','capexMaintenance'],['growth','capexGrowth']]){
     const amount=get(key,row);

@@ -58,6 +58,7 @@ signedOut=true;
  for(const ticker of ['COST','AAPL','MSFT','META','WMT','NKE','TGT','CMG']){
   await page.goto(host+'/escaner/?ticker='+ticker);
   const wc=page.locator('#eficiencia-operativa');
+  if(['MSFT','META'].includes(ticker)){assert.equal(await wc.count(),0);assert.match(await page.locator('.atlas-hero-copy').innerText(),/Respaldo guardado/);continue;}
   await wc.waitFor();
   for(const width of [1322,375]){
    await page.setViewportSize({width,height:812});
