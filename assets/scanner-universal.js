@@ -394,14 +394,16 @@ async function selectLive(company,writeHistory=true){
   const backup=await publicBackup(company.cik);
   if(!backup)throw error;
   profile=backup;
- }{const latest=profile?.years?.[0],cik=x=>String(x??'').replace(/^0+/,'');if(!latest?.report){if(id===generation)status.textContent=profile?.reason||'No hay informe anual compatible.';return;}if(!fiscalDate(latest.end)||latest.end!==latest.report.end||profile.currency!=='USD'||profile.scale!=='millones'||cik(profile.company?.cik)!==cik(company.cik)||cik(latest.report?.cik)!==cik(company.cik)||!sourceURL(latest)||['revenue','ebit','netIncome'].some(k=>latest.fields?.[k]?.state==='imported'&&!finite(get(k,latest))))throw Error('data_review');if(!['revenue','ebit','netIncome','cash','equity'].some(k=>finite(get(k,latest)))){if(id===generation)status.textContent=profile?.reason||'No hay cifras verificadas.';return;}if(!reuse)profileCache.set(company.cik,{at:Date.now(),data:profile});if(profileCache.size>20)profileCache.delete(profileCache.keys().next().value);}if(id!==generation)return;let scannerAdmin=false;
+ }
+ let scannerAdmin=false;
  try{
   const client=await window.AIAccountSession?.getClient();
   const verified=await client?.auth?.getUser?.();
   scannerAdmin=!verified?.error&&verified?.data?.user?.app_metadata?.scanner_admin===true;
  }catch{ /* Public view by default. */ }
  if(id!==generation)return;
- show({...company,scannerAdmin,profile,receivedAt:profileCache.get(company.cik).at,reuse},writeHistory);const rendered=generation;if(!report.hidden&&report.dataset.companyTheme===theme(company.ticker)&&profile.dataOrigin!=='verified-backup'&&get('revenue',profile.years[0])>0)loadSegments(company,profile,rendered);}
+ const pendingMessage=fallback=>scannerAdmin&&profile?.reason?profile.reason:fallback;
+ {const latest=profile?.years?.[0],cik=x=>String(x??'').replace(/^0+/,'');if(!latest?.report){if(id===generation)status.textContent=pendingMessage('No hay un informe anual compatible para esta empresa.');return;}if(!fiscalDate(latest.end)||latest.end!==latest.report.end||profile.currency!=='USD'||profile.scale!=='millones'||cik(profile.company?.cik)!==cik(company.cik)||cik(latest.report?.cik)!==cik(company.cik)||!sourceURL(latest)||['revenue','ebit','netIncome'].some(k=>latest.fields?.[k]?.state==='imported'&&!finite(get(k,latest))))throw Error('data_review');if(!['revenue','ebit','netIncome','cash','equity'].some(k=>finite(get(k,latest)))){if(id===generation)status.textContent=pendingMessage('No pudimos verificar las cifras de esta empresa. Inténtalo más tarde.');return;}if(!reuse)profileCache.set(company.cik,{at:Date.now(),data:profile});if(profileCache.size>20)profileCache.delete(profileCache.keys().next().value);}if(id!==generation)return; show({...company,scannerAdmin,profile,receivedAt:profileCache.get(company.cik).at,reuse},writeHistory);const rendered=generation;if(!report.hidden&&report.dataset.companyTheme===theme(company.ticker)&&profile.dataOrigin!=='verified-backup'&&get('revenue',profile.years[0])>0)loadSegments(company,profile,rendered);}
  catch(e){if(id===generation)status.textContent=liveError(e);}
 }
 async function loadSegments(company,profile,rendered){
