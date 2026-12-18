@@ -58,8 +58,17 @@ for(const [i,p] of pages.entries()){
  .replace(/<meta name="robots"[^>]*>|<link rel="canonical"[^>]*>/gi,'')
  .replace('</head>','<link rel="canonical" href="'+origin+route+'"><meta name="robots" content="'+(preview?'noindex,nofollow':'index,follow')+'"></head>')
  .replace(/© 2026/g,'© 2027')
- .replace('aria-label="Arquitectura de la Inversión, inicio"','aria-label="Arquitectura de la Inversión Por Mariana, inicio"');
+ .replace('aria-label="Arquitectura de la Inversión, inicio"','title="Inicio"');
  if(route==='/diccionario/'){
+  // Initialize privacy choices before the dictionary data and preserve stored consent.
+  const nav=asset('assets/account-nav.js');
+  const js=fs.readFileSync(path.join(out,nav),'utf8');
+  const banner=js.match(/banner\.innerHTML='([^']+)';/)[1];
+  const privacy=js.replace("if(!footer||document.getElementById('ai-cookie-banner'))return;","if(!footer)return;")
+   .replace(/const banner=document.createElement\('section'\);[\s\S]*?document.body.append\(banner\);/,"const banner=document.getElementById('ai-cookie-banner');");
+  s=s.replace(/<link [^>]*href="https:\/\/fonts\.(?:googleapis|gstatic)\.com[^>]*>/g,'')
+   .replace(/<link rel="preload" href="\/assets\/account-nav.js"[^>]*>/g,'')
+   .replace('<script fetchpriority="high" src="/assets/account-nav.js"></script>',()=>'<section id="ai-cookie-banner" aria-labelledby="ai-cookie-heading" hidden>'+banner+'</section><script>'+privacy+'</script>');
   // Render the index introduction while terms load. Keep direct term links intact.
   const terms=JSON.parse(read('assets/terminos.js').split('window.DICTIONARY_TERMS = ')[1].trim().replace(/;$/,''));
   const categories=new Set(terms.map(t=>t.cat)).size;

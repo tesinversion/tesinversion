@@ -29,6 +29,11 @@ for(const r of routes.filter(x=>/^\/calculadoras\/.+\/$/.test(x))){
 }
 await page.goto(base+'/diccionario/?q=capital');
 if(!await page.locator('body').innerText().then(x=>/capital/i.test(x)))fail('diccionario');
+await page.goto(base+'/diccionario/#term=roic');
+await page.locator('#term-roic').waitFor({state:'visible',timeout:5000});
+if(await page.locator('#ai-cookie-banner').isVisible())fail('preferencia no conservada');
+await page.locator('.ai-cookie-manage').first().click({timeout:3000});
+await page.locator('#ai-cookie-settings [data-cookie=reject]').click({timeout:3000});
 for(const level of ['basico','intermedio','avanzado']){
  await page.goto(base+'/diccionario/#test-'+level);
  await page.locator('.quiz-question-card').first().waitFor({state:'visible',timeout:5000});
