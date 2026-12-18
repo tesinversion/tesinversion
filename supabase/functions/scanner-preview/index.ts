@@ -1410,7 +1410,30 @@ function verifyStatements(html,report,facts){
  if(interestCandidates.length&&interestCandidates.every(x=>x.value===interestCandidates[0].value&&x.start===interestCandidates[0].start))results.interestNet=interestCandidates[0];
  return results;
 }
-module.exports={verifyStatements};
+// Amazon's balance combines customers with vendors/other receivables and investment payables.
+// Parse only the two explicit comparative note disclosures, require SEC balance facts of the same filing.
+// No narrative value is reused for another issuer, year or amended report.
+function verifyCommercialWC(html,report,facts){
+ if(typeof html!=='string'||html.length>8e6||!report||report.amendments?.length||report.form!=='10-K'||String(report.cik).replace(/^0+/,'')!=='1018724'||String(facts?.cik).replace(/^0+/,'')!=='1018724')return [];
+ const t=plain(html).replace(/&(?:#160|#xA0|nbsp);/gi,' ').replace(/&(?:ldquo|rdquo|#8220|#8221|#x201c|#x201d);/gi,'"').replace(/[“”]/g,'"').replace(/\s+/g,' ');
+ const ar=/As of December\s+31,\s*(\d{4})\s+and\s+(\d{4}),\s*customer receivables,\s*net,\s*were\s*\$\s*([\d.]+)\s*billion\s+and\s+\$\s*([\d.]+)\s*billion/gi;
+ const ap=/Property and equipment acquired but not yet paid are included within\s*"?Accounts payable"?\s*and were\s*\$\s*([\d.]+)\s*billion\s+and\s+\$\s*([\d.]+)\s*billion\s+as of December\s+31,\s*(\d{4})\s+and\s+(\d{4})/gi;
+ const unique=re=>{const ms=[...t.matchAll(re)],v=[...new Set(ms.map(m=>JSON.stringify(m.slice(1))))];return v.length===1?JSON.parse(v[0]):null;};
+ const a=unique(ar),p=unique(ap),close=report.reportEnd||report.end;
+ if(!a||!p||a[0]!==p[2]||a[1]!==p[3]||+a[1]-+a[0]!==1||close!==a[1]+'-12-31')return [];
+ const out=[];
+ for(let i=0;i<2;i++){
+  const end=a[i]+'-12-31',r={...report,end,reportEnd:close,comparative:end!==close};
+  const select=tags=>selectField(facts,r,{tags,kind:'instant',nonnegative:true});
+  const inv=select(['InventoryNet']),pay=select(['AccountsPayableCurrent']),broad=select(['AccountsAndOtherReceivablesNetCurrent','ReceivablesNetCurrent']);
+  const rec=Number(a[i+2])*1000,investment=Number(p[i])*1000;
+  if([inv,pay].some(v=>v.state!=='imported')||![rec,investment].every(v=>Number.isFinite(v)&&v>=0)||investment>pay.value||broad.state==='imported'&&rec>broad.value)continue;
+  const field=(v,tag,reconciliation)=>({...pay,value:v,original:v,tag,reconciliation,method:'note'});
+  out.push({end,report:r,fields:{inventory:inv,receivables:field(rec,'10-K: Customer receivables, net','Nota de cuentas por cobrar: solo clientes; no incluye proveedores, anticipos ni otras cuentas.'),payables:field(pay.value-investment,'AccountsPayableCurrent − 10-K: property and equipment acquired but not yet paid','De cuentas por pagar se excluyen únicamente activos fijos pendientes de pago: '+investment+' M USD. Reportado: '+pay.value+' M USD.')}});
+ }
+ return out;
+}
+module.exports={verifyStatements,verifyCommercialWC};
 return module.exports;})();
 __modules["./sec-service.cjs"]=(function(){const module={exports:{}};const require=id=>{if(!Object.hasOwn(__modules,id))throw Error('Unexpected dependency '+id);return __modules[id];};
 'use strict';
@@ -1418,7 +1441,7 @@ const {canonicalCik}=require('./sec-client.cjs');
 const {reports,extract,chooseReport}=require('./sec-facts.cjs');
 const {needsOperating,debtExtension,reviewAmendment,buildAnnual,marketableGap,extensionBalance}=require('./scanner-annual.cjs');
 const {extractSegments,reviewedSegments}=require('./scanner-segments.cjs');
-const {verifyStatements}=require('./scanner-fcf-source.cjs');
+const {verifyStatements,verifyCommercialWC}=require('./scanner-fcf-source.cjs');
 class InputError extends Error{}
 const normalize=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
 function searchCatalog(raw,query){
@@ -1468,8 +1491,8 @@ function createService(client){
       if(balance)latest.fields.marketable=balance;
      }catch(error){interrupted(error);}
     }
-    if(!profile.interruption&&latest?.report&&client.statement&&(latest.fields?.da?.state==='imported'||facts?.facts?.['us-gaap']?.DepreciationAndAmortization?.units?.USD?.some(x=>x?.accn===latest.report.accession&&x?.end===latest.end))){
-     try{const html=await client.statement(latest.report);for(const row of profile.years){if(row.report?.accession===latest.report.accession){const verified=verifyStatements(html,row.report,facts);for(const [key,value] of Object.entries(verified))if(value.start===row.fields?.ebit?.start)row.fields[key]=value;}}}catch(error){interrupted(error);}
+    if(!profile.interruption&&latest?.report&&client.statement&&(String(cik).replace(/^0+/,'')==='1018724'||latest.fields?.da?.state==='imported'||facts?.facts?.['us-gaap']?.DepreciationAndAmortization?.units?.USD?.some(x=>x?.accn===latest.report.accession&&x?.end===latest.end))){
+     try{const html=await client.statement(latest.report);const commercial=verifyCommercialWC(html,latest.report,facts);for(const row of profile.years){const verified=commercial.find(x=>x.end===row.end);if(verified&&!row.report?.amendments?.length&&row.report)row.wcCommercial=verified;}for(const row of profile.years){if(row.report?.accession===latest.report.accession){const verified=verifyStatements(html,row.report,facts);for(const [key,value] of Object.entries(verified))if(value.start===row.fields?.ebit?.start)row.fields[key]=value;}}}catch(error){interrupted(error);}
     }
     return profile;
    }

@@ -23,7 +23,7 @@ console.log('CAPEX, FCF y clasificación WC OK');
 const meta={ebit:83276,da:18616,total:69691,interest:2123-1165,tax:25474,withWC:wcPolicy({cik:'1326801'}),scale:1e6};
 assert.equal(calculate(meta).capex.selected,18616);assert.equal(calculate(meta).value,58760);assert.equal(calculate(meta).delta,null);
 // AMZN 2025: https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm
-// Escenarios de control: clientes de nota (redondeados a millones), AP reportado vs AP sin equipos pendientes de pago. No son política aprobada.
+// Control de contraste: AP total antes del ajuste, luego criterio aprobado (solo cuentas comerciales).
 const amzn={ebit:79975,da:65756,total:131819,interest:4381-2274,tax:19087,withWC:wcPolicy({cik:'1018724'}),scale:1e6,current:{inventory:38325,receivables:40400,payables:121909},previous:{inventory:34214,receivables:34300,payables:94363}};
 assert.equal(calculate(amzn).capex.selected,65756);assert.equal(calculate(amzn).delta,-17335);assert.equal(calculate(amzn).value,80330);
 const amznOperating={...amzn,current:{...amzn.current,payables:121909-27000},previous:{...amzn.previous,payables:94363-16800}};assert.equal(calculate(amznOperating).delta,-7135);assert.equal(calculate(amznOperating).value,70130);

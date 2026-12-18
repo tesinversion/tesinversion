@@ -181,7 +181,14 @@ function matchesCatalog(rows,query){
  const variants=w=>[w,...(w.length>=5&&/[oa]$/.test(w)?[w.slice(0,-1)]:[])];
  return rows.map(x=>{const n=normalize(x.name),d=normalize(displayName(x)),t=normalize(x.ticker),aliases=(brands[x.ticker]?.aliases||[]).map(normalize),all=words([x.name,displayName(x),x.ticker,...aliases].join(' '));const matched=t.includes(query)||n.includes(query)||d.includes(query)||aliases.some(a=>a.includes(query))||(tokens.length>0&&tokens.every(w=>variants(w).some(v=>all.some(a=>a===v||v.length>=4&&a.startsWith(v)))));return {x,matched,rank:t===query?0:d===query||aliases.includes(query)?1:n.startsWith(query)?2:t.startsWith(query)?3:4};}).filter(x=>x.matched).sort((a,b)=>a.rank-b.rank||a.x.ticker.localeCompare(b.x.ticker)).slice(0,12).map(x=>x.x);
 }
-// Independent educational diagnostic; no contribution to pillars or FCF.
+// WC and FCF use the same commercial balances; Amazon requires the explicit note breakdown.
+function commercialEntry(row,issuer){
+ if(issuer!=='1018724')return row;
+ const e=row?.wcCommercial;
+ return e?.end===row?.end&&e.report?.end===row.end&&String(e.report?.cik??'').replace(/^0+/,'')===issuer&&sourceURL(e)?e:null;
+}
+function commercialRead(row,issuer,k){return get(k,commercialEntry(row,issuer));}
+// Independent diagnostic; no contribution to pillars.
 function workingCapitalSection(profile){
  const issuer=String(profile.company?.cik??'').replace(/^0+/,'');
  const safe=x=>finite(x)?x:null;
@@ -189,10 +196,10 @@ function workingCapitalSection(profile){
  const nonneg=x=>finite(x)&&x>=0;
  const rows=[...profile.years].slice(0,5).reverse().map(row=>{
   const r=row.report,read=k=>String(r?.cik??'').replace(/^0+/,'')===issuer?get(k,row):null;
-  const inv=read('inventory'),rec=read('receivables'),recBroad=read('receivablesBroad'),pay=read('payables'),sales=read('revenue'),cost=read('cost');
+  const inv=commercialRead(row,issuer,'inventory'),rec=commercialRead(row,issuer,'receivables'),pay=commercialRead(row,issuer,'payables'),sales=read('revenue'),cost=read('cost');
   const same=row.fields?.revenue?.start&&row.fields.revenue.start===row.fields?.cost?.start;
   const wc=[inv,rec,pay].every(nonneg)?safe(inv+rec-pay):null;
-  return {end:row.end,year:row.end.slice(0,4),inv:nonneg(inv)?inv:null,rec:nonneg(rec)?rec:null,recBroad:nonneg(recBroad)?recBroad:null,invMissing:!nonneg(inv)&&row.fields?.inventory?.state==='review'&&!row.fields.inventory.candidates?.length&&!row.fields.inventory.hints?.length&&/^No se encontró una partida compatible/.test(row.fields.inventory.reason||''),pay:nonneg(pay)?pay:null,sales:nonneg(sales)?sales:null,cost:same&&nonneg(cost)?cost:null,wc,ratio:finite(wc)&&sales>0?safe(wc/sales*100):null,source:String(r?.cik??'').replace(/^0+/,'')===issuer?sourceURL(row):null,reportEnd:r?.reportEnd||row.end};
+  return {end:row.end,year:row.end.slice(0,4),inv:nonneg(inv)?inv:null,rec:nonneg(rec)?rec:null,pay:nonneg(pay)?pay:null,sales:nonneg(sales)?sales:null,cost:same&&nonneg(cost)?cost:null,wc,ratio:finite(wc)&&sales>0?safe(wc/sales*100):null,source:sourceURL(commercialEntry(row,issuer)),reportEnd:commercialEntry(row,issuer)?.report?.reportEnd||row.end};
  });
  const keys=['inv','rec','pay'];
  for(let i=0;i<rows.length;i++){const r=rows[i],p=rows[i-1],adj=p&&annual(p.end,r.end);
@@ -209,20 +216,10 @@ function workingCapitalSection(profile){
  const signed=v=>finite(v)?(v>0?'+':'')+num(v):'—';
  const series=(label,key,suffix='',color='var(--atlas-series)')=>'<div class="atlas-wc-chart">'+sub(label)+barSeries(rows,r=>r.year,r=>r[key],suffix,color)+'</div>';
 
- const wcScenario=latest&&!finite(latest.wc)&&(finite(latest.rec)||finite(latest.recBroad))&&(finite(latest.inv)||latest.invMissing)&&finite(latest.pay)?(latest.inv??0)+(latest.rec??latest.recBroad)-latest.pay:null;
  const missingWC=[!finite(latest?.inv)&&'inventarios',!finite(latest?.rec)&&'cuentas por cobrar comerciales',!finite(latest?.pay)&&'cuentas por pagar a proveedores'].filter(Boolean);
- const wcScenarioText=finite(wcScenario)?'<div class="atlas-assumption"><strong>WC provisional · '+escapeHTML(money(wcScenario))+' ('+escapeHTML(latest.sales>0?pct(wcScenario/latest.sales*100):'—')+')</strong><p>'+escapeHTML([!finite(latest.inv)?'Inventario no identificado: supuesto 0.':'',!finite(latest.rec)?'Cuentas por cobrar agregadas: pueden incluir partidas no comerciales.':''].filter(Boolean).join(' '))+' Se excluye del WC comercial, del ciclo de caja y de la puntuación.</p>'+note('Cálculo provisional en millones de USD: '+num(latest.inv??0)+' + '+num(latest.rec??latest.recBroad)+' − '+num(latest.pay)+' = '+num(wcScenario))+ '</div>':'';
  const interpretation=!latest||!finite(latest.ratio)?(missingWC.length?'Falta verificar '+missingWC.join(', ')+'.':'Faltan ventas positivas para calcular WC / ventas.'):latest.ratio<0?'WC negativo: puede reflejar financiación de proveedores. Revisa el modelo de negocio y la evolución de las ventas.':latest.ratio>20?'Por encima de la referencia orientativa del 20%. Conviene investigar las partidas y su evolución.':'Dentro de la referencia orientativa de 0–20%. Compara con su sector y su propia evolución.';
 
- // Compare only adjacent closes using the same receivables basis.
- const broad=finite(wcScenario)&&!finite(latest.rec)&&finite(latest.inv);
- for(const [i,r] of rows.entries()){
-  const prev=rows[i-1];
-  r.estimate=[r.inv,r.recBroad,r.pay].every(nonneg)&&!finite(r.rec)?safe(r.inv+r.recBroad-r.pay):null;
-  r.estimateRatio=finite(r.estimate)&&r.sales>0?safe(r.estimate/r.sales*100):null;
-  r.estimateDelta=prev&&annual(prev.end,r.end)&&finite(r.estimate)&&finite(prev.estimate)?safe(r.estimate-prev.estimate):null;
- }
- const table='<div class="atlas-table-wrap"><table class="atlas-table atlas-wc-table"><thead><tr><th>Ejercicio</th><th>Inventarios</th><th>Clientes</th><th>Cobros agregados (referencia)</th><th>Proveedores</th><th>Ventas</th><th>Costo de ventas</th><th>WC</th><th>Δ WC</th><th>WC / ventas</th><th>CCC (días)</th>'+(broad?'<th>WC provisional</th><th>Δ provisional</th>':'')+'<th>Fuente</th></tr></thead><tbody>'+rows.map(r=>'<tr><th scope="row">'+escapeHTML(r.year)+'</th>'+[num(r.inv),num(r.rec),num(r.recBroad),num(r.pay),num(r.sales),num(r.cost),num(r.wc),signed(r.delta),pct(r.ratio),num(r.ccc),...(broad?[num(r.estimate),signed(r.estimateDelta)]:[])].map(v=>'<td>'+escapeHTML(v)+'</td>').join('')+'<td>'+(r.source?'<a class="atlas-source" href="'+escapeHTML(r.source)+'">10-K '+escapeHTML(r.reportEnd.slice(0,4))+'</a>':'—')+'</td></tr>').join('')+'</tbody></table></div>';
+ const table='<div class="atlas-table-wrap"><table class="atlas-table atlas-wc-table"><thead><tr><th>Ejercicio</th><th>Inventarios</th><th>Clientes</th><th>Proveedores</th><th>Ventas</th><th>Costo de ventas</th><th>WC</th><th>Δ WC</th><th>WC / ventas</th><th>CCC (días)</th>' + '<th>Fuente</th></tr></thead><tbody>'+rows.map(r=>'<tr><th scope="row">'+escapeHTML(r.year)+'</th>'+[num(r.inv),num(r.rec),num(r.pay),num(r.sales),num(r.cost),num(r.wc),signed(r.delta),pct(r.ratio),num(r.ccc)].map(v=>'<td>'+escapeHTML(v)+'</td>').join('')+'<td>'+(r.source?'<a class="atlas-source" href="'+escapeHTML(r.source)+'">10-K '+escapeHTML(r.reportEnd.slice(0,4))+'</a>':'—')+'</td></tr>').join('')+'</tbody></table></div>';
  const charts=[];
  const add=(title,key,suffix='',color)=>{if(rows.some(r=>finite(r[key])))charts.push(series(title,key,suffix,color))};
  if(base){
@@ -232,22 +229,20 @@ function workingCapitalSection(profile){
  add('Inventarios · M USD','inv');
  add('Proveedores · M USD','pay','','#b68c51');
  add('Clientes · M USD','rec','','#288c80');
- add('Cuentas por cobrar agregadas · M USD','recBroad','','#b68c51');
  add('Working Capital comercial / ventas','ratio','%','#288c80');
- if(broad)add('WC provisional / ventas','estimateRatio','%','#288c80');
  add('Ciclo de conversión de efectivo · días','ccc',' días','#288c80');
- const delta=broad?latest.estimateDelta:latest.delta;
+ const delta=latest.delta;
  const indicators=[];
- if(finite(latest.wc)||finite(wcScenario))indicators.push(kpi(finite(wcScenario)?'Working Capital provisional':'Working Capital',money(latest.wc??wcScenario),latest.year));
- const ratio=latest.ratio??(finite(wcScenario)&&latest.sales>0?wcScenario/latest.sales*100:null);
- if(finite(ratio))indicators.push(kpi(finite(wcScenario)?'WC provisional / ventas':'WC / ventas',pct(ratio),finite(latest.ratioDelta)?signed(latest.ratioDelta)+' p.p. vs. año anterior':latest.year));
- if(finite(delta))indicators.push(kpi(broad?'Variación anual provisional':'Variación anual',signed(delta)+' M USD',latest.year+' frente a '+rows.at(-2).year));
+ if(finite(latest.wc))indicators.push(kpi('Working Capital',money(latest.wc),latest.year));
+ const ratio=latest.ratio;
+ if(finite(ratio))indicators.push(kpi('WC / ventas',pct(ratio),finite(latest.ratioDelta)?signed(latest.ratioDelta)+' p.p. vs. año anterior':latest.year));
+ if(finite(delta))indicators.push(kpi('Variación anual',signed(delta)+' M USD',latest.year+' frente a '+rows.at(-2).year));
  if(finite(latest.ccc))indicators.push(kpi('CCC',num(latest.ccc)+' días',finite(latest.cccDelta)?signed(latest.cccDelta)+' días vs. año anterior':latest.year));
  const limitations=[];
  if(!finite(delta))limitations.push('La variación anual requiere dos cierres consecutivos con saldos comparables.');
  if(!finite(latest.ccc))limitations.push('El ciclo de caja (CCC) requiere dos cierres con saldos comerciales verificados, ventas y costo de ventas positivos.');
  const details=latest?.contributions?.every(finite)?'<div class="atlas-wc-contrib">'+sub('Origen de la variación del último ejercicio')+[['Inventarios',latest.contributions[0]],['Clientes',latest.contributions[1]],['Proveedores (signo invertido)',latest.contributions[2]]].map(([label,v])=>'<div class="atlas-row"><span>'+escapeHTML(label)+'</span><strong>'+escapeHTML(signed(v))+' M USD</strong></div>').join('')+note('Impacto teórico en caja: '+signed(latest.cash)+' M USD (−Δ WC). No equivale al flujo de caja reportado.')+'</div>':note('Desglose pendiente: se necesitan dos cierres consecutivos con saldos completos.');
- return '<section class="atlas-card atlas-full" id="eficiencia-operativa"><h2>Eficiencia operativa · Working Capital</h2>'+note('Hasta cinco ejercicios del mismo histórico SEC · millones de USD. Especialmente útil en negocios con inventario físico; no forma parte de la puntuación de los pilares.')+(indicators.length?'<div class="atlas-wc-kpis">'+indicators.join('')+'</div>':'')+(finite(wcScenario)?wcScenarioText:note(interpretation))+(limitations.length?note(limitations.join(' ')):'')+(charts.length?'<div class="atlas-wc-grid">'+charts.join('')+'</div>':'')+(finite(latest.delta)?details:'')+'<details class="atlas-details"><summary>Ver histórico y fuentes de Working Capital</summary>'+table+note('WC = inventarios + clientes − proveedores. WC / ventas = WC ÷ ventas anuales × 100. CCC = días de inventario + días de cobro − días de pago; 365 días, saldos medios y costo de ventas como aproximación de compras. Los años no consecutivos y las partidas pendientes no se estiman.')+'</details><a class="atlas-source" href="/calculadoras/working-capital/">Abrir calculadora de Working Capital · hasta 10 ejercicios</a></section>';
+ return '<section class="atlas-card atlas-full" id="eficiencia-operativa"><h2>Eficiencia operativa · Working Capital</h2>'+note('Hasta cinco ejercicios del mismo histórico SEC · millones de USD. Especialmente útil en negocios con inventario físico; no forma parte de la puntuación de los pilares.')+(issuer==='1018724'?note('Cuentas comerciales de las notas SEC: clientes netos y proveedores sin activos fijos pendientes de pago. Si no hay desglose verificable, el cálculo queda pendiente.'):'')+(indicators.length?'<div class="atlas-wc-kpis">'+indicators.join('')+'</div>':'')+note(interpretation)+(limitations.length?note(limitations.join(' ')):'')+(charts.length?'<div class="atlas-wc-grid">'+charts.join('')+'</div>':'')+(finite(latest.delta)?details:'')+'<details class="atlas-details"><summary>Ver histórico y fuentes de Working Capital</summary>'+table+note('WC = inventarios + Accounts Receivable (clientes comerciales) − Accounts Payable (proveedores operativos). Si una nota identifica cuentas de inversión dentro de proveedores se excluyen; nunca se agregan otras partidas. WC / ventas = WC ÷ ventas anuales × 100. CCC = días de inventario + días de cobro − días de pago; 365 días, saldos medios y costo de ventas como aproximación de compras. Los años no consecutivos y las partidas pendientes no se estiman.')+'</details><a class="atlas-source" href="/calculadoras/working-capital/">Abrir calculadora de Working Capital · hasta 10 ejercicios</a></section>';
 }
 function fiscalDate(value){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(value||''))return '';
@@ -351,7 +346,7 @@ function liveSlots(company){
  const fcfFor=(row,i)=>{
   const a=row?.fields||{},start=a.ebit?.start,prior=years[i+1],days=prior?(Date.parse(row.end)-Date.parse(prior.end))/86400000:0;
   const same=k=>start&&a[k]?.start===start?read(row,k):null;
-  const balance=r=>r&&String(r.report?.cik??'').replace(/^0+/,'')===String(p.company?.cik??'').replace(/^0+/,'')?{inventory:read(r,'inventory'),receivables:read(r,'receivables'),payables:read(r,'payables')}:null;
+  const balance=r=>r&&String(r.report?.cik??'').replace(/^0+/,'')===String(p.company?.cik??'').replace(/^0+/,'')?{inventory:commercialRead(r,String(p.company.cik).replace(/^0+/,''),'inventory'),receivables:commercialRead(r,String(p.company.cik).replace(/^0+/,''),'receivables'),payables:commercialRead(r,String(p.company.cik).replace(/^0+/,''),'payables')}:null;
   const da=a.da?.statement==='cash-flow-operating'?same('da'):null;
   const interest=a.interestNet?.statement==='income-statement'?same('interestNet'):null;
   return window.AIFCF.calculate({ebit:same('ebit'),da,total:same('capexTotal'),maintenance:same('capexMaintenance'),growth:same('capexGrowth'),interest,tax:same('tax'),withWC:wcMode,current:balance(row),previous:days>=350&&days<=380?balance(prior):null,scale:1e6});
