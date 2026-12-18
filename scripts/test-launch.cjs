@@ -47,5 +47,32 @@ await page.locator('.ai-cookie-manage').first().click({timeout:3000});
 if(!await page.locator('#ai-cookie-settings').isVisible())fail('cookies');
 await page.close();console.log('checked',width,routes.length)
 }
+// Serve only the local candidate under the public hostname. Stub every external request.
+const probe=await b.newPage();
+let analytics=0;
+await probe.route('**/*',async route=>{
+ const u=new URL(route.request().url());
+ if(u.hostname==='tesinversion.com')return route.fulfill({response:await probe.request.get(base+u.pathname)});
+ if(u.hostname==='www.googletagmanager.com')analytics++;
+ return route.fulfill({status:200,contentType:'application/javascript',body:''});
+});
+const origin='https://tesinversion.com';
+await probe.goto(origin+'/');
+if(analytics)fail('medición previa');
+await probe.click('#ai-cookie-banner [data-cookie=accept]',{timeout:4000});
+await probe.waitForLoadState('networkidle');
+if(analytics!==1)fail('aceptación',analytics);
+await probe.click('a.ai-cookie-manage[href="/privacidad/"]',{timeout:4000});
+await probe.waitForURL(origin+'/privacidad/',{timeout:4000});
+await probe.goto(origin+'/contacto/');
+if(await probe.locator('script[src*="googletagmanager"]').count()||!await probe.locator('#contacto-form a[href="/privacidad/"]').count())fail('privacidad contacto');
+await probe.goto(origin+'/');
+await probe.evaluate(()=>document.cookie='_ga=test; Path=/');
+await probe.click('button.ai-cookie-manage');
+await probe.click('#ai-cookie-settings [data-cookie=reject]');
+if(await probe.evaluate(()=>document.cookie.includes('_ga=')||document.querySelector('script[src*="googletagmanager"]')!==null))fail('retirada');
+await probe.evaluate(()=>{localStorage.setItem('ai-cookie-consent-v1',JSON.stringify({version:1,analytics:true,at:Date.now()-181*86400000}));document.dispatchEvent(new Event('visibilitychange'))});
+if(!await probe.isVisible('#ai-cookie-banner'))fail('vencimiento');
+await probe.close();
 }finally{await b.close();server.close()}
 });
