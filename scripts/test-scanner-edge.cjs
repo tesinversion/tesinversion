@@ -29,6 +29,14 @@ async function req(body={action:'scanner',cik:CIK},headers={},method='POST'){ret
   assert.equal(await reviewAmendment(amended,facts,async()=>alternative.replace('Item 15',change+' Item 15')),undefined);
  }
  for(const phrase of ['sole purpose','no other changes','does not contain','certifications'])assert.equal(await reviewAmendment(amended,facts,async()=>alternative.replace(phrase,'')),undefined);
+ const intro='Explanatory Note. Solely for the purpose of correcting an inadvertent error in the presentation of certain numerical disclosures in the Management’s Discussion and Analysis. Year over year changes in average selling price (ASP) and unit shipment figures were inadvertently transposed. ';
+ const scope=' Except as described above this amendment does not amend update or change any other items or disclosures contained in the original filing. Part II Item 7 Management. ';
+ const sentence=(a,b)=>'Net revenue of $8.4 billion in 2025 increased by 40%, compared to net revenue of $6 billion in 2024, primarily driven by a '+a+'% increase in unit shipments of widgets and a '+b+'% increase in average selling price of widgets.';
+ const corrected=sentence(12,25),md=intro+corrected+scope+corrected;
+ const checkMD=(html,old=sentence(25,12))=>reviewAmendment(amended,facts,async url=>url.endsWith('/am.htm')?html:old);
+ assert.equal((await checkMD(md))?.accession,am);
+ for(const invalid of [md+' Item 8',md.replace(scope,''),md.replace('12%','13%'),md.replaceAll('$8.4','$84'),md+'<ix:nonFraction name="us-gaap:Assets">'])assert.equal(await checkMD(invalid),undefined);
+ assert.equal(await checkMD(md,corrected),undefined);
  const proof=await reviewAmendment(amended,facts,async()=>note);
  assert.equal(proof?.accession,am);
  assert.deepEqual(buildAnnual(amended,facts,proof).years[0].report.amendments,[]);
@@ -150,6 +158,10 @@ console.log('Scanner edge: shared engine, auth/allowlist, origin, daily limit, u
   assert.equal(resolve({...operations,...variant}).ebit.value,null);
  }
  assert.equal(resolve({...operations,OperatingIncomeLoss:rows(fact(19))}).ebit.value,19);
+ const equalNotes=balances({LiabilitiesCurrent:100,AccountsPayableCurrent:30,AccruedLiabilitiesCurrent:50,OtherLiabilitiesCurrent:10,ShortTermBorrowings:10,LongTermDebtCurrent:10});
+ assert.equal(resolve(equalNotes).debtCP.value,10);
+ assert.equal(resolve({...equalNotes,LiabilitiesCurrent:balance(110)}).debtCP.value,20);
+ assert.equal(resolve({...equalNotes,LiabilitiesCurrent:balance(105)}).debtCP.value,null);
  const loans=balances({LiabilitiesCurrent:21281,AccountsPayableAndAccruedLiabilitiesCurrent:14813,NotesAndLoansPayable:1551,CommercialPaper:1495,OtherShortTermBorrowings:56,AccruedIncomeTaxesCurrent:525,LiabilitiesOfDisposalGroupIncludingDiscontinuedOperation:2570,LongTermDebtAndCapitalLeaseObligations:42119,LongTermDebtAndCapitalLeaseObligationsCurrent:1822,LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities:43941,LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths:1822});
  assert.equal(resolve(loans).debtCP.value,3373);
  const note={...loans,...balances({LongTermDebtMaturitiesRepaymentsOfPrincipalInYearTwo:4817,LongTermDebtMaturitiesRepaymentsOfPrincipalInYearThree:2923})};

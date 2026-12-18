@@ -25,12 +25,6 @@ async function audit(cik){
   if(row.fields.revenue.value!==expectedOp[0]||row.fields.ebit.value!==expectedOp[1])throw Error('Operating result mismatch');
  }
  const f=row.fields;
- if(Number(cik)===2488){
-  for(const link of [r.url,r.url.replace('000000248826000018','000000248826000021')]){
-   const html=await read(link),plain=html.replace(/<[^>]*>/g,' ').replace(/&(?:#\d+|#x[\da-f]+|nbsp|middot|bull);/gi,' ').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-   console.log('MDNOTE',html.length,plain.match(/solely for the purpose of correcting.{0,930}/)?.[0],plain.match(/client net revenue of.{0,245}/)?.[0],plain.match(/item 7 management/g)?.length,html.match(/<ix:nonfraction[^>]*>/gi)?.slice(0,3));
-  }
- }
  const update=debtExtension(facts,row);
  const gap=marketableGap(facts,row);
  if(update||gap){
@@ -40,6 +34,11 @@ async function audit(cik){
   if(extra)f.marketable=extra;
  }
  const keys=['revenue','ebit','netIncome','cash','debtCP','debtLP','marketable','inventory','receivables','payables'];
+ if(Number(cik)===2488&&r.end==='2025-12-27'){
+  const actual=keys.map(k=>f[k].value);
+  console.log('MD_CHECK',evidence?.scope,actual.join(','));
+  if(!evidence||actual.some((n,i)=>n!==[34639,3694,4335,5539,874,2348,5013,7920,6315,2929][i]))throw Error('Narrative amendment reconciliation failed');
+ }
  const missing=keys.filter(k=>f[k]?.state!=='imported'||!Number.isFinite(f[k].value));
  const expectedCurrent={78003:3154,66740:1670,77476:6861,858877:10161,50863:2499,1283699:5135,100885:1481,310158:2589}[Number(cik)];
  if(expectedCurrent&&r.end===({858877:'2026-07-25',77476:'2025-12-27',50863:'2025-12-27'}[Number(cik)]||'2025-12-31')&&f.debtCP.value!==expectedCurrent)throw Error('CURRENT_MISMATCH '+cik+' '+f.debtCP.value);

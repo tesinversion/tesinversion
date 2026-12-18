@@ -558,7 +558,10 @@ function debtField(facts,report,spec){
   const rest=[read('AccountsPayableCurrent'),read('AccruedLiabilitiesCurrent'),read('AccruedIncomeTaxesCurrent'),read('ContractWithCustomerLiabilityCurrent')];
   if(ok(reserve))rest.push(reserve);
   const complete=ok(cap)&&rest.every(ok)&&!conflict(reserve);
-  const residual=complete?cap.value-rest.reduce((n,x)=>n+x.value,0):NaN;
+  const simple=[read('AccountsPayableCurrent'),read('AccruedLiabilitiesCurrent'),read('OtherLiabilitiesCurrent')];
+  const breakdown=complete?rest:ok(cap)&&simple.every(ok)&&!conflict(reserve)&&!ok(reserve)&&
+   !ok(rest[2])&&!conflict(rest[2])&&!ok(rest[3])&&!conflict(rest[3])?simple:null;
+  const residual=breakdown?cap.value-breakdown.reduce((n,x)=>n+x.value,0):NaN;
   if(!conflict(reported)&&(!ok(reported)||exact(reported.value,current.value))&&
      exact(residual,current.value)&&!conflict(paper)&&(!ok(paper)||paper.value===0))
    return result(current.value,'LongTermDebtCurrent','Ambas etiquetas tienen el mismo valor y el pasivo corriente concilia con una sola partida.');
@@ -1013,6 +1016,26 @@ async function reviewAmendment(sub,facts,read){
   const statement=html.replace(/<[^>]*>/g,' ').replace(/&(?:nbsp|#160);/gi,' ').replace(/\s+/g,' ');
   if(/restatement of|restate (?:our|the) (?:consolidated )?financial statements|have been restated/i.test(statement.replace(/in the event of a restatement of our financial statements/gi,'')))return;
   const words=html.slice(0,500000).replace(/<[^>]*>/g,' ').replace(/&(?:#\d+|#x[\da-f]+|nbsp|middot|bull);/gi,' ').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  // A price/volume swap in Item 7 is accepted only when both reports
+  // corroborate the exact reversal and the revenue amounts are unchanged.
+  if(words.includes('were inadvertently transposed')){
+   if(html.length>500000||!words.includes('explanatory note')||!words.includes('part ii item 7 management')||
+      !words.includes('solely for the purpose of correcting an inadvertent error in the presentation of certain numerical disclosures in the management s discussion and analysis')||
+      !words.includes('year over year changes in average selling price asp and unit shipment figures')||
+      !words.includes('except as described above this amendment does not amend update or change any other items or disclosures contained in the original filing')||
+      /\b(?:item 8|financial statements have|material weakness|recast|restated|restate|reclassification|correction of revenue)\b/.test(words)||
+      !/^[\w.-]+\.html?$/.test(original.document))return;
+   const originalURL='https://www.sec.gov/Archives/edgar/data/'+id+'/'+original.accession.replace(/-/g,'')+'/'+original.document;
+   const old=await read(originalURL);
+   if(!old||old.length>8e6)return;
+   const extract=s=>[...s.replace(/<[^>]*>/g,' ').replace(/&(?:nbsp|#160);/gi,' ').replace(/\s+/g,' ').toLowerCase()
+    .matchAll(/(net revenue of \$\d+(?:\.\d+)? (?:billion|million) in (\d{4}) increased by \d+%, compared to net revenue of \$\d+(?:\.\d+)? (?:billion|million) in \d{4}, primarily driven by a )(\d+)% increase in unit shipments of ([a-z ]{1,60}?) and a (\d+)% increase in average selling price of \4\b/g)];
+   const prior=extract(old),amended=extract(html);
+   if(prior.length!==1||amended.length!==2||amended[0][0]!==amended[1][0])return;
+   const [,base,year,volume,product,price]=prior[0],after=amended[0];
+   if(year!==original.end.slice(0,4)||base!==after[1]||product!==after[4]||price===volume||volume!==after[5]||price!==after[3])return;
+   return {original:original.accession,accession:m.accession,url,scope:'Item 7: ASP and volume transposition'};
+  }
   // Alternative Part III disclosure. Require the scope, certifications,
   // explicit financial exclusion and unchanged original, in the same note.
   const note=words.split('explanatory note ').at(-1);
