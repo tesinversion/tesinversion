@@ -1,0 +1,62 @@
+name: Verificar lanzamiento en Netlify
+on:
+  push:
+    branches:
+      - test/lanzamiento-20270103
+    paths:
+      - '.github/workflows/verificar-lanzamiento.yml'
+      - 'diccionario/index.html'
+      - 'assets/diccionario-oscuro.css'
+      - 'assets/ux-diccionario.js'
+      - 'assets/dictionary-app.js'
+      - 'scripts/test-dictionary-mobile.cjs'
+      - 'assets/account-nav.css'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    if: startsWith(github.ref, 'refs/heads/test/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      PREVIEW: https://deploy-preview-8--fabulous-tulumba-30323b.netlify.app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Instalar Lighthouse, Chromium
+        run: |
+          npm install --no-save --ignore-scripts lighthouse@12.3.0 playwright@1.51.1
+          npx playwright install --with-deps chromium
+          echo "CHROME_PATH=$(node -p "require('playwright').chromium.executablePath()")" >> "$GITHUB_ENV"
+      - name: Confirmar versión de prueba y medir transferencia real
+        run: |
+          mkdir -p performance-netlify
+          node scripts/build-launch.cjs
+          for f in public-launch/assets/terminos.*js public-launch/assets/dictionary-app.*js; do
+            url="$PREVIEW/${f#public-launch/}"
+            curl -fsSL --compressed --max-time 20 -D /tmp/headers -o /tmp/code -w 'CDN %{size_download} bytes\n' "$url"
+            cmp "$f" /tmp/code
+            grep -Ei '^content-encoding:' /tmp/headers || true
+          done
+          for route in escaner/ cuenta/ membresia/ laboratorio/cookies/ data/scanner-public-backups.json scripts/build-launch.cjs; do
+            code=$(curl -sSL --max-time 15 -o /dev/null -w '%{http_code}' "$PREVIEW/$route")
+            echo "PRIVADO $route $code"
+            test "$code" = "404"
+          done
+          for route in / /calculadoras/ /diccionario/ /calculadoras/roic/; do
+            file=$(echo "$route" | tr '/' '_')
+            npx --no-install lighthouse "$PREVIEW$route" --blocked-url-patterns="$PREVIEW/.netlify/scripts/cdp*" \
+              --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" \
+              --only-categories=performance,accessibility --output=json --output-path="performance-netlify/$file.json" --quiet
+            node -e "const r=require('./performance-netlify/$file.json');if(r.runtimeError||r.audits['http-status-code'].score!==1)throw Error('HTTP');console.log('CDN $route',r.categories.performance.score,r.categories.accessibility.score,r.audits['largest-contentful-paint'].numericValue,r.audits['total-byte-weight'].numericValue)"
+          done
+      - name: Conservar informe
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: control-cdn
+          path: performance-netlify/
+          retention-days: 7
