@@ -38,3 +38,7 @@ const otherIncomeFacts={...facts,facts:{'us-gaap':{...facts.facts['us-gaap'],Inv
 delete otherIncomeFacts.facts['us-gaap'].InterestIncomeNonoperating;
 assert.equal(verifyCapex(ctx+pnl.replace('us-gaap:InterestIncomeNonoperating','us-gaap:InvestmentIncomeInterest'),report,otherIncomeFacts).interestNet.value,50);
 console.log('CAPEX investing proof and InvestmentIncomeInterest verified');
+
+const nonopFacts={...otherIncomeFacts,facts:{'us-gaap':{...otherIncomeFacts.facts['us-gaap'],InterestExpenseNonoperating:otherIncomeFacts.facts['us-gaap'].InterestExpense}}};delete nonopFacts.facts['us-gaap'].InterestExpense;
+const secPnl=pnl.replace('us-gaap:InterestIncomeNonoperating','us-gaap:InvestmentIncomeInterest').replace('us-gaap:InterestExpense"','us-gaap:InterestExpenseNonoperating"');
+assert.equal(verifyCapex(ctx+secPnl,report,nonopFacts).interestNet.value,50);
