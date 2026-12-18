@@ -98,7 +98,17 @@ function enrich(company,s){
 }
 
 // Live data adapter: same approved layout, never substitutes missing values.
-async function liveCall(params,requestId,allowRetry=true){
+// Serialize requests across tabs on this origin. Older browsers queue per tab.
+let pendingSEC=Promise.resolve();
+function liveCall(params,requestId){
+ const run=()=>sendSEC(params,requestId);
+ if(navigator.locks?.request)return navigator.locks.request('ai-scanner-sec',run);
+ const task=pendingSEC.then(run);
+ pendingSEC=task.catch(()=>{});
+ return task;
+}
+async function sendSEC(params,requestId,allowRetry=true){
+ if(requestId!==undefined&&requestId!==generation)throw Error('superseded');
  if(!window.AIAccountSession)throw Error('session_required');
  const client=await window.AIAccountSession.getClient();
  const session=await client.auth.getSession();
@@ -113,11 +123,16 @@ async function liveCall(params,requestId,allowRetry=true){
    status.textContent='La consulta se interrumpió. Reintentando una vez…';
    await new Promise(resolve=>setTimeout(resolve,1500));
    if(requestId!==generation)throw Error('superseded');
-   return liveCall(params,requestId,false);
+   return sendSEC(params,requestId,false);
   }
   throw Error(response?'worker_limit':'connection_interrupted');
  }
  const body=await response.json();
+ if(response.status===429&&body.code==='busy'&&allowRetry&&params.action==='scanner'&&requestId===generation){
+  status.textContent='Hay otra consulta en curso. Volveremos a intentarlo en unos segundos…';
+  await new Promise(resolve=>setTimeout(resolve,2500+Math.random()*1500));
+  return sendSEC(params,requestId,false);
+ }
  if(!response.ok)throw Error(body.code|| (response.status===401?'session_required':'sec_unavailable'));
  if(body.mode!=='live-preview'||!body.data)throw Error('sec_unavailable');
  return body.data;
@@ -393,7 +408,7 @@ async function loadSegments(company,profile,rendered){
  const block=report.querySelector('.atlas-grid > section:first-child');if(!block)return;
  const fallback=block.innerHTML;const fail=msg=>{if(rendered===generation)block.innerHTML=fallback.replace('Se intentará consultar después de cargar las cifras principales.',escapeHTML(msg));};
  try{
- const result=await liveCall({action:'segments',cik:company.cik});
+ const result=await liveCall({action:'segments',cik:company.cik},rendered);
  if(rendered!==generation)return;
  const latest=profile.years[0],rev=get('revenue',latest);
  if(!Array.isArray(result.views)||!result.views.length){fail('No se encontró un desglose compatible y conciliado en este informe.');return;}
