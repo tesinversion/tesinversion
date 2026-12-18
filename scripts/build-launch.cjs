@@ -21,6 +21,7 @@ function asset(p){
     .replace('if(!production){const terms','{const terms')
     .replace(/<p class="ai-cookie-draft">.*?<\/p>/,'')
     .replace(/'\+\(!production\?'En esta versión de prueba.*?\:''\)\+'/,'')
+    .replace('Solo se activa con tu permiso en producción.','Solo se activa si aceptas las cookies de análisis.')
     .replace(' cuando la solicitas y, cuando corresponde, la sesión',' cuando la solicitas');
    if(s.includes('supabase.co'))throw Error('Acceso privado en navegación');
   }
@@ -71,6 +72,7 @@ for(const [i,p] of pages.entries()){
   .replace('Elige el recurso que necesitas.','Puedes buscar un concepto, hacer un cálculo o leer un análisis.')
   .replace('Elige la métrica que necesitas. Cada calculadora tiene sus propios datos, fórmulas y resultados.','Empieza con un ejemplo o introduce las cifras de la empresa que estás analizando.')
   .replace('</head>','<style>body .ai-site-header .ai-brand small{letter-spacing:.01em} .ai-member-legal a{overflow-wrap:anywhere} .ai-home .hero h1 span{display:inline-block} @media(min-width:681px) and (max-width:900px){#explorar .cards{grid-template-columns:1fr}#explorar .card{display:grid;grid-template-columns:32% 1fr;align-items:center}} @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}}</style></head>');
+ if(legal[key])s=s.replace('</head>','<meta name="description" content="'+(key==='privacidad'?'Conoce cómo se procesan tus datos, qué se guarda en tu navegador y cómo gestionar tus preferencias de cookies.':'Consulta las condiciones de uso del contenido educativo, las calculadoras financieras y los informes descargables.')+'"></head>');
  if(legal[key])s=s.replace(' (borrador)','').replace(/(<main[^>]*>)[\s\S]*?<\/main>/,'$1'+legal[key]+'</main>');
  if(p==='index.html')s=s.replace(/<meta name="description"[^>]*>/,'<meta name="description" content="Aprende a analizar empresas con seis calculadoras gratuitas, un diccionario financiero y guías de análisis fundamental y valoración.">');
  if(!s.includes('name="description"'))s=s.replace('</head>','<meta name="description" content="'+(s.match(/<title>(.*?)<\/title>/)?.[1]||'Arquitectura de la Inversión')+'"></head>');
