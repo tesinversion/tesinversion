@@ -720,7 +720,7 @@
     ],
     "cat": "resultados",
     "formula": "FCF = Flujo de caja operativo (CFO) − CAPEX",
-    "definition": "El FCF es el efectivo que le queda a una empresa después de cubrir sus gastos operativos y realizar las inversiones necesarias en activos de largo plazo (CAPEX). Ayuda a evaluar cuánto efectivo genera el negocio tras esas inversiones. Sin embargo, todavía pueden existir pagos obligatorios de deuda u otros compromisos que limiten cuánto puede distribuir o utilizar la empresa. \n\n Es una de las métricas más importantes para evaluar un negocio, ya que refleja la capacidad real de generar dinero más allá de la contabilidad. Un negocio que genera FCF de forma consistente suele ser más sólido y sostenible. En cambio, una empresa con ganancias contables altas pero poco flujo de caja libre puede tener problemas ocultos. Es importante tener en cuenta que pueden existir distintas formas de calcular el FCF, por lo que siempre conviene entender qué definición se está utilizando antes de comparar empresas.",
+    "definition": "El flujo de caja libre (FCF) es el efectivo que le queda a una empresa después de restar del flujo de caja operativo las inversiones en activos de largo plazo (CAPEX). Parte de ese dinero puede estar comprometido, por ejemplo, para pagar deuda.\n\nSi una empresa presenta beneficios y genera poca caja libre, conviene revisar qué pasó. ¿Acumuló inventario? ¿Sus clientes tardaron más en pagar? ¿Invirtió en abrir nuevas tiendas? Cada situación tiene implicaciones distintas para el negocio.",
     "example": "Una empresa genera $300 de flujo operativo y gasta $100 en CAPEX. Su FCF es $200."
   },
   {
@@ -761,7 +761,7 @@
     ],
     "cat": "rentabilidad",
     "formula": "ROIC = NOPAT / Capital invertido",
-    "definition": "El ROIC mide qué tan eficiente es una empresa generando beneficios operativos a partir del capital total que utiliza en su negocio. El ROIC responde una pregunta clave: ¿cuánto gana la empresa por cada dólar que ha sido invertido en ella? Es una de las métricas más importantes para evaluar la calidad de un negocio. Si una empresa genera retornos altos sobre su capital de forma consistente, suele ser señal de una ventaja competitiva. Además, el ROIC debe compararse con el costo de capital (WACC): Si el ROIC es mayor, la empresa crea valor, Si es menor, destruye valor.",
+    "definition": "El ROIC mide cuánto beneficio operativo después de impuestos genera una empresa por cada dólar de capital invertido en el negocio.\n\nPara saber si ese rendimiento compensa el costo de financiarse, compara el ROIC con el costo promedio ponderado del capital (WACC) del mismo periodo. Si la empresa logra superar ese costo durante varios años, vale la pena investigar qué le permite mantener esa ventaja.",
     "example": "Una empresa genera $150 de NOPAT y tiene $1.000 de capital invertido. Su ROIC es 15%."
   },
   {
@@ -938,8 +938,8 @@
     ],
     "cat": "capital",
     "formula": "WACC = (E / V × Re) + (D / V × Rd × (1 − T))\n\nDonde:\nE = Valor de mercado del equity, o sea, capitalización bursátil\nD = Valor de mercado de la deuda\nV = Valor total de financiamiento, es decir, E + D\nRe = Costo del equity\nRd = Costo de la deuda\nT = Tasa impositiva",
-    "definition": "El WACC representa el costo promedio que tiene una empresa por utilizar el capital con el que se financia, considerando tanto la deuda como el capital de los accionistas. Cada fuente de financiamiento tiene un costo: La deuda: tiene un costo explícito (intereses), y puede tener un costo menor que el equity. El beneficio fiscal de los intereses depende de su deducibilidad y de la situación tributaria de la empresa. \n\n El equity: tiene un costo implícito, que es el retorno que los accionistas esperan por asumir el riesgo. El WACC combina ambos costos según su peso en la estructura financiera de la empresa. Es una métrica clave porque representa la tasa mínima que la empresa debe superar con sus inversiones para crear valor. Además, el WACC se utiliza como tasa de descuento en modelos de valoración como el DCF: a mayor riesgo, mayor WACC, y menor valor presente de los flujos futuros.",
-    "example": "Una empresa se financia con: 60% equity con costo de 10%. 40% deuda con costo después de impuestos de 4%. Su WACC es aproximadamente 7,6%. Si la empresa genera retornos por encima del 7,6%, crea valor. Si genera retornos por debajo, destruye valor"
+    "definition": "El WACC es el costo promedio del capital con el que se financia una empresa. Para calcularlo, se toma en cuenta qué proporción del financiamiento proviene de la deuda y qué parte corresponde a los accionistas.\n\nPor la deuda, la empresa paga intereses. Cuando puede deducirlos y aprovechar el ahorro fiscal, su costo efectivo baja. En el caso de los accionistas, el costo es el rendimiento que esperan obtener por asumir el riesgo de invertir en el negocio.",
+    "example": "Supongamos que los accionistas aportan el 60% del financiamiento y esperan un rendimiento del 10%. El 40% restante corresponde a deuda con un costo del 4% después de impuestos.\n\nEl WACC es del 7,6% (0,60 × 10% + 0,40 × 4%). Como el 4% ya incluye el efecto fiscal, lo usamos directamente."
   },
   {
     "id": "pe",
@@ -1022,8 +1022,8 @@
     ],
     "cat": "valoracion",
     "formula": null,
-    "definition": "El DCF es un método para estimar cuánto vale realmente una empresa hoy, basándose en el dinero que se espera que genere en el futuro. La idea es: una empresa vale por el efectivo que será capaz de producir con el tiempo. Pero como ese dinero se recibirá en el futuro, hay que traerlo al presente y ajustarlo por el riesgo. \n\n Para hacerlo, se proyecta cuánto efectivo generará el negocio en los próximos años y luego se ajusta ese valor teniendo en cuenta que el dinero hoy vale más que el dinero mañana. Si descuentas los flujos disponibles para todos los proveedores de capital (FCFF), utiliza el WACC; si descuentas los flujos disponibles para los accionistas (FCFE), utiliza el costo del equity. El DCF es una herramienta muy potente porque obliga a pensar en lo importante: cuánto puede crecer el negocio, qué tan rentable será y qué tan seguro es ese crecimiento. Sin embargo, también tiene una limitación importante: pequeñas variaciones en los supuestos pueden cambiar mucho el resultado. Por eso, no se debe ver como un número exacto, sino como una estimación dentro de un rango razonable.",
-    "example": "Si una empresa genera mayores flujos futuros, su valor presente aumenta manteniendo constantes los demás supuestos. Una tasa de descuento mayor reduce ese valor."
+    "definition": "El descuento de flujos de caja (DCF) permite estimar cuánto vale hoy el efectivo que esperas que genere un negocio. Para hacerlo, proyectas los flujos de los próximos años y estimas cuánto valdrá el negocio al final de ese periodo. Luego descuentas cada importe hasta la fecha de valoración y sumas los resultados.\n\nLa tasa depende del flujo que proyectes. Para el flujo disponible para acreedores y accionistas (FCFF), se utiliza el WACC. Para el que corresponde solo a los accionistas (FCFE), se utiliza el costo del capital propio.",
+    "example": "Si esperas recibir $110 dentro de un año y utilizas una tasa de descuento del 10%, ese pago vale $100 hoy ($110 / 1,10).\n\n¿Qué pasa si subes la tasa al 12%? El mismo pago vale $98,21 hoy ($110 / 1,12). En una valoración repites el cálculo para cada flujo, teniendo en cuenta cuántos años faltan para recibirlo."
   },
   {
     "id": "intrinseco",
@@ -1065,8 +1065,8 @@
     ],
     "cat": "valoracion",
     "formula": "Margen de seguridad (%) = [(Valor intrínseco − Precio) / Valor intrínseco] × 100",
-    "definition": "El margen de seguridad es la diferencia entre el valor que tú estimas que tiene una empresa y el precio al que se puede comprar en el mercado. Es un concepto clave en la inversión, porque reconoce algo fundamental: nunca vas a tener la certeza absoluta sobre el futuro. Siempre puede haber errores en tu análisis o eventos inesperados. El margen de seguridad actúa como un colchón que te protege frente a esos errores. Cuanto mayor sea el descuento frente a una estimación razonable, mayor será el margen para absorber errores. Sin embargo, no garantiza que evites pérdidas.",
-    "example": "Si estimas que una empresa vale $100 y puedes comprarla a $65, tienes un margen de seguridad del 35%. Ese descuento ofrece un margen frente a posibles errores de estimación, pero no elimina el riesgo de pérdida."
+    "definition": "El margen de seguridad mide qué tan por debajo de tu estimación de valor cotiza una acción. Para calcularlo, divides la diferencia entre el valor estimado y el precio de mercado entre ese valor estimado.",
+    "example": "Si estimas que una acción vale $100 y cotiza a $65, el margen de seguridad es del 35%.\n\nAhora supongamos que revisas las perspectivas del negocio y ajustas tu valoración a $80 por acción. Aunque el precio sigue en $65, el margen baja al 18,75% ($15 / $80)."
   },
   {
     "id": "buyback",
