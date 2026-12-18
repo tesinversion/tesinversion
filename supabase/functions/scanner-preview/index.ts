@@ -1016,7 +1016,8 @@ async function reviewAmendment(sub,facts,read){
   for(const item of Object.values(items))for(const rows of Object.values(item.units||{}))if(!Array.isArray(rows)||rows.some(x=>x?.accn===m.accession))return;
  }
  const url='https://www.sec.gov/Archives/edgar/data/'+id+'/'+m.accession.replace(/-/g,'')+'/'+m.document;
- try{
+ // Let transport failures reach the service. Only content checks may return no evidence.
+ {
   const html=await read(url);
   if(!html||html.length>8e6)return;
   for(const [tag] of html.matchAll(/<ix:(?:nonfraction|fraction)\b[^>]*>/gi))if(!/\sname=["']dei:(?:EntityCommonStockSharesOutstanding|EntityPublicFloat)["']/i.test(tag))return;
@@ -1063,7 +1064,7 @@ async function reviewAmendment(sub,facts,read){
   const parts=scope[1].split(' this amendment does not otherwise change or update any of the disclosures set forth in the original form 10 k');
   if(parts.length!==2||!/^amend part iii items 10 11 12 13 and 14 of the original form 10 k to include the information required by such items (?:delete the reference on the cover of the original form 10 k to the incorporation by reference of portions of our proxy statement into part iii of the original form 10 k )?and file new certifications of our principal executive officer and principal financial officer as exhibits to this amendment under item 15 of part iv hereof pursuant to rule 12b 15 under the securities exchange act of 1934 as amended the exchange act$/.test(parts[0]))return;
   return {original:original.accession,accession:m.accession,url,scope:'Part III + certifications'};
- }catch{return;}
+ }
 }
 // Restrict extension facts to one issuer, USD and the same fiscal year.
 // Only allow named dimensions when a statement explicitly splits revenue.
@@ -1393,26 +1394,31 @@ function createService(client){
   if(checkedCik(sub?.cik)!==cik)throw Error('Identidad SEC inconsistente.');
   if(action==='scanner'||action==='segments'){const facts=await client.facts(cik),evidence=await reviewAmendment(sub,facts,client.amendment);
    let profile=buildAnnual(sub,facts,evidence),latest=profile.years[0],instance;
+   const interrupted=error=>{
+    const code=String(error?.message||'');
+    profile.interruption=['daily_limit','busy','quota_unavailable'].includes(code)?code:'upstream_unavailable';
+   };
    if(needsOperating(latest)&&client.instance){
     try{
      instance=await client.instance(latest.report);
      profile=buildAnnual(sub,facts,evidence,{accession:latest.report.accession,xml:instance});
      latest=profile.years[0];
-    }catch{ /* Preserve the profile when the annual XML is unavailable. */ }
+    }catch(error){interrupted(error);}
    }
    if(action==='scanner'){
     const gap=marketableGap(facts,latest);
     const debt=debtExtension(facts,latest);
-    if((gap||debt)&&client.instance){
+    if(!profile.interruption&&(gap||debt)&&client.instance){
      try{
       const xml=instance||await client.instance(latest.report);
       if(debt)debt(xml);
       const balance=extensionBalance(xml,latest.report,gap);
       if(balance)latest.fields.marketable=balance;
-     }catch{ /* Keep the verified core profile if the optional instance is unavailable. */ }
+     }catch(error){interrupted(error);}
     }
     return profile;
    }
+   if(profile.interruption)throw Error(profile.interruption);
    if(!latest?.report||latest.fields?.revenue?.state!=='imported'||!(latest.fields.revenue.value>0))return {items:[],reason:'Datos principales pendientes'};const total=latest.fields.revenue.value;const reviewed=reviewedSegments(latest.report,total);if(reviewed)return reviewed;return extractSegments(await client.instance(latest.report),latest.report,total);}
   if(action==='reports')return {cik,name:sub.name,reports:reports(sub).filter(r=>r.form==='10-K').slice(0,20).map(r=>chooseReport(sub,r.accession))};
   try{chooseReport(sub,params.accession)}catch{throw new InputError('El informe no corresponde a la empresa seleccionada.');}

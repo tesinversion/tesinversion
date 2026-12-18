@@ -19,6 +19,19 @@ assert.equal(u.hostname,'data.sec.gov');if(u.pathname.includes('/submissions/'))
 const src=fs.readFileSync('supabase/functions/scanner-preview/index.ts','utf8');new Function('Deno','fetch','setTimeout',src.replace('fetcher=globalThis.fetch','fetcher=fetch'))(mockDeno,fakeFetch,(fn)=>{fn();return 0;});
 async function req(body={action:'scanner',cik:CIK},headers={},method='POST'){return handler(new Request('https://edge.invalid',{method,headers:{origin:ORIGIN,authorization:'Bearer test-token','content-type':'application/json',...headers},...(method==='POST'?{body:JSON.stringify(body)}:{})}));}
 (async()=>{
+ const partialFacts=structuredClone(facts);
+ delete partialFacts.facts['us-gaap'].OperatingIncomeLoss;
+ for(const code of ['daily_limit','busy','quota_unavailable','offline']){
+  let requests=0;
+  const service=require('../lib/sec-service.cjs').createService({
+   submissions:async()=>sub,facts:async()=>partialFacts,
+   instance:async()=>{requests++;throw Error(code);}
+  });
+  const result=await service({action:'scanner',cik:CIK});
+  assert.equal(result.interruption,code==='offline'?'upstream_unavailable':code);
+  assert.equal(result.years[0].fields.netIncome.value,10);
+  assert.equal(requests,1);
+ }
  const {reviewAmendment}=require('../lib/scanner-annual.cjs');
  const amended=structuredClone(sub),am='0000000123-26-000002';
  for(const [key,val] of Object.entries({form:'10-K/A',accessionNumber:am,reportDate:end,filingDate:'2026-04-20',primaryDocument:'am.htm'}))amended.filings.recent[key].push(val);
@@ -35,6 +48,10 @@ async function req(body={action:'scanner',cik:CIK},headers={},method='POST'){ret
  const corrected=sentence(12,25),md=intro+corrected+scope+corrected;
  const checkMD=(html,old=sentence(25,12))=>reviewAmendment(amended,facts,async url=>url.endsWith('/am.htm')?html:old);
  assert.equal((await checkMD(md))?.accession,am);
+ await assert.rejects(reviewAmendment(amended,facts,async url=>{
+  if(url.endsWith('/am.htm'))return md;
+  throw Error('daily_limit');
+ }),/daily_limit/);
  for(const invalid of [md+' Item 8',md.replace(scope,''),md.replace('12%','13%'),md.replaceAll('$8.4','$84'),md+'<ix:nonFraction name="us-gaap:Assets">'])assert.equal(await checkMD(invalid),undefined);
  assert.equal(await checkMD(md,corrected),undefined);
  assert.ok(await checkMD(md+' See Part II Item 8 of this Form 10-K. Amended and restated bylaws.'));
@@ -55,7 +72,10 @@ async function req(body={action:'scanner',cik:CIK},headers={},method='POST'){ret
  for(const bad of ['',note+' Restatement of our financial statements',note.replace('solely','primarily'),note.replace('and file','revise Item 8 and file'),note+'<ix:nonFraction name="us-gaap:Assets">']){
   assert.equal(await reviewAmendment(amended,facts,async()=>bad),undefined);
  }
- assert.equal(await reviewAmendment(amended,facts,async()=>{throw Error('offline')}),undefined);
+ for(const code of ['daily_limit','busy','quota_unavailable','offline','SEC HTTP 429']){
+  const failure=Error(code);
+  await assert.rejects(reviewAmendment(amended,facts,async()=>{throw failure}),e=>e===failure);
+ }
  const conflict=structuredClone(facts);
  conflict.facts['us-gaap'].Revenues.units.USD.push(fact(999,{accn:am,form:'10-K/A'}));
  assert.equal(await reviewAmendment(amended,conflict,async()=>note),undefined);
