@@ -19,6 +19,8 @@ const balance=(row,amzn)=>{const r=amzn?row?.wcCommercial:row;return Object.from
  const row=p.years[0],prev=p.years[1],f=row.fields,amzn=t.ticker==='AMZN';
  const args={ebit:val(row,'ebit'),da:f.da?.statement==='cash-flow-operating'?val(row,'da'):null,total:val(row,'capexTotal'),interest:f.interestNet?.statement==='income-statement'?val(row,'interestNet'):null,tax:val(row,'tax'),withWC:wcPolicy(p.company),current:balance(row,amzn),previous:balance(prev,amzn),scale:1e6};
  const result=calculate(args);
+ if(args.interest===null&&t.interest!==null){const facts=await client.facts(t.cik);const tags=Object.entries(facts.facts['us-gaap']).filter(([k,v])=>/Interest|InvestmentIncome/.test(k)).map(([k,v])=>[k,(v.units?.USD||[]).filter(x=>x.accn===row.report.accession&&x.end===row.end&&x.start).map(x=>x.val/1e6)]).filter(([,v])=>v.length);console.log('INTEREST_TAGS',t.ticker,JSON.stringify(tags));}
+
  console.log(JSON.stringify({ticker:t.ticker,period:row.end,source:row.report.url,args,actual:result,fieldStates:Object.fromEntries(['da','capexTotal','capexPPE','capexIntangibles','interestNet'].map(k=>[k,f[k]||null])),wcCommercial:row.wcCommercial?.fields,previousCommercial:prev?.wcCommercial?.fields}));
  try{
   assert.equal(row.end,t.end,'reference fiscal period changed; review benchmark');

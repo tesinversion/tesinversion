@@ -26,3 +26,15 @@ assert.equal(balances.length,2);assert.equal(balances[0].fields.receivables.valu
 assert.deepEqual(verifyCommercialWC(noteAR,amznReport,amznFacts),[]);assert.deepEqual(verifyCommercialWC(noteAR+noteAP+noteAP.replace('27.0','28.0'),amznReport,amznFacts),[]);
 assert.deepEqual(verifyCommercialWC(noteAR+noteAP,{...amznReport,amendments:['x']},amznFacts),[]);assert.deepEqual(verifyCommercialWC(noteAR+noteAP,{...amznReport,cik:'123'},amznFacts),[]);
 console.log('WC comercial Amazon: notas, saldo, comparativo y rechazo de discrepancias OK');
+
+// Separate investing subtotal and PPE line proof; absent proof stays pending.
+const {verifyStatements:verifyCapex}=require('../lib/scanner-fcf-source.cjs');
+entries.PaymentsToAcquirePropertyPlantAndEquipment=300;entries.NetCashProvidedByUsedInInvestingActivities=450;
+for(const k of ['PaymentsToAcquirePropertyPlantAndEquipment','NetCashProvidedByUsedInInvestingActivities']) facts.facts['us-gaap'][k]={units:{USD:[{start,end,accn:accession,filed,form:'10-K',val:entries[k]*1e6}]}};
+const investment=cfo.replace('</table>',row('PaymentsToAcquirePropertyPlantAndEquipment','Purchases of property and equipment')+row('NetCashProvidedByUsedInInvestingActivities','Net cash from investing activities')+'</table>');
+assert.equal(verifyCapex(ctx+investment,report,facts).capexTotal.value,300);
+assert.equal(verifyCapex(ctx+cfo,report,facts).capexTotal,undefined);
+const otherIncomeFacts={...facts,facts:{'us-gaap':{...facts.facts['us-gaap'],InvestmentIncomeInterest:facts.facts['us-gaap'].InterestIncomeNonoperating}}};
+delete otherIncomeFacts.facts['us-gaap'].InterestIncomeNonoperating;
+assert.equal(verifyCapex(ctx+pnl.replace('us-gaap:InterestIncomeNonoperating','us-gaap:InvestmentIncomeInterest'),report,otherIncomeFacts).interestNet.value,50);
+console.log('CAPEX investing proof and InvestmentIncomeInterest verified');
