@@ -685,7 +685,7 @@ __modules["./scanner-annual.cjs"]=(function(){const module={exports:{}};const re
 'use strict';
 // Pure annual normalization, shared across issuers; no I/O or FCF formula.
 const {reports,chooseReport,selectField,CONCEPTS}=require('./sec-facts.cjs');
-const FIELDS=Object.freeze({...Object.fromEntries(['revenue','ebit','netIncome','grossProfit','cost','cashFlow','cash','equity','marketable','capexPPE','capexIntangibles','dividends','repurchases','pretax','tax','debtCP','debtLP','inventory','receivables','payables'].map(k=>[k,CONCEPTS[k]])),capexTotal:{tags:['PaymentsToAcquireProductiveAssets'],kind:'duration',nonnegative:true},dividendsTotal:{tags:['PaymentsOfDividends'],kind:'duration',nonnegative:true},receivablesBroad:{tags:['ReceivablesNetCurrent','AccountsAndOtherReceivablesNetCurrent'],kind:'instant',nonnegative:true}});
+const FIELDS=Object.freeze({...Object.fromEntries(['revenue','ebit','netIncome','grossProfit','cost','cashFlow','da','cash','equity','marketable','capexPPE','capexIntangibles','dividends','repurchases','pretax','tax','debtCP','debtLP','inventory','receivables','payables'].map(k=>[k,CONCEPTS[k]])),capexTotal:{tags:['PaymentsToAcquireProductiveAssets'],kind:'duration',nonnegative:true},dividendsTotal:{tags:['PaymentsOfDividends'],kind:'duration',nonnegative:true},receivablesBroad:{tags:['ReceivablesNetCurrent','AccountsAndOtherReceivablesNetCurrent'],kind:'instant',nonnegative:true}});
 const review=reason=>({state:'review',value:null,reason});
 const valid=f=>f?.state==='imported'&&Number.isFinite(f.value);
 const cik=s=>String(s??'').replace(/^0+/,'');

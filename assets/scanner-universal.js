@@ -357,7 +357,7 @@ function liveSlots(company){
   available('capexTotal','CAPEX total · M USD')+
   available('capexPPE','Compras de propiedad y equipo · M USD')+
   available('capexIntangibles','Compras de intangibles · M USD','#288c80')+
-  note('El CAPEX total no indica cuánto se destinó a mantenimiento o a crecimiento. Se excluyen las compras de empresas y los pagos de financiación.')+source;
+  note('El total incluye mantenimiento y crecimiento. Se excluyen las compras de empresas y los pagos de financiación.')+source;
  base.s8=available('dividendsTotal','Dividendos pagados · total en M USD','#b68c51')+
   (years.some(row=>finite(read(row,'dividends'))&&!finite(read(row,'dividendsTotal')))?available('dividends','Dividendos ordinarios · M USD','#b68c51'):'')+
   available('repurchases','Recompras · M USD')+(admin?note('Porcentajes sobre FCF pendientes.'):'')+source;
@@ -428,6 +428,24 @@ function show(company,writeHistory=true){
  const slots=company.kind==='live'?liveSlots(company):company.kind==='editorial'?JSON.parse($('scanner-editorial').textContent):enrich(company,generic(company));
  const markup=SHELL.replace(/\[\[ (\w+) \]\]/g,(_,k)=>{if(k==='wc'&&!Object.hasOwn(slots,k))return '<section class="atlas-card atlas-full" id="eficiencia-operativa"><h2>Eficiencia operativa · Working Capital</h2>'+note('Esta muestra histórica no incluye los saldos necesarios para calcular el capital de trabajo. Consulta el informe anual para completar la información.')+'</section>';if(!Object.hasOwn(slots,k))throw Error('Falta sección '+k);return slots[k]});
  report.innerHTML=markup;
+ if(company.kind==='live'){
+  const row=company.profile.years[0],section=report.querySelector('#reinversion-capex');
+  if(section){
+   const widget=document.createElement('ai-capex');
+   widget.setAttribute('ticker',company.ticker);
+   widget.setAttribute('period',row.end);
+   const total=get('capexTotal',row),da=get('da',row),f=row.fields;
+   if(finite(total))widget.setAttribute('total',total);
+   if(finite(da)&&finite(get('cashFlow',row))&&f.da.start&&f.da.start===f.cashFlow.start&&
+      (!finite(total)||f.da.start===f.capexTotal.start))widget.setAttribute('da',da);
+   for(const [attr,key] of [['maintenance','capexMaintenance'],['growth','capexGrowth']]){
+    const amount=get(key,row);
+    if(finite(amount)&&f[key].start&&f[key].start===f.capexMaintenance?.start&&f[key].start===f.capexGrowth?.start&&
+       (!finite(total)||f[key].start===f.capexTotal.start))widget.setAttribute(attr,amount);
+   }
+   section.append(widget);
+  }
+ }
  const copy=report.querySelector('.atlas-hero-copy'),growth=report.querySelector('.atlas-growth-note');
  if(copy&&growth)copy.append(growth);
  const average=report.querySelector('.atlas-pillar-average');
