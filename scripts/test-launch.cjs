@@ -14,7 +14,9 @@ for(route of routes){
  if(await page.locator('[data-cookie="reject"]:visible').count())await page.locator('[data-cookie="reject"]:visible').first().click();
  let a=await page.evaluate(()=>({w:document.documentElement.scrollWidth,h:document.querySelectorAll('h1').length,links:[...document.links].filter(x=>x.origin===location.origin).map(x=>x.pathname),warn:document.body.innerText.match(/.{0,25}(?:vista de prueba|próximamente|borrador|escáner|iniciar sesión|importar SEC|premium|Mariana,|prueba privada).{0,40}/ig),buttons:[...document.querySelectorAll('button')].filter(e=>e.offsetWidth).map(x=>x.innerText).slice(0,8)}));
  let bad=a.links.filter(l=>!routes.includes(l));if(a.w>width||(a.h!==1&&route!=='/diccionario/')||bad.length||a.warn?.some(x=>!x.includes('Mariana,')))fail(width,route,a.w,a.h,[...new Set(bad)].slice(0,6),a.warn?.slice(0,3));
- if(width!==320&&['/','/calculadoras/roic/','/diccionario/','/calculadoras/'].includes(route)){console.log(route,a.buttons);await page.screenshot({path:'launch-shots/page'+width+'-'+routes.indexOf(route)+'.png'})}
+ const clipping=await page.evaluate(()=>[...document.querySelectorAll('h1,h2,h3,p,button,a,label,summary')].filter(el=>el.clientWidth>10&&el.scrollWidth-el.clientWidth>4&&getComputedStyle(el).overflowX==='hidden').map(el=>el.innerText.trim().slice(0,45)).filter(Boolean));
+ if(clipping.length)console.log('CLIP',width,route,clipping.slice(0,4));
+ if(width!==320)await page.screenshot({path:'launch-shots/page'+width+'-'+routes.indexOf(route)+'.png',fullPage:true,animations:'disabled'});
 }
 await page.goto(base+'/');
 if(width<=375){await page.locator('.ai-menu-toggle').click({timeout:3000});if(!await page.locator('.ai-site-nav a[href="/diccionario/"]').isVisible())fail('menu');}
