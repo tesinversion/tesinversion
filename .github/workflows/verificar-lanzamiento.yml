@@ -51,7 +51,7 @@ jobs:
             npx --no-install lighthouse "$PREVIEW$route" --blocked-url-patterns="$PREVIEW/.netlify/scripts/cdp*" \
               --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage" \
               --only-categories=performance,accessibility --output=json --output-path="performance-netlify/$file.json" --quiet
-            node -e "const r=require('./performance-netlify/$file.json');if(r.runtimeError||r.audits['http-status-code'].score!==1)throw Error('HTTP');console.log('CDN $route',r.categories.performance.score,r.categories.accessibility.score,r.audits['largest-contentful-paint'].numericValue,r.audits['total-byte-weight'].numericValue)"
+            node -e "const r=require('./performance-netlify/$file.json');if(r.runtimeError||!r.audits['network-requests'].details.items.some(i=>i.resourceType==='Document'&&i.statusCode===200&&i.url==='$PREVIEW$route'))throw Error('HTTP');console.log('CDN $route',r.categories.performance.score,r.categories.accessibility.score,r.audits['largest-contentful-paint'].numericValue,r.audits['total-byte-weight'].numericValue)"
           done
       - name: Conservar informe
         if: always()
