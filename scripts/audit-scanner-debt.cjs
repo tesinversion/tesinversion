@@ -12,8 +12,12 @@ async function audit(cik){
  const sub=JSON.parse(await read('https://data.sec.gov/submissions/CIK'+cik+'.json'));
  const facts=JSON.parse(await read('https://data.sec.gov/api/xbrl/companyfacts/CIK'+cik+'.json'));
  const evidence=await reviewAmendment(sub,facts,read);
+ const cpuStart=process.cpuUsage();
  let row=buildAnnual(sub,facts,evidence).years[0];
+ const cpu=process.cpuUsage(cpuStart);
+ console.log('BUILD_CPU_US',cik,cpu.user+cpu.system);
  const r=row.report;
+ if(Number(cik)===1898496&&r.end==='2025-12-31'&&(row.fields.cash.value!==90.183||row.fields.marketable.separateLine!==false||row.fields.marketable.value!==null))throw Error('Getty unrestricted cash mismatch');
  if(needsOperating(row)){
   const xml=await read(r.url.replace(/\.htm$/,'_htm.xml'));
   row=buildAnnual(sub,facts,evidence,{accession:r.accession,xml}).years[0];
