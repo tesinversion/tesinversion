@@ -25,6 +25,12 @@ async function audit(cik){
   if(row.fields.revenue.value!==expectedOp[0]||row.fields.ebit.value!==expectedOp[1])throw Error('Operating result mismatch');
  }
  const f=row.fields;
+ if(Number(cik)===2488){
+  for(const link of [r.url,r.url.replace('000000248826000018','000000248826000021')]){
+   const html=await read(link),plain=html.replace(/<[^>]*>/g,' ').replace(/&(?:#\d+|#x[\da-f]+|nbsp|middot|bull);/gi,' ').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+   console.log('MDNOTE',html.length,plain.match(/solely for the purpose of correcting.{0,930}/)?.[0],plain.match(/client net revenue of.{0,245}/)?.[0],plain.match(/item 7 management/g)?.length,html.match(/<ix:nonfraction[^>]*>/gi)?.slice(0,3));
+  }
+ }
  const update=debtExtension(facts,row);
  const gap=marketableGap(facts,row);
  if(update||gap){
