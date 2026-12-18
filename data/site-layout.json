@@ -1,0 +1,149 @@
+{
+  "links": [
+    {
+      "label": "Inicio",
+      "href": "/"
+    },
+    {
+      "label": "Diccionario",
+      "href": "/diccionario/"
+    },
+    {
+      "label": "Calculadoras",
+      "href": "/calculadoras/"
+    },
+    {
+      "label": "Escáner",
+      "href": "/escaner/"
+    },
+    {
+      "label": "Artículos",
+      "href": "/#articulos"
+    },
+    {
+      "label": "Contacto",
+      "href": "/contacto/"
+    }
+  ],
+  "newsletter": {
+    "href": "https://tesinversion.substack.com/subscribe",
+    "label": "Newsletter",
+    "short": "Correo"
+  },
+  "pages": [
+    {
+      "path": "index.html",
+      "active": "/",
+      "current": "page",
+      "embedded": false
+    },
+    {
+      "path": "diccionario/index.html",
+      "active": "/diccionario/",
+      "current": "page",
+      "embedded": false
+    },
+    {
+      "path": "calculadoras/index.html",
+      "active": "/calculadoras/",
+      "current": "page",
+      "embedded": false
+    },
+    {
+      "path": "cuenta/index.html",
+      "active": null,
+      "current": "page",
+      "embedded": false
+    },
+    {
+      "path": "contacto/index.html",
+      "active": "/contacto/",
+      "current": "page",
+      "embedded": false
+    },
+    {
+      "path": "calculadoras/roic/index.html",
+      "active": "/calculadoras/",
+      "current": "location",
+      "embedded": true
+    },
+    {
+      "path": "calculadoras/ebitda/index.html",
+      "active": "/calculadoras/",
+      "current": "location",
+      "embedded": true
+    },
+    {
+      "path": "calculadoras/posicion-financiera/index.html",
+      "active": "/calculadoras/",
+      "current": "location",
+      "embedded": true
+    },
+    {
+      "path": "calculadoras/beneficio-neto/index.html",
+      "active": "/calculadoras/",
+      "current": "location",
+      "embedded": true
+    },
+    {
+      "path": "calculadoras/cagr/index.html",
+      "active": "/calculadoras/",
+      "current": "location",
+      "embedded": true
+    },
+    {
+      "path": "calculadoras/working-capital/index.html",
+      "active": "/calculadoras/",
+      "current": "location",
+      "embedded": true
+    },
+    {
+      "path": "roic/index.html",
+      "active": "/diccionario/",
+      "current": "page",
+      "embedded": false
+    },
+    {
+      "path": "wacc/index.html",
+      "active": "/diccionario/",
+      "current": "page",
+      "embedded": false
+    },
+    {
+      "path": "dcf/index.html",
+      "active": "/diccionario/",
+      "current": "page",
+      "embedded": false
+    },
+    {
+      "path": "flujo-de-caja-libre/index.html",
+      "active": "/diccionario/",
+      "current": "page",
+      "embedded": false
+    },
+    {
+      "path": "margen-de-seguridad/index.html",
+      "active": "/diccionario/",
+      "current": "page",
+      "embedded": false
+    },
+    {
+      "path": "scripts/plantilla-seo.html",
+      "active": "/diccionario/",
+      "current": "page",
+      "embedded": false
+    },
+    {
+      "path": "escaner/index.html",
+      "active": "/escaner/",
+      "current": "page",
+      "embedded": false
+    },
+    {
+      "path": "laboratorio/radiografia-ferrari/index.html",
+      "active": "/escaner/",
+      "current": "page",
+      "embedded": false
+    }
+  ]
+}
