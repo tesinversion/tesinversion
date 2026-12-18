@@ -37,7 +37,7 @@ async function audit(cik){
  if(Number(cik)===2488&&r.end==='2025-12-27'){
   const actual=keys.map(k=>f[k].value);
   console.log('MD_CHECK',evidence?.scope,actual.join(','));
-  if(!evidence||actual.some((n,i)=>n!==[34639,3694,4335,5539,874,2348,5013,7920,6315,2929][i]))throw Error('Narrative amendment reconciliation failed');
+  if(evidence?.accession!=='0000002488-26-000021'||r.reviewedAmendments?.[0]?.url!==evidence.url||actual.some((n,i)=>n!==[34639,3694,4335,5539,874,2348,5013,7920,6315,2929][i]))throw Error('Narrative amendment reconciliation failed');
  }
  const missing=keys.filter(k=>f[k]?.state!=='imported'||!Number.isFinite(f[k].value));
  const expectedCurrent={78003:3154,66740:1670,77476:6861,858877:10161,50863:2499,1283699:5135,100885:1481,310158:2589}[Number(cik)];
