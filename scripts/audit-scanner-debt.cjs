@@ -11,21 +11,7 @@ async function read(url){
 async function audit(cik){
  const sub=JSON.parse(await read('https://data.sec.gov/submissions/CIK'+cik+'.json'));
  const facts=JSON.parse(await read('https://data.sec.gov/api/xbrl/companyfacts/CIK'+cik+'.json'));
- const evidence=await reviewAmendment(sub,facts,async url=>{const html=await read(url);if(Number(cik)===2488){const original={document:'amd.htm'};  for(const [tag] of html.matchAll(/<ix:(?:nonfraction|fraction)\b[^>]*>/gi))if(!/\sname=["']dei:(?:EntityCommonStockSharesOutstanding|EntityPublicFloat)["']/i.test(tag))console.log('TEST_SKIP');
-  const statement=html.replace(/<[^>]*>/g,' ').replace(/&(?:nbsp|#160);/gi,' ').replace(/\s+/g,' ');
-  if(/restatement of|restate (?:our|the) (?:consolidated )?financial statements|have been restated/i.test(statement.replace(/in the event of a restatement of our financial statements/gi,'')))console.log('TEST_SKIP');
-  const words=html.slice(0,500000).replace(/<[^>]*>/g,' ').replace(/&(?:#\d+|#x[\da-f]+|nbsp|middot|bull);/gi,' ').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-  // A price/volume swap in Item 7 is accepted only when both reports
-  // corroborate the exact reversal and the revenue amounts are unchanged.
-  console.log('STATUS',words.includes('explanatory note'),words.includes('part ii item 7 management'),words.includes('except as described above this amendment does not amend update or change any other items or disclosures contained in the original filing'),words.match(/.{0,35}(?:item 8|restated|reclassification|recast|material weakness|restatement of).{0,55}/g),statement.match(/restatement of|restate (?:our|the) (?:consolidated )?financial statements|have been restated/ig),html.match(/<ix:(?:nonfraction|fraction)\b[^>]*>/gi)?.length);
-  if(words.includes('were inadvertently transposed')){
-   if(html.length>500000||!words.includes('explanatory note')||!words.includes('part ii item 7 management')||
-      !words.includes('solely for the purpose of correcting an inadvertent error in the presentation of certain numerical disclosures in the management s discussion and analysis')||
-      !words.includes('year over year changes in average selling price asp and unit shipment figures')||
-      !words.includes('except as described above this amendment does not amend update or change any other items or disclosures contained in the original filing')||
-      /\b(?:item 8|financial statements have|material weakness|recast|restated|restate|reclassification|correction of revenue)\b/.test(words.replace(/part ii item 8 of this form 10 k/g,''))||
-      !/^[\w.-]+\.html?$/.test(original.document))console.log('TEST_SKIP');
- }}return html});
+ const evidence=await reviewAmendment(sub,facts,read);
  let row=buildAnnual(sub,facts,evidence).years[0];
  const r=row.report;
  if(needsOperating(row)){

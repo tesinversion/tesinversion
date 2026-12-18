@@ -37,6 +37,8 @@ async function req(body={action:'scanner',cik:CIK},headers={},method='POST'){ret
  assert.equal((await checkMD(md))?.accession,am);
  for(const invalid of [md+' Item 8',md.replace(scope,''),md.replace('12%','13%'),md.replaceAll('$8.4','$84'),md+'<ix:nonFraction name="us-gaap:Assets">'])assert.equal(await checkMD(invalid),undefined);
  assert.equal(await checkMD(md,corrected),undefined);
+ assert.ok(await checkMD(md+' See Part II Item 8 of this Form 10-K. Amended and restated bylaws.'));
+ assert.equal(await checkMD(md+' Restated consolidated financial statements.'),undefined);
  const sameDay=structuredClone(amended);
  sameDay.filings.recent.filingDate[1]=filed;
  const readSwap=async url=>url.endsWith('/am.htm')?md:sentence(25,12);
