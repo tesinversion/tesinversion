@@ -11,7 +11,7 @@ async function read(url){
 async function audit(cik){
  const sub=JSON.parse(await read('https://data.sec.gov/submissions/CIK'+cik+'.json'));
  const facts=JSON.parse(await read('https://data.sec.gov/api/xbrl/companyfacts/CIK'+cik+'.json'));
- const evidence=await reviewAmendment(sub,facts,read);
+ const evidence=await reviewAmendment(sub,facts,async url=>{if(Number(cik)===2488)console.log("SOURCE",url);return read(url)});
  let row=buildAnnual(sub,facts,evidence).years[0];
  const r=row.report;
  if(needsOperating(row)){

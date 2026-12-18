@@ -37,6 +37,14 @@ async function req(body={action:'scanner',cik:CIK},headers={},method='POST'){ret
  assert.equal((await checkMD(md))?.accession,am);
  for(const invalid of [md+' Item 8',md.replace(scope,''),md.replace('12%','13%'),md.replaceAll('$8.4','$84'),md+'<ix:nonFraction name="us-gaap:Assets">'])assert.equal(await checkMD(invalid),undefined);
  assert.equal(await checkMD(md,corrected),undefined);
+ const sameDay=structuredClone(amended);
+ sameDay.filings.recent.filingDate[1]=filed;
+ const readSwap=async url=>url.endsWith('/am.htm')?md:sentence(25,12);
+ assert.equal(await reviewAmendment(sameDay,facts,readSwap),undefined);
+ sameDay.filings.recent.acceptanceDateTime=[filed+'T12:00:00Z',filed+'T13:00:00Z'];
+ assert.equal((await reviewAmendment(sameDay,facts,readSwap))?.accession,am);
+ sameDay.filings.recent.acceptanceDateTime.reverse();
+ assert.equal(await reviewAmendment(sameDay,facts,readSwap),undefined);
  const proof=await reviewAmendment(amended,facts,async()=>note);
  assert.equal(proof?.accession,am);
  assert.deepEqual(buildAnnual(amended,facts,proof).years[0].report.amendments,[]);
