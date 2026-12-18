@@ -1,0 +1,25 @@
+name: CAPEX
+on:
+  push:
+    branches: ['test/home-calculadoras-f06-20261209']
+    paths: ['assets/capex-*.js','assets/fcf-*.js','calculadoras/free-cash-flow/**','lib/scanner-fcf-source.cjs','lib/sec-service.cjs','lib/sec-client.cjs','scripts/test-capex*.cjs','assets/scanner-universal.js','lib/scanner-annual.cjs','.github/workflows/capex-check.yml']
+permissions:
+  contents: read
+jobs:
+  capex:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node scripts/test-capex.cjs
+          node scripts/test-fcf-source.cjs
+          node scripts/build-scanner-edge.cjs --check
+          npm install --ignore-scripts --no-save playwright@1.51.1
+          npx playwright install chromium
+          node scripts/test-capex-browser.cjs

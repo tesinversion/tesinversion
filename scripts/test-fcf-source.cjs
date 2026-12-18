@@ -1,0 +1,44 @@
+'use strict';
+const assert=require('node:assert/strict'),{verifyStatements,verifyCommercialWC}=require('../lib/scanner-fcf-source.cjs');
+const start='2025-01-01',end='2025-12-31',accession='0000000123-26-000001',filed='2026-02-01',url='https://www.sec.gov/Archives/edgar/data/123/000000012326000001/test.htm',report={cik:'123',start,end,accession,filed,url,amendments:[]};
+const entries={DepreciationDepletionAndAmortization:200,NetCashProvidedByUsedInOperatingActivities:900,OperatingIncomeLoss:1000,NetIncomeLoss:700,InterestIncomeNonoperating:100,InterestExpense:50};
+const facts={cik:'123',facts:{'us-gaap':Object.fromEntries(Object.entries(entries).map(([k,v])=>[k,{units:{USD:[{start,end,accn:accession,filed,form:'10-K',val:v*1e6}]}}]))}};
+const row=(k,l=k)=>'<tr><td>'+l+'</td><td><ix:nonfraction name="us-gaap:'+k+'" contextref="c" unitref="u" scale="6">'+entries[k]+'</ix:nonfraction></td></tr>';
+const ctx='<xbrli:context id="c"><xbrli:entity><xbrli:identifier>123</xbrli:identifier></xbrli:entity><xbrli:period><xbrli:startDate>'+start+'</xbrli:startDate><xbrli:endDate>'+end+'</xbrli:endDate></xbrli:period></xbrli:context><xbrli:unit id="u"><xbrli:measure>iso4217:USD</xbrli:measure></xbrli:unit>';
+const cfo='<table>'+row('DepreciationDepletionAndAmortization','Depreciation and amortization')+row('NetCashProvidedByUsedInOperatingActivities','Net cash from operating activities')+'</table>',pnl='<table>'+row('OperatingIncomeLoss')+row('InterestIncomeNonoperating')+row('InterestExpense')+row('NetIncomeLoss')+'</table>';
+const out=verifyStatements(ctx+cfo+pnl,report,facts);
+assert.equal(out.da.value,200);assert.equal(out.da.statement,'cash-flow-operating');assert.equal(out.interestNet.value,50);assert.equal(out.interestNet.statement,'income-statement');
+assert.equal(verifyStatements(ctx+pnl,report,facts).da,undefined);
+assert.equal(verifyStatements(ctx+cfo,report,facts).interestNet,undefined);
+assert.equal(verifyStatements(ctx+cfo.replace('>200<','>201<'),report,facts).da,undefined);
+assert.equal(verifyStatements(ctx.replace('iso4217:USD','iso4217:EUR')+cfo+pnl,report,facts).da,undefined);
+assert.deepEqual(verifyStatements(ctx+cfo+pnl,{...report,amendments:['amendment']},facts),{});
+console.log('Ubicación de D&A e intereses OK');
+
+// Amazon's comparative disclosures: validated issuer-specific, no aggregated AR, AP investment excluded.
+const amznEnd='2025-12-31',amznPrior='2024-12-31',amznAcc='0001018724-26-000004',amznReport={cik:'1018724',form:'10-K',end:amznEnd,filed:'2026-02-06',accession:amznAcc,url:'https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm',amendments:[]};
+const inst=(a,b)=>({units:{USD:[{end:amznPrior,accn:amznAcc,form:'10-K',val:a*1e6},{end:amznEnd,accn:amznAcc,form:'10-K',val:b*1e6}]}});
+const amznFacts={cik:1018724,facts:{'us-gaap':{InventoryNet:inst(34214,38325),AccountsPayableCurrent:inst(94363,121909),AccountsAndOtherReceivablesNetCurrent:inst(55451,67729)}}};
+const noteAR='<p>As of December&nbsp;31, 2024 and 2025, customer receivables, net, were $<span>34.3</span> billion and $<span>40.4</span> billion, vendor receivables, net, were $11.6 billion and $15.9 billion.</p>';
+const noteAP='<div>Property and equipment acquired but not yet paid are included within &ldquo;Accounts payable&rdquo; and were $16.8 billion and $27.0 billion as of December 31, 2024 and 2025.</div>';
+const balances=verifyCommercialWC(noteAR+noteAP,amznReport,amznFacts);
+assert.equal(balances.length,2);assert.equal(balances[0].fields.receivables.value,34300);assert.equal(balances[0].fields.payables.value,77563);assert.equal(balances[1].fields.receivables.value,40400);assert.equal(balances[1].fields.payables.value,94909);assert.equal(balances[0].report.comparative,true);assert.equal(balances[0].fields.payables.source,amznReport.url);
+assert.deepEqual(verifyCommercialWC(noteAR,amznReport,amznFacts),[]);assert.deepEqual(verifyCommercialWC(noteAR+noteAP+noteAP.replace('27.0','28.0'),amznReport,amznFacts),[]);
+assert.deepEqual(verifyCommercialWC(noteAR+noteAP,{...amznReport,amendments:['x']},amznFacts),[]);assert.deepEqual(verifyCommercialWC(noteAR+noteAP,{...amznReport,cik:'123'},amznFacts),[]);
+console.log('WC comercial Amazon: notas, saldo, comparativo y rechazo de discrepancias OK');
+
+// Separate investing subtotal and PPE line proof; absent proof stays pending.
+const {verifyStatements:verifyCapex}=require('../lib/scanner-fcf-source.cjs');
+entries.PaymentsToAcquirePropertyPlantAndEquipment=300;entries.NetCashProvidedByUsedInInvestingActivities=450;
+for(const k of ['PaymentsToAcquirePropertyPlantAndEquipment','NetCashProvidedByUsedInInvestingActivities']) facts.facts['us-gaap'][k]={units:{USD:[{start,end,accn:accession,filed,form:'10-K',val:entries[k]*1e6}]}};
+const investment=cfo.replace('</table>',row('PaymentsToAcquirePropertyPlantAndEquipment','Purchases of property and equipment')+row('NetCashProvidedByUsedInInvestingActivities','Net cash from investing activities')+'</table>');
+assert.equal(verifyCapex(ctx+investment,report,facts).capexTotal.value,300);
+assert.equal(verifyCapex(ctx+cfo,report,facts).capexTotal,undefined);
+const otherIncomeFacts={...facts,facts:{'us-gaap':{...facts.facts['us-gaap'],InvestmentIncomeInterest:facts.facts['us-gaap'].InterestIncomeNonoperating}}};
+delete otherIncomeFacts.facts['us-gaap'].InterestIncomeNonoperating;
+assert.equal(verifyCapex(ctx+pnl.replace('us-gaap:InterestIncomeNonoperating','us-gaap:InvestmentIncomeInterest'),report,otherIncomeFacts).interestNet.value,50);
+console.log('CAPEX investing proof and InvestmentIncomeInterest verified');
+
+const nonopFacts={...otherIncomeFacts,facts:{'us-gaap':{...otherIncomeFacts.facts['us-gaap'],InterestExpenseNonoperating:otherIncomeFacts.facts['us-gaap'].InterestExpense}}};delete nonopFacts.facts['us-gaap'].InterestExpense;
+const secPnl=pnl.replace('us-gaap:InterestIncomeNonoperating','us-gaap:InvestmentIncomeInterest').replace('us-gaap:InterestExpense"','us-gaap:InterestExpenseNonoperating"');
+assert.equal(verifyCapex(ctx+secPnl,report,nonopFacts).interestNet.value,50);

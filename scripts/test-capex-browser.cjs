@@ -1,0 +1,10 @@
+const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert/strict');
+(async()=>{const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}: {});try{
+const p=await b.newPage({viewport:{width:320,height:760}});
+await p.route('**/*',r=>{const path=new URL(r.request().url()).pathname;return path.startsWith('/assets/')&&fs.existsSync('.'+path)&&/\.(js|css|png|svg|webp|woff2)$/.test(path)?r.fulfill({path:'.'+path}):r.fulfill({contentType:'text/html',body:fs.readFileSync(path==='/fcf'?'calculadoras/free-cash-flow/index.html':'calculadoras/index.html','utf8')})});
+p.setDefaultTimeout(3500);
+await p.goto('https://example.org/calc');let w=p.locator('ai-capex');await w.locator('summary').click();await w.locator('#total').fill('150');await w.locator('#da').fill('100');assert.match(await w.locator('.results').innerText(),/Mantenimiento estimado/);assert.match(await w.locator('.results').innerText(),/100 USD/);await w.locator('#split').check();await w.locator('#maintenance').fill('80');await w.locator('#growth').fill('70');assert.match(await w.locator('.results').innerText(),/80 USD/);
+await p.goto('https://example.org/fcf');for(const [id,n] of Object.entries({ebit:1000,da:200,total:180,interest:-50,tax:220}))await p.locator('#'+id).fill(String(n));await p.locator('#wc-mode').selectOption('no');assert.equal(await p.locator('#fcf-result').innerText(),'750');assert.equal(await p.locator('#wc-fields').isVisible(),false);
+await p.locator('#wc-mode').selectOption('yes');assert.equal(await p.locator('#fcf-result').innerText(),'—');for(const [id,n] of Object.entries({inv:40,rec:50,pay:30,invPrev:20,recPrev:30,payPrev:20}))await p.locator('#'+id).fill(String(n));assert.equal(await p.locator('#fcf-result').innerText(),'720');await p.locator('#interest').fill('50');assert.equal(await p.locator('#fcf-result').innerText(),'820');assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+console.log('Browser CAPEX y FCF OK');
+}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});
