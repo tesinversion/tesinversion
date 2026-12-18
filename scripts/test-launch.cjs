@@ -29,6 +29,15 @@ for(const r of routes.filter(x=>/^\/calculadoras\/.+\/$/.test(x))){
 }
 await page.goto(base+'/diccionario/?q=capital');
 if(!await page.locator('body').innerText().then(x=>/capital/i.test(x)))fail('diccionario');
+for(const level of ['basico','intermedio','avanzado']){
+ await page.goto(base+'/diccionario/#test-'+level);
+ await page.locator('.quiz-question-card').first().waitFor({state:'visible',timeout:5000});
+ if(await page.locator('.quiz-question-card').count()!==5)fail('test',level);
+}
+await page.goto(base+'/contacto/');
+if(!await page.locator('#contact-send').isEnabled()||!await page.locator('a[href="mailto:info@tesinversion.com"]').count())fail('contacto');
+await page.locator('.ai-cookie-manage').first().click({timeout:3000});
+if(!await page.locator('#ai-cookie-settings').isVisible())fail('cookies');
 await page.close();console.log('checked',width,routes.length)
 }
 }finally{await b.close();server.close()}

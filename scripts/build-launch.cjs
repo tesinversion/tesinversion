@@ -25,7 +25,7 @@ function asset(p){
     .replace(' cuando la solicitas y, cuando corresponde, la sesión',' cuando la solicitas');
    if(s.includes('supabase.co'))throw Error('Acceso privado en navegación');
   }
-  if(p==='assets/dictionary-app.js')s=s
+  if(p==='assets/dictionary-app.js')s="document.getElementById('app').removeAttribute('inert');\n"+s
    .replace('Fórmula educativa habitual, no una definición universal. La metodología propia para el Escáner está pendiente de aprobación.','Esta fórmula es una de las más utilizadas. Comprueba qué partidas incluye cada empresa al presentar su flujo de caja libre.')
    .replace('Próximamente','Test del diccionario')
    .replace('Este nivel todavía no tiene preguntas cargadas. Primero estamos dejando perfecto el nivel básico y luego agregamos los demás.','No se pudo cargar este nivel. Vuelve al menú del test y selecciona otro.');
@@ -58,8 +58,17 @@ for(const [i,p] of pages.entries()){
  .replace(/<meta name="robots"[^>]*>|<link rel="canonical"[^>]*>/gi,'')
  .replace('</head>','<link rel="canonical" href="'+origin+route+'"><meta name="robots" content="'+(preview?'noindex,nofollow':'index,follow')+'"></head>')
  .replace(/© 2026/g,'© 2027')
- .replace(/<link rel="preload" href="\/assets\/account-nav.js"[^>]*>/g,'')
- .replace('<script fetchpriority="high" src="/assets/account-nav.js">','<script defer src="/assets/account-nav.js">');
+ .replace('aria-label="Arquitectura de la Inversión, inicio"','aria-label="Arquitectura de la Inversión Por Mariana, inicio"');
+ if(route==='/diccionario/'){
+  // Render the index introduction while terms load. Keep direct term links intact.
+  const terms=JSON.parse(read('assets/terminos.js').split('window.DICTIONARY_TERMS = ')[1].trim().replace(/;$/,''));
+  const categories=new Set(terms.map(t=>t.cat)).size;
+  const intro='<div class="view-header dictionary-index-head"><div><h1>Diccionario del Inversor</h1><p>Encuentra el concepto que buscas. '+terms.length+' términos organizados en '+categories+' categorías, con ejemplos y fórmulas cuando corresponden.</p></div></div>';
+  s=s.replace('<div id="cover">','<div id="cover" style="display:none">')
+    .replace('<div id="app">','<div id="app" style="display:block" inert>')
+    .replace('<!-- dynamic content here -->',intro+'<p role="status">Cargando el diccionario…</p><noscript>Activa JavaScript para buscar términos y hacer los test.</noscript>')
+    .replace('<script src="/assets/dictionary-app.js" defer>', '<script src="/assets/dictionary-app.js" defer onerror="document.querySelector(\'#mainContent [role=status]\').textContent=\'No se pudo cargar el diccionario. Recarga la página.\'">');
+ }
  if(route==='/calculadoras/working-capital/')s=s
   .replace(/Añade el ejercicio del formulario[^<]+/,'Añade el ejercicio actual o introduce otro año y completa sus cifras. Puedes editar o quitar cualquier fila.')
   .replace(/Prueba el ejemplo Apple 2020–2025[^<]+/,'Si estás usando el ejemplo de Apple, elige un año de 2020 a 2025 para cargar sus cifras. Para otras empresas, usa «Añadir manualmente».')
