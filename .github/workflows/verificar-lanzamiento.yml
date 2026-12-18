@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/workflows/verificar-lanzamiento.yml'
       - 'diccionario/index.html'
+      - 'assets/terminos.js'
+      - 'scripts/build-launch.cjs'
       - 'assets/diccionario-oscuro.css'
       - 'assets/ux-diccionario.js'
       - 'assets/dictionary-app.js'
@@ -37,7 +39,7 @@ jobs:
           node scripts/build-launch.cjs
           for f in public-launch/assets/terminos.*js public-launch/assets/dictionary-app.*js; do
             url="$PREVIEW/${f#public-launch/}"
-            curl -fsSL --compressed --max-time 20 -D /tmp/headers -o /tmp/code -w 'CDN %{size_download} bytes\n' "$url"
+            curl --retry 5 --retry-all-errors --retry-delay 10 -fsSL --compressed --max-time 20 -D /tmp/headers -o /tmp/code -w 'CDN %{size_download} bytes\n' "$url"
             cmp "$f" /tmp/code
             grep -Ei '^content-encoding:' /tmp/headers || true
           done
