@@ -26,7 +26,12 @@ console.log('Ubicación de D&A e intereses OK');
   const tr=(...cells)=>'<tr>'+cells.map(x=>'<td>'+x+'</td>').join('')+'</tr>';
   const note='<table>'+tr('','2025','2024','2023')+tr('Interest income','100','90','80')+tr('Foreign-currency transaction gains, net','20','10','5')+tr('Other, net','5','5','5')+tr('Interest income and other, net','125','105','90')+'</table>';
   const got=verifyStatements(costCtx+note+costPnl,costReport,costFacts);
-  assert.equal(got.interestNet.value,50);assert.equal(got.interestNet.statement,'income-statement');
+  assert.equal(got.interestNet.value,50);
+  // Historic filings can report both net income attributable and consolidated net income.
+  costFacts.facts['us-gaap'].ProfitLoss=structuredClone(costFacts.facts['us-gaap'].NetIncomeLoss);
+  costFacts.facts['us-gaap'].ProfitLoss.units.USD[0].val=710e6;
+  const twoNet=costPnl.replace('</table>','<tr><td>Net income including noncontrolling interests</td><td><ix:nonfraction name="us-gaap:ProfitLoss" contextref="c" unitref="u" scale="6">710</ix:nonfraction></td></tr></table>');
+  assert.equal(verifyStatements(costCtx+note+twoNet,costReport,costFacts).interestNet.value,50);assert.equal(got.interestNet.statement,'income-statement');
   assert.equal(verifyStatements(costCtx+note.replace('>125<','>126<')+costPnl,costReport,costFacts).interestNet,undefined);
   assert.equal(verifyStatements(costCtx+note,costReport,costFacts).interestNet,undefined);
   assert.equal(verifyStatements(ctx+note+pnl,report,facts).interestNet.value,50);
@@ -64,6 +69,8 @@ entries.PaymentsToAcquirePropertyPlantAndEquipment=300;entries.NetCashProvidedBy
 for(const k of ['PaymentsToAcquirePropertyPlantAndEquipment','NetCashProvidedByUsedInInvestingActivities']) facts.facts['us-gaap'][k]={units:{USD:[{start,end,accn:accession,filed,form:'10-K',val:entries[k]*1e6}]}};
 const investment=cfo.replace('</table>',row('PaymentsToAcquirePropertyPlantAndEquipment','Purchases of property and equipment')+row('NetCashProvidedByUsedInInvestingActivities','Net cash from investing activities')+'</table>');
 assert.equal(verifyCapex(ctx+investment,report,facts).capexTotal.value,300);
+assert.equal(verifyCapex(ctx+investment.replace('Purchases of property and equipment','Additions to property and equipment'),report,facts).capexTotal.value,300);
+assert.equal(verifyCapex(ctx+investment.replace('Purchases of property and equipment','Additions to investments'),report,facts).capexTotal,undefined);
 assert.equal(verifyCapex(ctx+cfo,report,facts).capexTotal,undefined);
 const otherIncomeFacts={...facts,facts:{'us-gaap':{...facts.facts['us-gaap'],InvestmentIncomeInterest:facts.facts['us-gaap'].InterestIncomeNonoperating}}};
 delete otherIncomeFacts.facts['us-gaap'].InterestIncomeNonoperating;

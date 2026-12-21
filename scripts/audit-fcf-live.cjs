@@ -55,7 +55,10 @@ const balance=(row,amzn)=>{const r=amzn?row?.wcCommercial:row;const f=row?.field
  if(cost.interruption)throw Error('COST SEC interruption '+cost.interruption);
  assert.equal(wcPolicy(cost.company),true);assert.equal(cost.years[0].end,'2026-08-30');
  assert.deepEqual(cost.years.slice(0,2).map(r=>val(r,'deferredRevenue')),[3006,2854],'COST deferred membership fees');
- assert.deepEqual(cost.years.slice(0,3).map(r=>val(r,'interestNet')),[456,315,364],'COST net interest, excluding FX and other income');
+ assert.deepEqual(cost.years.map(r=>val(r,'interestNet')),[456,315,364,310,-97],'COST net interest, excluding FX and other income');
+ const costTemplate=profileTemplate(cost);
+ assert.deepEqual(cost.years.map(r=>val(r,'capexTotal')),[6435,5498,4710,4323,3891],'COST total investing CAPEX');
+ assert.deepEqual(costTemplate.rows.map(r=>r.result.capex.selected),[2674,2426,2237,2077,1900],'COST maintenance normalization');
  console.log('COST',JSON.stringify({years:cost.years.map(r=>({end:r.end,balance:balance(r,false),interest:val(r,'interestNet'),da:val(r,'da')})),opening:cost.wcOpening?.end,openingWC:balance(cost.wcOpening,false)}));
  if(!cost.fcfHistoryInterruption)captures.push({cik:'0000909832',ticker:'COST',capturedAt:new Date().toISOString(),profile:cost});
  const caplSub=await client.submissions('1538849'),caplFacts=await client.facts('1538849');

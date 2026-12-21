@@ -1445,7 +1445,7 @@ function verifyStatements(html,report,facts){
  };
  const select=names=>selectField(facts,report,{tags:names,kind:'duration'});
  const match=(list,data)=>data?.state==='imported'&&list.some(x=>x.tag===data.tag&&x.start===data.start&&Math.abs(x.value-data.value)<1e-8);
- const da=select(tags.da),cfo=select(tags.cfo),cfi=select(tags.cfi),capexTotal=select(tags.capexTotal),ppe=select(tags.ppe),intangibles=select(tags.intangibles),ebit=select(tags.ebit),net=select(tags.net),interest=select(tags.interestNet),income=select(tags.income),expense=select(tags.expense);
+ const da=select(tags.da),cfo=select(tags.cfo),cfi=select(tags.cfi),capexTotal=select(tags.capexTotal),ppe=select(tags.ppe),intangibles=select(tags.intangibles),ebit=select(tags.ebit),net=select([tags.net[0]]),consolidatedNet=select([tags.net[1]]),interest=select(tags.interestNet),income=select(tags.income),expense=select(tags.expense);
  const results={},interestCandidates=[],costcoTotals=[],metaTotals=[];
  // Location is proved by co-occurrence of independently selected subtotals in the same statement table.
  for(const t of html.matchAll(/<table\b[^>]*>[\s\S]*?<\/table\s*>/gi)){
@@ -1459,12 +1459,14 @@ function verifyStatements(html,report,facts){
    const investing=list.slice(cfoIndex+1,cfiIndex);
    if(match(investing,capexTotal)&&capexTotal.value>=0)results.capexTotal={...capexTotal,statement:'cash-flow-investing'};
    else if(capexTotal.state!=='imported'&&intangibles.state!=='imported'&&match(investing,ppe)&&ppe.value>=0&&ppe.start===cfi.start){
-    const purchases=investing.filter(x=>/payments to acquire|payment[s]? for acquisition|purchases? of|capital expenditures|capitalized (?:software|content)/i.test(x.label)&&/property|equipment|intangible|capitalized|productive assets|capital expenditures|software/i.test(x.label));
+    const purchases=investing.filter(x=>/payments to acquire|payment[s]? for acquisition|purchases? of|additions to|capital expenditures|capitalized (?:software|content)/i.test(x.label)&&/property|equipment|intangible|capitalized|productive assets|capital expenditures|software/i.test(x.label));
     const otherTagged=investing.some(x=>x.tag!==ppe.tag&&/PaymentsTo(?:Acquire(?:Productive|Intangible|OtherProductive)Assets|DevelopSoftware)/i.test(x.tag));
     if(purchases.length>0&&purchases.every(x=>x.tag===ppe.tag)&&!otherTagged)results.capexTotal={...ppe,statement:'cash-flow-investing',reconciliation:'CAPEX reportado en compras de propiedad y equipo del flujo de inversión; no se identificó otra compra de activos productivos separada en esa sección.'};
    }
   }
-  const pnl=match(list,ebit)&&match(list,net);
+  // These two net-income concepts may legitimately differ by noncontrolling interests.
+  // They are statement-location markers only, never substituted into the methodology.
+  const pnl=match(list,ebit)&&(match(list,net)||match(list,consolidatedNet));
   const explicitNote=match(list,income)&&match(list,expense)&&/interest (?:and other|income and expense)/i.test(plain(t[0]));
   if((pnl||explicitNote)&&match(list,income)&&match(list,expense)&&income.start===expense.start&&income.value>=0&&expense.value>=0)interestCandidates.push({...income,value:income.value-expense.value,original:income.value-expense.value,tag:income.tag+' − '+expense.tag,statement:'income-statement',reconciliation:'Ingresos menos gastos de intereses reportados; se excluyen otros ingresos.'});
   if(pnl&&String(report.cik).replace(/^0+/,'')==='909832'&&match(list,expense)&&expense.value>=0){
