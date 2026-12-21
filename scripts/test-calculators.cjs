@@ -1,19 +1,20 @@
 // F06 fase 5: pruebas sobre el código real de las seis calculadoras.
 const fs=require('node:fs');
 const AICalcCommon=require('../assets/calculators-common.js');
+const AIFCF=require('../assets/fcf-rule.js');
 let passed=0;
 function check(label,actual,expected){
  if(typeof expected==='number'?(typeof actual!=='number'||!Number.isFinite(actual)||Math.abs(actual-expected)>1e-8*Math.max(1,Math.abs(expected))):actual!==expected)throw Error(label+': esperado '+expected+', obtenido '+actual);
  passed++;
 }
 function inline(name){return [...fs.readFileSync('calculadoras/'+name+'/index.html','utf8').matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m=>m[1]).find(s=>s.includes('function calc(){'));}
-function api(name,functions){const s=inline(name);return new Function('AICalcCommon',s.slice(0,s.indexOf('const $='))+';return {'+functions.join(',')+'}')(AICalcCommon);}
+function api(name,functions){const s=inline(name);return new Function('AICalcCommon','AIFCF',s.slice(0,s.indexOf('const $='))+';return {'+functions.join(',')+'}')(AICalcCommon,AIFCF);}
 const {operatingMetrics:op}=api('ebitda',['operatingMetrics']);
 let r=op(200966,83276,18616);check('EBITDA',r.ebitda,101892);check('margen EBITDA',r.ebitdaMargin,101892/200966*100);check('margen EBIT',r.ebitMargin,83276/200966*100);check('EBIT negativo',op(100,-20,10).ebitda,-10);check('ingresos cero',op(0,10,2).ebitMargin,null);check('D&A negativa',op(100,10,-2).ebitda,null);
 const {netPosition:pos}=api('posicion-financiera',['netPosition']);
 r=pos(2248,3914,20207,1094);check('deuda',r.debt,6162);check('liquidez',r.liquid,21301);check('caja neta',r.net,-15139);check('deuda negativa inválida',pos(-1,20,5,2).net,null);
 const {netMetrics:net}=api('beneficio-neto',['netMetrics']);
-r=net(200966,83276,2656,25474,0,60458);check('antes de impuestos',r.pretax,85932);check('beneficio neto',r.net,60458);check('margen neto',r.margin,60458/200966*100);check('conciliación',r.diff,0);check('beneficio fiscal',net(100,10,0,-2,0,12).net,12);check('ingresos cero',net(0,10,0,2,0,8).margin,null);
+r=net(200966,83276,958,25474,18616,60458);check('antes de impuestos metodológico',r.pretax,84234);check('beneficio neto metodológico',r.net,58760);check('margen neto',r.margin,58760/200966*100);check('diferencia respecto al reportado',r.diff,-1698);check('beneficio fiscal',net(100,10,0,-2,0,12).net,12);check('ingresos cero',net(0,10,0,2,0,8).margin,null);
 const {growthMetrics:g}=api('cagr',['growthMetrics']);
 r=g(134902,200966,2023,2025);check('años',r.years,2);check('CAGR',r.cagr,((200966/134902)**.5-1)*100);check('crecimiento total',r.total,(200966/134902-1)*100);check('caída',g(100,81,2020,2022).cagr,-10);check('cero inválido',g(0,100,2020,2022).cagr,null);check('años iguales',g(100,100,2022,2022).cagr,null);
 const {wcMetrics:wc}=api('working-capital',['wcMetrics']);
@@ -111,8 +112,8 @@ throws('CSV posición partida faltante',()=>parsePositionCSV(pcsv.replace('\nsec
 throws('CSV posición desbordamiento',()=>parsePositionCSV(pcsv.replace('short,10','short,1e308').replace('long,20','long,1e308')));
 const {parseNetCSV}=api('beneficio-neto',['parseNetCSV']);
 check('Neto: pérdida operativa y no operativa',net(100,-20,-5,0,0,-25).net,-25);
-check('Neto: operaciones discontinuadas positivas',net(100,20,0,5,10,25).net,25);
-check('Neto: operaciones discontinuadas negativas',net(100,20,0,5,-10,5).net,5);
+check('Neto: D&A se cancela',net(100,20,0,5,10,25).net,15);
+check('Neto: D&A negativa inválida',net(100,20,0,5,-10,5).net,null);check('Neto: interés ingreso',net(100,20,5,5,10,20).net,20);check('Neto: interés gasto',net(100,20,-5,5,10,10).net,10);
 check('Neto: impuesto negativo',net(100,20,0,-5,0,25).margin,25);
 check('Neto: ingreso cero conserva resultado',net(0,20,0,5,0,15).net,15);
 check('Neto: ingreso negativo sin margen',net(-100,20,0,5,0,15).margin,null);
@@ -122,13 +123,13 @@ check('Neto: ausencia de reportado',net(100,20,0,5,0,NaN).diff,null);
 check('Neto: conciliación distinta',net(100,20,0,5,0,14).diff,1);
 check('Neto: desbordamiento EBT',net(100,1e308,1e308,0,0,0).net,null);
 check('Neto: desbordamiento margen',net(1e-300,1e308,0,0,0,0).margin,null);
-const ncsv='campo,valor\nrevenue,100\nebit,-20\nnonoperating,-5\ntax,-2\ndiscontinued,0';
+const ncsv='campo,valor\nrevenue,100\nebit,-20\ninterestNet,-5\ntax,-2\nda,0';
 check('CSV neto válido sin reportado',parseNetCSV(ncsv).tax,-2);
 check('CSV neto reportado negativo',parseNetCSV(ncsv+'\nreported,-23').reported,-23);
 throws('CSV neto hexadecimal',()=>parseNetCSV(ncsv.replace('revenue,100','revenue,0x64')));
 throws('CSV neto ingreso negativo',()=>parseNetCSV(ncsv.replace('revenue,100','revenue,-100')));
-throws('CSV neto falta discontinuadas',()=>parseNetCSV(ncsv.replace('\ndiscontinued,0','')));
-throws('CSV neto desbordamiento',()=>parseNetCSV(ncsv.replace('ebit,-20','ebit,1e308').replace('nonoperating,-5','nonoperating,1e308')));
+throws('CSV neto falta D&A',()=>parseNetCSV(ncsv.replace('\nda,0','')));
+throws('CSV neto desbordamiento',()=>parseNetCSV(ncsv.replace('ebit,-20','ebit,1e308').replace('interestNet,-5','interestNet,1e308')));
 const {parseGrowthCSV}=api('cagr',['parseGrowthCSV']);
 check('CAGR sin cambios',g(100,100,2020,2025).cagr,0);
 check('CAGR un año',g(100,125,2024,2025).cagr,25);

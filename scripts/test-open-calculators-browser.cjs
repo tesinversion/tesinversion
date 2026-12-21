@@ -16,7 +16,7 @@ for(const slug of ['roic','ebitda','posicion-financiera','beneficio-neto','cagr'
  if(slug!=='roic')assert.equal(await link.getAttribute('href'),await page.locator('a[data-example-report]').getAttribute('href'));
  assert.equal(content.includes(Buffer.from('INFORMES CONSULTADOS').toString('hex')),slug!=='roic');
  const interpretation=page.locator('#interpretation');
- const expected={roic:/al cierre/,ebitda:/EBITDA.*resultado operativo/,'posicion-financiera':/millones de USD/,'beneficio-neto':/beneficio neto.*consolidadas/,cagr:/tasa anual compuesta/,'working-capital':/millones de USD/};
+ const expected={roic:/al cierre/,ebitda:/EBITDA.*resultado operativo/,'posicion-financiera':/millones de USD/,'beneficio-neto':/según esta metodología/,cagr:/tasa anual compuesta/,'working-capital':/millones de USD/};
  assert.match(await interpretation.innerText(),expected[slug]);
  const context=page.locator(slug==='roic'?'#resultPeriod':slug==='cagr'?'#periodLabel':'#unit');
  const balance=['posicion-financiera','working-capital'].includes(slug);

@@ -92,3 +92,17 @@ assert.equal(result.delta,-20);assert.equal(result.value,105);assert.equal(resul
 assert.equal(methodology.calculate({ebit:100,da:20,total:30,interest:-5,tax:10,withWC:false,current:{...wcBase,deferredRevenueState:'review'}}).value,85);
 assert.equal(methodology.wcPolicy({cik:'909832'}),true);assert.equal(methodology.wcPolicy({cik:'789019'}),false);
 console.log('Deferred revenue balance proof and combined FCF methodology OK');
+
+;(async()=>{
+ const {createAccountService}=require('../lib/sec-calculator-extra.cjs');
+ const sub={cik:'123',name:'Example Company',filings:{recent:{form:['10-K'],accessionNumber:[accession],reportDate:[end],filingDate:[filed],primaryDocument:['test.htm']}}};
+ const input={action:'import',calculator:'beneficio-neto',cik:'123',accession};
+ const client={submissions:async()=>sub,facts:async()=>facts,statement:async()=>ctx+cfo+pnl};
+ let result=await createAccountService(client)(input);
+ assert.equal(result.fields.da.value,200);assert.equal(result.fields.interestNet.value,50);
+ assert.equal(result.fields.da.statement,'cash-flow-operating');assert.equal(result.fields.interestNet.statement,'income-statement');
+ assert.equal(result.fields.nonoperating,undefined);assert.equal(result.fields.discontinued,undefined);
+ result=await createAccountService({...client,statement:async()=>ctx+pnl})(input);assert.equal(result.fields.da.state,'review');assert.equal(result.fields.interestNet.value,50);
+ result=await createAccountService({...client,statement:async()=>{throw Error('daily_limit')}})(input);assert.equal(result.fields.da.state,'review');assert.equal(result.fields.interestNet.state,'review');
+ console.log('Beneficio neto SEC: procedencia, intereses estrictos y ausencia verificada OK');
+})().catch(e=>{console.error(e);process.exitCode=1});

@@ -13,7 +13,7 @@ const fact=(value,tag,r=report)=>({state:'imported',value,original:value,unit:'U
  try{
   for(const mode of ['ebitda','roic','posicion-financiera','beneficio-neto','cagr','working-capital']){
    const key=({ 'posicion-financiera':'cash',cagr:'final','working-capital':'sales'})[mode]||'ebit',amount=({'posicion-financiera':35934,cagr:416161,'working-capital':416161})[mode]||133050;
-   const pending=({ebitda:'da',roic:'tax','posicion-financiera':'short','beneficio-neto':'discontinued'})[mode];
+   const pending=({ebitda:'da',roic:'tax','posicion-financiera':'short','beneficio-neto':'interestNet'})[mode];
    const page=await browser.newPage();let calls=[],disabled=false,delay=false,release,used=false;const quota=()=>({limit:3,remaining:used?0:3,status:used?'daily_limit':'available',reset_at:new Date(Date.now()+86400000).toISOString()});
    await page.route('**/*',async route=>{
     const u=new URL(route.request().url());
@@ -32,7 +32,7 @@ const fact=(value,tag,r=report)=>({state:'imported',value,original:value,unit:'U
        ebitda:{revenue:fact(416161,'Revenue'),ebit:fact(133050,'OperatingIncomeLoss'),da:missing},
        roic:{ebit:fact(133050,'OperatingIncomeLoss'),equity:fact(73733,'StockholdersEquity'),invest:fact(18763,'MarketableSecuritiesCurrent'),short:missing,long:missing,tax:missing},
        'posicion-financiera':{short:missing,long:missing,cash:fact(35934,'Cash'),securities:fact(18763,'MarketableSecuritiesCurrent')},
-       'beneficio-neto':{revenue:fact(416161,'Revenue'),ebit:fact(133050,'OperatingIncomeLoss'),nonoperating:missing,tax:fact(10000,'IncomeTaxExpenseBenefit'),discontinued:missing,reported:missing},
+       'beneficio-neto':{revenue:fact(416161,'Revenue'),ebit:fact(133050,'OperatingIncomeLoss'),interestNet:missing,tax:fact(10000,'IncomeTaxExpenseBenefit'),da:missing,reported:missing},
        cagr:{initial:fact(383285,'Revenue',first),final:fact(416161,'Revenue')},
        'working-capital':{inventory:fact(5718,'InventoryNet'),receivables:fact(39777,'AccountsReceivableNetCurrent'),payables:fact(69860,'AccountsPayableCurrent'),sales:fact(416161,'Revenue')}
       };if(mode==='cagr')assert.equal(u.searchParams.get('startAccession'),first.accession);

@@ -85,7 +85,7 @@ signedOut=true;
   }
   assert.match(await wc.innerText(),/Working Capital/);
   assert.match(await page.locator('.atlas-hero-copy').innerText(),/Respaldo guardado/);
-  if(await wc.locator('.atlas-wc-kpis').count())assert.match(await wc.locator('.atlas-wc-kpis').innerText(),/Working Capital/);
+  if(await wc.locator('.atlas-wc-kpis').count()){const kpis=await wc.locator('.atlas-wc-kpis').innerText();if(!/Working Capital/.test(kpis)){assert.match(kpis,/CCC/);assert.match(await wc.innerText(),/Falta verificar/);}}
  }
  console.log('PUBLIC BACKUPS OK 8');
  console.log('SCANNER: signed, zero and missing bars; verified ratios, traceability, invalid source rejection and mobile passed');

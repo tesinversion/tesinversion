@@ -24,7 +24,7 @@ function makeQuotaRpc(env,fetcher){
  };
 }
 const quotaView=q=>({limit:3,remaining:q.remaining,status:q.status,reset_at:q.reset_at});
-const fieldKeys={roic:['ebit','tax','equity','short','long','invest'],ebitda:['revenue','ebit','da'],'posicion-financiera':['short','long','cash','securities'],'beneficio-neto':['revenue','ebit','nonoperating','tax','discontinued','reported'],cagr:['initial','final'],'working-capital':['inventory','receivables','payables','sales']};
+const fieldKeys={roic:['ebit','tax','equity','short','long','invest'],ebitda:['revenue','ebit','da'],'posicion-financiera':['short','long','cash','securities'],'beneficio-neto':['revenue','ebit','interestNet','tax','da','reported'],cagr:['initial','final'],'working-capital':['inventory','receivables','payables','sales']};
 const normalizeCik=x=>String(x||'').replace(/^0+/,'');
 // Validate every imported field before charging the account's daily import.
 // Review fields are never promoted to zero or to an imported value.
