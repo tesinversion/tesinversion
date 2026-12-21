@@ -1434,11 +1434,11 @@ function verifyStatements(html,report,facts){
    const label=plain(row[1].split(/<ix:nonfraction\b/i)[0]);
    for(const m of row[1].matchAll(/<ix:nonfraction\b([^>]*)>([\s\S]*?)<\/ix:nonfraction\s*>/gi)){
     const name=attr(m[1],'name'),start=contexts.get(attr(m[1],'contextref')),unit=attr(m[1],'unitref');
-    if(!name?.startsWith('us-gaap:')||!start||!units.has(unit)||attr(m[1],'xsi:nil')==='true')continue;
+    if(!name||!/^[\w.-]+:[\w.-]+$/.test(name)||(!name.startsWith('us-gaap:')&&!(String(report.cik).replace(/^0+/,'')==='909832'&&/^interest income and other,? net$/i.test(label)))||!start||!units.has(unit)||attr(m[1],'xsi:nil')==='true')continue;
     let raw=plain(m[2]).replace(/[,\s]/g,'');if(!/^\d+(?:\.\d+)?$/.test(raw))continue;
     let scale=Number(attr(m[1],'scale')||0);if(!Number.isInteger(scale)||Math.abs(scale)>12)continue;
     const value=Number(raw)*10**scale*(attr(m[1],'sign')==='-'?-1:1)/1e6;
-    if(Number.isFinite(value))out.push({tag:name.slice(8),start,value,label});
+    if(Number.isFinite(value))out.push({tag:name.startsWith('us-gaap:')?name.slice(8):name,start,value,label});
    }
   }
   return out;
@@ -1446,7 +1446,7 @@ function verifyStatements(html,report,facts){
  const select=names=>selectField(facts,report,{tags:names,kind:'duration'});
  const match=(list,data)=>data?.state==='imported'&&list.some(x=>x.tag===data.tag&&x.start===data.start&&Math.abs(x.value-data.value)<1e-8);
  const da=select(tags.da),cfo=select(tags.cfo),cfi=select(tags.cfi),capexTotal=select(tags.capexTotal),ppe=select(tags.ppe),intangibles=select(tags.intangibles),ebit=select(tags.ebit),net=select(tags.net),interest=select(tags.interestNet),income=select(tags.income),expense=select(tags.expense);
- const results={},interestCandidates=[];
+ const results={},interestCandidates=[],costcoTotals=[];
  // Location is proved by co-occurrence of independently selected subtotals in the same statement table.
  for(const t of html.matchAll(/<table\b[^>]*>[\s\S]*?<\/table\s*>/gi)){
   if(!/NetCashProvidedByUsedInOperatingActivities|NetCashProvidedByUsedInInvestingActivities|InterestIncome|InvestmentIncomeInterest|InterestExpense/i.test(t[0]))continue;
@@ -1467,11 +1467,39 @@ function verifyStatements(html,report,facts){
   const pnl=match(list,ebit)&&match(list,net);
   const explicitNote=match(list,income)&&match(list,expense)&&/interest (?:and other|income and expense)/i.test(plain(t[0]));
   if((pnl||explicitNote)&&match(list,income)&&match(list,expense)&&income.start===expense.start&&income.value>=0&&expense.value>=0)interestCandidates.push({...income,value:income.value-expense.value,original:income.value-expense.value,tag:income.tag+' − '+expense.tag,statement:'income-statement',reconciliation:'Ingresos menos gastos de intereses reportados; se excluyen otros ingresos.'});
+  if(pnl&&String(report.cik).replace(/^0+/,'')==='909832'&&match(list,expense)&&expense.value>=0){
+   const lines=list.filter(x=>/^interest income and other,? net$/i.test(x.label)&&x.start===expense.start);
+   if(lines.length===1)costcoTotals.push(lines[0].value);
+  }
   if(pnl&&match(list,interest))interestCandidates.push({...interest,statement:'income-statement'});
+ }
+ // Costco's P&L reports interest expense separately and aggregates income
+ // with FX and other items. Use only the annual breakdown that ties to that P&L total.
+ if(costcoTotals.length&&costcoTotals.every(x=>x===costcoTotals[0])){
+  const breakdown=costcoInterestBreakdown(html,report,costcoTotals[0]);
+  if(breakdown!==null)interestCandidates.push({...expense,value:breakdown-expense.value,original:breakdown-expense.value,tag:'10-K: Interest income − '+expense.tag,statement:'income-statement',reconciliation:'Desglose de ingresos de intereses conciliado con Interest income and other, net del P&L; menos gasto de intereses reportado. Excluye moneda extranjera y otros ingresos.'});
  }
  if(interestCandidates.length&&interestCandidates.every(x=>x.value===interestCandidates[0].value&&x.start===interestCandidates[0].start))results.interestNet=interestCandidates[0];
  if(results.capexTotal)Object.assign(results,verifyReportedSplit(html,report,results.capexTotal));
  return results;
+}
+
+// Exact issuer-specific annual table, numeric total tied to the tagged P&L.
+function costcoInterestBreakdown(html,report,total){
+ const year=report.end.slice(0,4),found=[];
+ const clean=s=>plain(s).replace(/&(?:#xA0|#160);/gi,' ').replace(/&(?:mdash|ndash|#8212|#8211);/gi,'—').replace(/\s+/g,' ').trim();
+ const number=s=>{const n=s.replace(/[$,\s]/g,'');if(/^[—–-]$/.test(n))return 0;if(/^\(\d+(?:\.\d+)?\)$/.test(n))return -Number(n.slice(1,-1));return /^-?\d+(?:\.\d+)?$/.test(n)?Number(n):null;};
+ for(const t of html.matchAll(/<table\b[^>]*>[\s\S]*?<\/table\s*>/gi)){
+  const body=clean(t[0]);if(!/interest income and other,? net/i.test(body)||!/foreign.currency transaction (?:gains|losses)/i.test(body))continue;
+  const rows=[...t[0].matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr\s*>/gi)].map(r=>[...r[1].matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]\s*>/gi)].map(x=>clean(x[1])).filter(x=>x&&x!==String.fromCharCode(36)));
+  const headers=rows.map(r=>r.filter(x=>/^20\d{2}$/.test(x))).filter(r=>r.length===3&&new Set(r).size===3&&r.includes(year));
+  if(headers.length!==1)continue;
+  const idx=headers[0].indexOf(year);
+  const get=re=>{const r=rows.filter(x=>re.test(x[0]||''));if(r.length!==1)return null;const nums=r[0].slice(1).map(number);return nums.length===3&&nums.every(Number.isFinite)?nums[idx]:null;};
+  const income=get(/^interest income$/i),fx=get(/^foreign.currency transaction (?:gains|losses)(?:\s*\(losses\)|\s*\(gains\))?,? net$/i),other=get(/^other,? net$/i),sum=get(/^interest income and other,? net$/i);
+  if([income,fx,other,sum].every(Number.isFinite)&&income>=0&&Math.abs(income+fx+other-sum)<1e-8&&sum===total)found.push(income);
+ }
+ return found.length&&found.every(x=>x===found[0])?found[0]:null;
 }
 
 // Only explicit consolidated annual tables that reconcile to verified cash CAPEX.

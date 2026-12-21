@@ -15,6 +15,24 @@ assert.equal(verifyStatements(ctx.replace('iso4217:USD','iso4217:EUR')+cfo+pnl,r
 assert.deepEqual(verifyStatements(ctx+cfo+pnl,{...report,amendments:['amendment']},facts),{});
 console.log('Ubicación de D&A e intereses OK');
 
+
+ // Costco's split is usable only with the annual P&L and a reconciled subtotal.
+ {
+  const costReport={...report,cik:'909832'},costFacts=structuredClone(facts);
+  costFacts.cik='909832';
+  const costCtx=ctx.replace('>123<','>909832<');
+  const costPnl='<table>'+row('OperatingIncomeLoss')+row('InterestExpense','Interest expense')+
+   '<tr><td>Interest income and other, net</td><td><ix:nonfraction name="cost:InterestAndOther" contextref="c" unitref="u" scale="6">125</ix:nonfraction></td></tr>'+row('NetIncomeLoss')+'</table>';
+  const tr=(...cells)=>'<tr>'+cells.map(x=>'<td>'+x+'</td>').join('')+'</tr>';
+  const note='<table>'+tr('','2025','2024','2023')+tr('Interest income','100','90','80')+tr('Foreign-currency transaction gains, net','20','10','5')+tr('Other, net','5','5','5')+tr('Interest income and other, net','125','105','90')+'</table>';
+  const got=verifyStatements(costCtx+note+costPnl,costReport,costFacts);
+  assert.equal(got.interestNet.value,50);assert.equal(got.interestNet.statement,'income-statement');
+  assert.equal(verifyStatements(costCtx+note.replace('>125<','>126<')+costPnl,costReport,costFacts).interestNet,undefined);
+  assert.equal(verifyStatements(costCtx+note,costReport,costFacts).interestNet,undefined);
+  assert.equal(verifyStatements(ctx+note+pnl,report,facts).interestNet.value,50);
+ }
+ console.log('Costco: interest breakdown ties to P&L and excludes currency gains');
+
 // Amazon's comparative disclosures: validated issuer-specific, no aggregated AR, AP investment excluded.
 const amznEnd='2025-12-31',amznPrior='2024-12-31',amznAcc='0001018724-26-000004',amznReport={cik:'1018724',form:'10-K',end:amznEnd,filed:'2026-02-06',accession:amznAcc,url:'https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm',amendments:[]};
 const inst=(a,b)=>({units:{USD:[{end:amznPrior,accn:amznAcc,form:'10-K',val:a*1e6},{end:amznEnd,accn:amznAcc,form:'10-K',val:b*1e6}]}});
