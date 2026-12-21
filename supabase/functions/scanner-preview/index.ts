@@ -633,9 +633,9 @@ function selectDeferredRevenue(facts,report){
    const label=String(entry?.label||'');
    const words=normalizeLabel(tag.replace(/([a-z])([A-Z])/g,'$1 $2')+' '+label);
    const standard=taxonomy==='us-gaap'&&tags.includes(tag);
-   const looks=/deferred revenue|unearned revenue|contract (with customer )?liabilit|ingresos diferidos|ingresos devengados por anticipado|revenues received in advance|customer advances|deferred income/.test(words);
+   const looks=/deferred revenue|deferred membership fees|deferred subscription (?:fees|revenue)|unearned revenue|contract (with customer )?liabilit|ingresos diferidos|ingresos devengados por anticipado|revenues received in advance|customer advances|deferred income/.test(words);
    if(!standard&&(!looks||/non current|noncurrent|long term/.test(words)))continue;
-   if(!standard&&!/current|short term|corriente|corto plazo/.test(words)&&!/deferred revenue|unearned revenue|contract (with customer )?liabilit/.test(words))continue;
+   if(!standard&&!/current|short term|corriente|corto plazo/.test(words)&&!/deferred revenue|deferred membership fees|deferred subscription (?:fees|revenue)|unearned revenue|contract (with customer )?liabilit/.test(words))continue;
    for(const [unit,rows] of Object.entries(entry.units||{})){
     if(!Array.isArray(rows)||!rows.some(relevant))continue;
     if(!standard||unit!=='USD'||rows.some(f=>relevant(f)&&(!Number.isFinite(f.val)||f.segment!=null||f.dimensions!=null||f.scenario!=null||f.start)))hints.push({taxonomy,tag,label,unit});
@@ -1522,8 +1522,8 @@ function verifyDeferredRevenue(html,report,facts){
  const total=selectField(facts,report,{tags:['LiabilitiesCurrent'],kind:'instant',nonnegative:true});
  if(total.state!=='imported')return candidate;
  const found=[];
- const labelRE=/\b(?:deferred (?:revenue|income)|unearned (?:revenue|income)|contract liabilit(?:y|ies)|customer advances|revenue(?:s)? received in advance|ingresos diferidos|ingresos anticipados)\b/i;
- const simple=/^(?:(?:current|short.term) )?(?:deferred (?:revenue|income)|unearned (?:revenue|income)|contract liabilit(?:y|ies)|customer advances|revenue(?:s)? received in advance|ingresos diferidos|ingresos anticipados)(?:[, ]+(?:current|short.term))?$/i;
+ const labelRE=/\b(?:deferred (?:revenue|income|membership fees|subscription (?:fees|revenue))|unearned (?:revenue|income)|contract liabilit(?:y|ies)|customer advances|revenue(?:s)? received in advance|ingresos diferidos|ingresos anticipados)\b/i;
+ const simple=/^(?:(?:current|short.term) )?(?:deferred (?:revenue|income|membership fees|subscription (?:fees|revenue))|unearned (?:revenue|income)|contract liabilit(?:y|ies)|customer advances|revenue(?:s)? received in advance|ingresos diferidos|ingresos anticipados)(?:[, ]+(?:current|short.term))?$/i;
  for(const t of html.matchAll(/<table\b[^>]*>[\s\S]*?<\/table\s*>/gi)){
   if(!/LiabilitiesCurrent/i.test(t[0])||!/AssetsCurrent|AssetsNoncurrent|StockholdersEquity/i.test(t[0]))continue;
   const rows=[...t[0].matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr\s*>/gi)].map(r=>{
@@ -1542,7 +1542,7 @@ function verifyDeferredRevenue(html,report,facts){
   if(end<0)continue;
   const start=rows.findIndex((r,i)=>i<end&&/^current liabilities\s*:?$/i.test(r.label));
   if(start<0)continue;
-  const lines=rows.slice(start+1,end).filter(r=>labelRE.test(r.label)||r.values.some(v=>/DeferredRevenue|UnearnedRevenue|ContractWithCustomerLiability|ContractLiabilit/i.test(v.name)));
+  const lines=rows.slice(start+1,end).filter(r=>labelRE.test(r.label)||r.values.some(v=>/DeferredRevenue|DeferredMembershipFees|DeferredSubscription|UnearnedRevenue|ContractWithCustomerLiability|ContractLiabilit/i.test(v.name)));
   if(!lines.length){const parts=rows.slice(start+1,end).filter(r=>r.values.length);if(parts.length&&parts.every(r=>r.values.length===1&&r.values[0].value>=0)&&Math.abs(parts.reduce((n,r)=>n+r.values[0].value,0)-total.value)<1e-6)found.push({absent:true});continue;}
   if(lines.length!==1||!simple.test(lines[0].label)||lines[0].values.length!==1||lines[0].values[0].value<0){found.push({ambiguous:true});continue;}
   found.push({...lines[0].values[0],label:lines[0].label});

@@ -106,3 +106,8 @@ console.log('Deferred revenue balance proof and combined FCF methodology OK');
  result=await createAccountService({...client,statement:async()=>{throw Error('daily_limit')}})(input);assert.equal(result.fields.da.state,'review');assert.equal(result.fields.interestNet.state,'review');
  console.log('Beneficio neto SEC: procedencia, intereses estrictos y ausencia verificada OK');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+assert.equal(verifyDeferredRevenue(sheet(line('custom:DeferredMembershipFees','Deferred membership fees',30)),report,balanceFacts).value,30);
+assert.equal(verifyDeferredRevenue(sheet(line('custom:DeferredSubscriptionRevenue','Deferred subscription revenue',20)),report,balanceFacts).value,20);
+assert.equal(verifyDeferredRevenue(sheet(line('custom:DeferredMembershipFeesAndOther','Deferred membership fees and other liabilities',30)),report,balanceFacts).state,'review');
+console.log('Membership and subscription deferred revenue aliases verified');
