@@ -54,7 +54,7 @@ const noteAR='<p>As of December&nbsp;31, 2024 and 2025, customer receivables, ne
 const noteAP='<div>Property and equipment acquired but not yet paid are included within &ldquo;Accounts payable&rdquo; and were $16.8 billion and $27.0 billion as of December 31, 2024 and 2025.</div>';
 const balances=verifyCommercialWC(noteAR+noteAP,amznReport,amznFacts);
 assert.equal(balances.length,2);assert.equal(balances[0].fields.receivables.value,34300);assert.equal(balances[0].fields.payables.value,77563);assert.equal(balances[1].fields.receivables.value,40400);assert.equal(balances[1].fields.payables.value,94909);assert.equal(balances[0].report.comparative,true);assert.equal(balances[0].fields.payables.source,amznReport.url);
-assert.deepEqual(verifyCommercialWC(noteAR,amznReport,amznFacts),[]);assert.deepEqual(verifyCommercialWC(noteAR+noteAP+noteAP.replace('27.0','28.0'),amznReport,amznFacts),[]);
+const partial=verifyCommercialWC(noteAR,amznReport,amznFacts);assert.equal(partial.length,2);assert.equal(partial[0].fields.receivables.value,34300);assert.equal(partial[0].fields.payables.state,'review');assert.equal(partial[1].fields.receivables.value,40400);assert.equal(partial[1].fields.payables.value,null);assert.deepEqual(verifyCommercialWC(noteAR+noteAP+noteAP.replace('27.0','28.0'),amznReport,amznFacts),[]);
 assert.deepEqual(verifyCommercialWC(noteAR+noteAP,{...amznReport,amendments:['x']},amznFacts),[]);assert.deepEqual(verifyCommercialWC(noteAR+noteAP,{...amznReport,cik:'123'},amznFacts),[]);
 console.log('WC comercial Amazon: notas, saldo, comparativo y rechazo de discrepancias OK');
 

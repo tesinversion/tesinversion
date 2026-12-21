@@ -35,6 +35,11 @@ const balance=(row,amzn)=>{const r=amzn?row?.wcCommercial:row;const f=row?.field
   console.log('HISTORY',t.ticker,JSON.stringify({years:p.years.map((r,i)=>({end:r.end,fcf:annual[i].value,delta:annual[i].delta,netIncome:annual[i].netIncome,missing:annual[i].missing})),opening:p.wcOpening?.end,openingWC:balance(p.wcOpening,amzn),cumulative}));
   if(p.wcOpening){assert.equal(p.years.length,5);assert.equal(p.wcOpening.end,new Date(Date.parse(p.years[4].fields.ebit.start)-86400000).toISOString().slice(0,10));}
   if(t.interest===null)assert.ok(result.missing.includes('Intereses netos del P&L'));
+  if(t.ticker==='AMZN'){
+   const h=p.years.find(x=>x.end==='2023-12-31');
+   assert.equal(val(h?.wcCommercial,'receivables'),34100,'historical commercial receivables');
+   assert.equal(val(h?.wcCommercial,'payables'),null,'unverified historical vendor payables');
+  }
   if(t.ticker==='META'){
    const h=p.years.find(x=>x.end==='2024-12-31');assert.ok(h,'FY24');
    assert.equal(h.fields.da?.statement,'cash-flow-operating','historical D&A statement');assert.equal(val(h,'da'),15498);
