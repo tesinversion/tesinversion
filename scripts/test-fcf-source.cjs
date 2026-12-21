@@ -142,3 +142,29 @@ assert.equal(verifyDeferredRevenue(sheet(line('custom:DeferredMembershipFees','D
 assert.equal(verifyDeferredRevenue(sheet(line('custom:DeferredSubscriptionRevenue','Deferred subscription revenue',20)),report,balanceFacts).value,20);
 assert.equal(verifyDeferredRevenue(sheet(line('custom:DeferredMembershipFeesAndOther','Deferred membership fees and other liabilities',30)),report,balanceFacts).state,'review');
 console.log('Membership and subscription deferred revenue aliases verified');
+
+ // Shared scanner template: exact same results as manual inputs, five annual periods and opening balance.
+{
+ const m=methodology, make=(y,cik='123')=>{
+  const accession='0000000123-'+String(y).slice(2)+'-000001',end=y+'-12-31',url='https://www.sec.gov/Archives/edgar/data/'+cik+'/'+accession.replace(/-/g,'')+'/test.htm';
+  const report={cik,accession,end,url,form:'10-K'};
+  const inputs={ebit:100,da:20,capexTotal:30,interestNet:5,tax:10,revenue:200,cost:100,inventory:40+y-2020,receivables:30,payables:20,deferredRevenue:10};
+  const fields=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,{state:'imported',value:v,original:v,unit:'USD',scale:'millones',source:url,tag:k,accession,end,start:['inventory','receivables','payables','deferredRevenue'].includes(k)?null:y+'-01-01'}]));
+  fields.da.statement='cash-flow-operating';fields.interestNet.statement='income-statement';return {end,report,fields};
+ };
+ const p={company:{cik:'123',sic:'3571'},currency:'USD',scale:'millones',years:[2025,2024,2023,2022,2021].map(y=>make(y)),wcOpening:make(2020)};
+ const template=m.profileTemplate(p);
+ assert.equal(template.withWC,true);assert.equal(template.rows.length,5);assert.equal(template.rows[0].result.value,94);assert.equal(template.rows[0].result.delta,1);assert.equal(template.rows[4].result.delta,1);assert.equal(template.cumulative,94/95*100);
+ for(const r of template.rows){assert.deepEqual(r.result,m.calculate(r.input));assert.equal(r.workingCapital.delta,r.result.delta);assert.equal(r.workingCapital.wc,r.result.currentWC);}
+ const copy=()=>JSON.parse(JSON.stringify(p));
+ let x=copy();x.years[0].fields.deferredRevenue={state:'review'};assert.equal(m.profileTemplate(x).rows[0].result.value,null);
+ x=copy();let r=x.years[0];r.fields.deferredRevenue={state:'not_reported',balanceVerified:true,source:r.report.url,accession:r.report.accession,end:r.end};assert.equal(m.profileTemplate(x).rows[0].result.delta,11);
+ x=copy();r=x.years[0];r.fields.capexMaintenance={...r.fields.capexTotal,value:12,original:12};r.fields.capexGrowth={...r.fields.capexTotal,value:18,original:18};assert.equal(m.profileTemplate(x).rows[0].result.capex.selected,12);assert.equal(m.profileTemplate(x).rows[0].result.value,102);
+ delete r.fields.capexGrowth;assert.equal(m.profileTemplate(x).rows[0].result.value,null);
+ x=copy();x.years[1].end='2024-11-30';assert.equal(m.profileTemplate(x).rows[0].result.delta,null);assert.equal(m.profileTemplate(x).cumulative,null);
+ x=copy();x.wcOpening=make(2020,'999');assert.equal(m.profileTemplate(x).rows[4].result.delta,null);assert.equal(m.profileTemplate(x).cumulative,null);
+ x=copy();x.company.sic='7370';assert.equal(m.profileTemplate(x).rows[0].result.value,95);assert.equal(m.profileTemplate(x).rows[0].result.delta,null);assert.equal(m.profileTemplate(x).withWC,false);
+ x=copy();x.company.sic='9999';assert.equal(m.profileTemplate(x).rows[0].result.value,null);assert.equal(m.profileTemplate(x,false).rows[0].result.value,95);
+ x=copy();x.years[0].fields.da.statement='income-statement';assert.equal(m.profileTemplate(x).rows[0].result.value,null);
+ console.log('Standardized scanner template parity, signs, fiscal continuity, split CAPEX and missing data OK');
+}

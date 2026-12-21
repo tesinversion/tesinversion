@@ -7,8 +7,8 @@ const normalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
 const finite=v=>typeof v==='number'&&Number.isFinite(v);
 const num=v=>finite(v)?new Intl.NumberFormat('es-ES',{maximumFractionDigits:1}).format(v):'—';
-function sourceURL(entry){try{const r=entry.report,cik=String(r.cik??'').replace(/^0+/,''),accession=r.accession;if(!/^\d{1,10}$/.test(cik)||!/^\d{10}-\d{2}-\d{6}$/.test(accession)||r.form!=='10-K')return null;const prefix='/Archives/edgar/data/'+cik+'/'+accession.replace(/-/g,'')+'/',u=new URL(r.url);return u.protocol==='https:'&&u.hostname==='www.sec.gov'&&!u.port&&!u.username&&!u.password&&!u.search&&!u.hash&&u.pathname.startsWith(prefix)&&/^[A-Za-z0-9_.-]+\.htm[l]?$/.test(u.pathname.slice(prefix.length))?u.href:null}catch{return null}}
-function get(field,entry){const f=entry?.fields?.[field],r=entry?.report,src=sourceURL(entry);return f?.state==='imported'&&finite(f.value)&&f.original===f.value&&f.unit==='USD'&&f.scale==='millones'&&f.accession===r?.accession&&f.end===r?.end&&(!entry.end||entry.end===r?.end)&&src&&f.source===src&&!r?.amendments?.length&&typeof f.tag==='string'&&f.tag.trim()?f.value:null;}
+function sourceURL(entry){return window.AIFCF.sourceURL(entry)}
+function get(field,entry){return window.AIFCF.readVerified(field,entry)}
 function catalog(s){return [ferrari,...(Array.isArray(s?.companies)?s.companies:[]).filter(x=>x.ebitda?.report?.form==='10-K'&&x.roic?.report?.accession===x.ebitda.report.accession&&x.roic?.unit==='USD'&&x.ebitda?.unit==='USD'&&sourceURL(x.ebitda)).map(x=>({ticker:x.ticker,name:x.ebitda.company,kind:'snapshot',data:x,aliases:x.ticker==='META'?'facebook meta':x.ticker==='MSFT'?'microsoft':x.ticker==='AAPL'?'apple':''}))]}
 async function load(){if(!cache)cache=Promise.resolve().then(()=>catalog(JSON.parse($('scanner-snapshot').textContent))).catch(()=>{cache=null;throw Error('No se pudo leer la muestra histórica.');});return cache}
 function clear(){landing.hidden=false;list.hidden=true;list.replaceChildren();report.hidden=true;report.replaceChildren()}
@@ -182,35 +182,43 @@ function matchesCatalog(rows,query){
  return rows.map(x=>{const n=normalize(x.name),d=normalize(displayName(x)),t=normalize(x.ticker),aliases=(brands[x.ticker]?.aliases||[]).map(normalize),all=words([x.name,displayName(x),x.ticker,...aliases].join(' '));const matched=t.includes(query)||n.includes(query)||d.includes(query)||aliases.some(a=>a.includes(query))||(tokens.length>0&&tokens.every(w=>variants(w).some(v=>all.some(a=>a===v||v.length>=4&&a.startsWith(v)))));return {x,matched,rank:t===query?0:d===query||aliases.includes(query)?1:n.startsWith(query)?2:t.startsWith(query)?3:4};}).filter(x=>x.matched).sort((a,b)=>a.rank-b.rank||a.x.ticker.localeCompare(b.x.ticker)).slice(0,12).map(x=>x.x);
 }
 // WC and FCF use the same commercial balances; Amazon requires the explicit note breakdown.
-function commercialEntry(row,issuer){
- if(issuer!=='1018724')return row;
- const e=row?.wcCommercial;
- return e?.end===row?.end&&e.report?.end===row.end&&String(e.report?.cik??'').replace(/^0+/,'')===issuer&&sourceURL(e)?e:null;
+// Render only the shared normalized annual template.
+function calculationTemplate(template){
+ const rows=[...template.rows].reverse(),amount=x=>num(x);
+ const deferred=x=>x?.deferredRevenueState==='not_reported'?'No reportado':amount(x?.deferredRevenue);
+ const method=x=>({reported:'Reportado',proxy:'Estimado',fallback:'Total sin D&A',pending:'Pendiente'}[x]||'Pendiente');
+ const lines=[
+  ['EBIT (P&L)',r=>amount(r.input.ebit)],
+  ['D&A (flujo operativo)',r=>amount(r.input.da)],
+  ['EBITDA',r=>amount(finite(r.input.ebit)&&finite(r.input.da)?r.input.ebit+r.input.da:null)],
+  ['CAPEX total',r=>amount(r.input.total)],
+  ['CAPEX de mantenimiento',r=>amount(r.result.capex.selected)],
+  ['Criterio de CAPEX',r=>method(r.result.capex.method)],
+  ['Intereses netos (signo P&L)',r=>amount(r.input.interest)],
+  ['Impuestos (P&L)',r=>amount(r.input.tax)],
+  ...(template.withWC===true?[
+   ['Inventarios',r=>amount(r.input.current?.inventory)],
+   ['Cuentas por cobrar',r=>amount(r.input.current?.receivables)],
+   ['Cuentas por pagar',r=>amount(r.input.current?.payables)],
+   ['Ingresos diferidos',r=>deferred(r.input.current)],
+   ['WC anterior',r=>amount(r.result.previousWC)],
+   ['WC actual',r=>amount(r.result.currentWC)],
+   ['Variación WC (actual − anterior)',r=>amount(r.result.delta)]
+  ]:[]),
+  ['Free Cash Flow',r=>amount(r.result.value)],
+  ['Beneficio neto metodológico',r=>amount(r.result.netIncome)],
+  ['Conversión FCF',r=>pct(r.result.conversion)]
+ ];
+ return '<details class="atlas-details" id="fcf-calculation-template"><summary>Ver plantilla de cálculo por ejercicio</summary>'+note('Mismas reglas que las calculadoras. Cifras en millones de USD; los guiones indican datos pendientes. '+(template.withWC===false?'Working Capital no aplica.':template.withWC===null?'Aplicabilidad del Working Capital pendiente.':''))+'<div class="atlas-table-wrap"><table class="atlas-table"><thead><tr><th>Concepto</th>'+rows.map(r=>'<th>'+escapeHTML(r.end.slice(0,4))+'</th>').join('')+'</tr></thead><tbody>'+lines.map(([label,value])=>'<tr><th scope="row">'+escapeHTML(label)+'</th>'+rows.map(r=>'<td>'+escapeHTML(value(r))+'</td>').join('')+'</tr>').join('')+'<tr><th scope="row">Fuente</th>'+rows.map(r=>'<td>'+(r.source?'<a class="atlas-source" href="'+escapeHTML(r.source)+'">10-K</a>':'—')+(template.withWC===true&&r.balanceSource&&r.balanceSource!==r.source?' · <a class="atlas-source" href="'+escapeHTML(r.balanceSource)+'">Notas WC</a>':'')+'</td>').join('')+'</tr></tbody></table></div></details>';
 }
-function commercialRead(row,issuer,k){return get(k,commercialEntry(row,issuer));}
-function deferredBalance(row){const f=row?.fields?.deferredRevenue,r=row?.report,v=get('deferredRevenue',row);if(finite(v)&&v>=0)return {deferredRevenue:v,deferredRevenueState:'imported'};if(f?.state==='not_reported'&&f.balanceVerified===true&&f.accession===r?.accession&&f.end===row?.end&&f.source===sourceURL(row)&&!r?.amendments?.length)return {deferredRevenue:null,deferredRevenueState:'not_reported'};return {deferredRevenue:null,deferredRevenueState:'review'};}
-// Independent diagnostic; no contribution to pillars.
-function workingCapitalSection(profile){
+function workingCapitalSection(profile,template){
  const issuer=String(profile.company?.cik??'').replace(/^0+/,'');
- const safe=x=>finite(x)?x:null;
- const annual=(a,b)=>{const d=(Date.parse(b)-Date.parse(a))/86400000;return d>=350&&d<=380;};
- const nonneg=x=>finite(x)&&x>=0;
- const rows=[...profile.years].slice(0,5).reverse().map(row=>{
-  const r=row.report,read=k=>String(r?.cik??'').replace(/^0+/,'')===issuer?get(k,row):null;
-  const inv=commercialRead(row,issuer,'inventory'),rec=commercialRead(row,issuer,'receivables'),pay=commercialRead(row,issuer,'payables'),sales=read('revenue'),cost=read('cost');
-  const same=row.fields?.revenue?.start&&row.fields.revenue.start===row.fields?.cost?.start;
-  const def=deferredBalance(row),wc=window.AIFCF.wc({inventory:inv,receivables:rec,payables:pay,...def});
-  return {end:row.end,year:row.end.slice(0,4),deferred:def.deferredRevenue,deferredState:def.deferredRevenueState,inv:nonneg(inv)?inv:null,rec:nonneg(rec)?rec:null,pay:nonneg(pay)?pay:null,sales:nonneg(sales)?sales:null,cost:same&&nonneg(cost)?cost:null,wc,ratio:finite(wc)&&sales>0?safe(wc/sales*100):null,source:sourceURL(commercialEntry(row,issuer)),reportEnd:commercialEntry(row,issuer)?.report?.reportEnd||row.end};
+ const safe=x=>finite(x)?x:null,nonneg=x=>finite(x)&&x>=0;
+ const rows=[...template.rows].reverse().map(entry=>{
+  const r=entry.input.current||{},m=entry.workingCapital||{};
+  return {end:entry.end,year:entry.end.slice(0,4),deferred:r.deferredRevenue,deferredState:r.deferredRevenueState,inv:nonneg(r.inventory)?r.inventory:null,rec:nonneg(r.receivables)?r.receivables:null,pay:nonneg(r.payables)?r.payables:null,sales:entry.sales,cost:entry.cost,wc:m.wc,ratio:m.ratio,delta:m.delta,ratioDelta:m.ratioDelta,cash:m.cashImpact,contributions:m.contributions?['inventory','receivables','payables','deferredRevenue'].map(k=>m.contributions[k]):null,ccc:m.ccc,source:entry.balanceSource,reportEnd:entry.balanceReportEnd,priorEnd:entry.priorEnd};
  });
- const keys=['inv','rec','pay'];
- for(let i=0;i<rows.length;i++){const r=rows[i],p=rows[i-1],adj=p&&annual(p.end,r.end);
-  r.delta=adj&&finite(r.wc)&&finite(p.wc)?safe(r.wc-p.wc):null;
-  r.ratioDelta=adj&&finite(r.ratio)&&finite(p.ratio)?safe(r.ratio-p.ratio):null;
-  r.cash=finite(r.delta)?-r.delta:null;
-  r.contributions=finite(r.delta)?[safe(r.inv-p.inv),safe(r.rec-p.rec),safe(p.pay-r.pay),safe((p.deferred??0)-(r.deferred??0))]:null;
-  r.ccc=adj&&keys.every(k=>nonneg(r[k])&&nonneg(p[k]))&&r.sales>0&&r.cost>0?safe(365*((r.inv/2+p.inv/2)/r.cost+(r.rec/2+p.rec/2)/r.sales-(r.pay/2+p.pay/2)/r.cost)):null;
-  r.cccDelta=adj&&finite(r.ccc)&&finite(p.ccc)?safe(r.ccc-p.ccc):null;
- }
+ for(let i=0;i<rows.length;i++){const r=rows[i],p=rows[i-1];r.cccDelta=p&&r.priorEnd===p.end&&finite(r.ccc)&&finite(p.ccc)?safe(r.ccc-p.ccc):null;}
  const latest=rows.at(-1);
  const base=rows.find(r=>r.sales>0&&r.inv>0);
  const index=(r,k)=>base&&r.end>=base.end&&finite(r[k])?safe(r[k]/base[k]*100):null;
@@ -238,7 +246,7 @@ function workingCapitalSection(profile){
  if(finite(latest.wc))indicators.push(kpi('Working Capital',money(latest.wc),latest.year));
  const ratio=latest.ratio;
  if(finite(ratio))indicators.push(kpi('WC / ventas',pct(ratio),finite(latest.ratioDelta)?signed(latest.ratioDelta)+' p.p. vs. año anterior':latest.year));
- if(finite(delta))indicators.push(kpi('Variación anual',signed(delta)+' M USD',latest.year+' frente a '+rows.at(-2).year));
+ if(finite(delta))indicators.push(kpi('Variación anual',signed(delta)+' M USD',latest.year+' frente a '+latest.priorEnd.slice(0,4)));
  if(finite(latest.ccc))indicators.push(kpi('CCC',num(latest.ccc)+' días',finite(latest.cccDelta)?signed(latest.cccDelta)+' días vs. año anterior':latest.year));
  const limitations=[];
  if(!finite(delta))limitations.push('La variación anual requiere dos cierres consecutivos con saldos comparables.');
@@ -266,7 +274,7 @@ function freshProfile(entry,now){
 }
 function liveSlots(company){
  const p=company.profile,latest=p.years[0],f=latest.fields,read=(row,key)=>get(key,row),v=k=>read(latest,k),rev=v('revenue'),ebit=v('ebit'),net=v('netIncome'),margin=finite(rev)&&rev>0&&finite(ebit)?ebit/rev*100:null,year=latest.end.slice(0,4);
- const years=p.years,dates=years.map(row=>Date.parse(row.end)),start=read(years[4],'revenue');
+ const years=p.years.slice(0,5),dates=years.map(row=>Date.parse(row.end)),start=read(years[4],'revenue');
  const consecutive=dates.length===5&&dates.slice(0,-1).every((d,i)=>(d-dates[i+1])/86400000>=350&&(d-dates[i+1])/86400000<=380);
  const cagr=consecutive&&finite(rev)&&rev>0&&finite(start)&&start>0?((rev/start)**.25-1)*100:null;
  const netMargin=finite(net)&&finite(rev)&&rev>0?net/rev*100:null;
@@ -303,18 +311,9 @@ function liveSlots(company){
  const scRoic=finite(profit.nopat)&&finite(scCapital)&&scCapital>0?profit.nopat/scCapital*100:null;
  const scText=assumptionKeys.length?'<div class="atlas-assumption" role="note"><strong>Escenario provisional · revisar</strong><p>Supuestos: '+escapeHTML(assumptionKeys.map(k=>labelsOptional[k]+': '+num(scenarioValue(k))+' M').join(' · '))+'. Los componentes no identificados se suponen 0 solo para esta simulación; una partida ausente no demuestra saldo cero. Verifica el balance y sus notas. Los pilares verificados no se puntúan con supuestos.</p><p>ROIC provisional: '+escapeHTML(pct(scRoic))+' · Posición financiera provisional: '+escapeHTML(money(scPosition))+' · Posición / EBIT provisional: '+escapeHTML(finite(scLev)?scLev.toFixed(2).replace('.',',')+'x':'—')+'</p></div>':'';
  const fieldDisplay=k=>finite(v(k))?v(k)===0?'<span class="atlas-zero">0 confirmado</span>':num(v(k)):assumptionKeys.includes(k)?'<span class="atlas-assumed">'+num(scenarioValue(k))+' supuesto · revisar</span>':'<span class="atlas-review">— · revisar</span>';
- const wcPolicy=window.AIFCF.wcPolicy(p.company),wcMode=wcPolicy===null?(company.wcOverride??null):wcPolicy;
- const fcfFor=(row,i)=>{
-  const a=row?.fields||{},start=a.ebit?.start,prior=years[i+1]||(i===4&&p.wcOpening?.end===new Date(Date.parse(start)-86400000).toJSON()?.slice(0,10)?p.wcOpening:null),days=prior?(Date.parse(row.end)-Date.parse(prior.end))/86400000:0;
-  const same=k=>start&&a[k]?.start===start?read(row,k):null;
-  const balance=r=>r&&String(r.report?.cik??'').replace(/^0+/,'')===String(p.company?.cik??'').replace(/^0+/,'')?{inventory:commercialRead(r,String(p.company.cik).replace(/^0+/,''),'inventory'),receivables:commercialRead(r,String(p.company.cik).replace(/^0+/,''),'receivables'),payables:commercialRead(r,String(p.company.cik).replace(/^0+/,''),'payables'),...deferredBalance(r)}:null;
-  const da=a.da?.statement==='cash-flow-operating'?same('da'):null;
-  const interest=a.interestNet?.statement==='income-statement'?same('interestNet'):null;
-  return window.AIFCF.calculate({ebit:same('ebit'),da,total:same('capexTotal'),maintenance:same('capexMaintenance'),growth:same('capexGrowth'),reportedSplit:a.capexSplitReview?.state==='review',interest,tax:same('tax'),withWC:wcMode,current:balance(row),previous:days>=350&&days<=380?balance(prior):null,scale:1e6});
- };
- const fcfResults=years.map(fcfFor),currentFCF=fcfResults[0];
+ const template=window.AIFCF.profileTemplate(p,company.wcOverride??null),wcPolicy=template.policy,wcMode=template.withWC,fcfResults=template.rows.map(r=>r.result),currentFCF=fcfResults[0];
  const openingSource=wcMode===true&&p.wcOpening&&String(p.wcOpening.report?.cik??'').replace(/^0+/,'')===String(p.company?.cik??'').replace(/^0+/,'')&&sourceURL(p.wcOpening)?note('Saldo inicial de WC para el primer ejercicio: '+p.wcOpening.end+'.')+'<a class="atlas-source" href="'+escapeHTML(sourceURL(p.wcOpening))+'">10-K del saldo inicial de WC</a>':'';
- const cumulative=consecutive&&fcfResults.every(x=>finite(x.value)&&finite(x.netIncome))?window.AIFCF.conversion(fcfResults.reduce((a,x)=>a+x.value,0),fcfResults.reduce((a,x)=>a+x.netIncome,0)):null;
+ const cumulative=template.cumulative;
  const vals=[cagr,roic,cumulative,lev],scores=p.eligibility==='eligible'?[scoreUp(cagr,[0,3,5,10,15]),scoreUp(roic,[0,5,10,15,20]),null,scoreDown(lev)]:[null,null,null,null];
  const labels=['Crecimiento','Rentabilidad','Conversión FCF','Salud financiera'];
  const shown=(i)=>i===2?(finite(cumulative)?pct(cumulative)+' · 5 años':'Datos pendientes'):finite(vals[i])?(i===3?vals[i].toFixed(2).replace('.',',')+'x':pct(vals[i])):i===1&&assumptionKeys.length&&finite(scRoic)?pct(scRoic)+' · provisional':i===3&&assumptionKeys.length&&finite(scLev)?scLev.toFixed(2).replace('.',',')+'x · provisional':'Datos pendientes';
@@ -355,10 +354,10 @@ function liveSlots(company){
  const splitCash=finite(v('shortInvestments'))&&finite(v('currentSecurities'))&&finite(v('marketable'))&&Math.abs(v('shortInvestments')+v('currentSecurities')-v('marketable'))<1e-8;
  const splitDebt=finite(v('currentLoans'))&&finite(v('currentMaturities'))&&finite(v('debtCP'))&&Math.abs(v('currentLoans')+v('currentMaturities')-v('debtCP'))<1e-8;
  base.s4='<div class="atlas-table-wrap"><table class="atlas-table"><thead><tr><th scope="col">M USD</th><th scope="col">'+escapeHTML(year)+'</th></tr></thead><tbody>'+[...(splitDebt?[[ 'Préstamos y pagarés CP',v('currentLoans')],['Vencimientos corrientes de deuda LP',v('currentMaturities')]]:[]),[splitDebt?'Total deuda financiera CP':'Deuda financiera CP',v('debtCP'),'debtCP'],['Deuda financiera LP',v('debtLP'),'debtLP'],['Deuda financiera total',debtTotal],...(cashOnly?[]:[['Efectivo y equivalentes',v('cash'),'cash']]),...(cashOnly?[]:splitCash?[[ 'Inversiones a corto plazo',v('shortInvestments')],['Valores negociables corrientes',v('currentSecurities')]]:[['Inversiones CP',v('marketable'),'marketable']]),[cashOnly?'Caja total (efectivo y equivalentes)':splitCash?'Caja e inversiones corrientes':'Caja total',cashTotal],[position===null?'Posición financiera':position<0?'Caja neta':position>0?'Deuda neta':'Posición equilibrada',position===null?null:Math.abs(position)],['Patrimonio',v('equity')]].map(([l,x,k])=>'<tr><th scope="row">'+l+'</th><td>'+(k?fieldDisplay(k):num(x))+'</td></tr>').join('')+'</tbody></table></div>'+(cashOnly?note('El balance cuadra sin inversiones corrientes separadas. Se excluye el efectivo restringido.'):'')+(f.debtLP?.method==='reported-balance'?note('Deuda a largo plazo según balance. No se identificó un desglose separado de arrendamientos financieros.'):'')+scText+note(position===null?'Posición financiera pendiente: faltan partidas verificadas.':'Deuda financiera total menos caja total. '+(finite(lev)?'Posición financiera / EBIT: '+lev.toFixed(2).replace('.',',')+'x.':''))+source;
- base.wc=wcMode===false?'':wcMode===true?workingCapitalSection(p):'<section class="atlas-card atlas-full"><h2>Working Capital</h2>'+note('Clasificación del negocio pendiente. No se presupone que el capital de trabajo sea cero.')+'</section>';
+ base.wc=wcMode===false?'':wcMode===true?workingCapitalSection(p,template):'<section class="atlas-card atlas-full"><h2>Working Capital</h2>'+note('Clasificación del negocio pendiente. No se presupone que el capital de trabajo sea cero.')+'</section>';
  const fcfText=currentFCF.value===null?'Datos pendientes':year;
  base.kpis=kpi('Ingresos',finite(rev)?num(rev)+' M':'—','USD · '+year)+kpi('Margen operativo',pct(margin),year)+kpi('Beneficio neto atribuible',finite(net)?num(net)+' M':'—','USD · '+year)+kpi('FCF',money(currentFCF.value),fcfText);
- base.s5=(wcPolicy===null?'<label for="fcf-wc-policy">¿Depende el negocio de inventario físico?</label> <select id="fcf-wc-policy"><option value="">Seleccionar</option><option value="yes"'+(wcMode===true?' selected':'')+'>Sí</option><option value="no"'+(wcMode===false?' selected':'')+'>No</option></select>':'')+(currentFCF.value===null?note('FCF pendiente: '+currentFCF.missing.join(' · ')+'.'):note('FCF '+year+': '+money(currentFCF.value)+' · CAPEX de mantenimiento '+money(currentFCF.capex.selected)+(currentFCF.capex.method==='proxy'?' (estimado)':' (reportado)')+'.'))+barSeries([...years].reverse(),row=>row.end.slice(0,4),row=>fcfResults[years.indexOf(row)].value,'','#288c80')+note('EBIT + D&A del flujo operativo − CAPEX de mantenimiento + intereses netos − impuestos − variación WC aplicable. Metodología propia; no equivale al flujo de caja reportado.')+'<a class="atlas-source" href="/calculadoras/free-cash-flow/">Abrir calculadora de Free Cash Flow</a>'+source;
+ base.s5=(wcPolicy===null?'<label for="fcf-wc-policy">¿Depende el negocio de inventario físico?</label> <select id="fcf-wc-policy"><option value="">Seleccionar</option><option value="yes"'+(wcMode===true?' selected':'')+'>Sí</option><option value="no"'+(wcMode===false?' selected':'')+'>No</option></select>':'')+(currentFCF.value===null?note('FCF pendiente: '+currentFCF.missing.join(' · ')+'.'):note('FCF '+year+': '+money(currentFCF.value)+' · CAPEX de mantenimiento '+money(currentFCF.capex.selected)+(currentFCF.capex.method==='proxy'?' (estimado)':' (reportado)')+'.'))+barSeries([...years].reverse(),row=>row.end.slice(0,4),row=>fcfResults[years.indexOf(row)].value,'','#288c80')+note('EBIT + D&A del flujo operativo − CAPEX de mantenimiento + intereses netos − impuestos − variación WC aplicable. Metodología propia; no equivale al flujo de caja reportado.')+calculationTemplate(template)+'<a class="atlas-source" href="/calculadoras/free-cash-flow/">Abrir calculadora de Free Cash Flow</a>'+source;
  base.s6=note('Conversión del último ejercicio: '+pct(currentFCF.conversion)+' · Beneficio neto metodológico: '+money(currentFCF.netIncome)+'.')+barSeries([...years].reverse(),r=>r.end.slice(0,4),r=>fcfResults[years.indexOf(r)].conversion,'%','#288c80')+note('Conversión = FCF / beneficio neto metodológico × 100. El beneficio metodológico = EBITDA − D&A + intereses netos − impuestos. Se mantiene aparte el beneficio neto atribuible reportado. Si el denominador es cero o negativo, el porcentaje no se muestra.')+note('Conversión acumulada de cinco ejercicios: '+pct(cumulative)+'. Puntuación pendiente de aprobación.')+openingSource+source;
  const available=(key,label,color)=>years.some(row=>finite(read(row,key)))?series(key,label,color):'';
  const capex=v('capexTotal'),ppe=v('capexPPE'),intang=v('capexIntangibles');
@@ -368,6 +367,7 @@ function liveSlots(company){
   finite(ppe)||finite(intang)?'Solo se muestran las partidas identificadas. El componente que falta no se supone igual a cero.':'No se identificaron compras de activos productivos para este cierre.';
  base.s7=sub('CAPEX · cierre '+year)+note(capexNotes)+
   available('capexTotal','CAPEX total · M USD')+
+  (fcfResults.some(r=>finite(r.capex.selected))?sub('CAPEX de mantenimiento · M USD')+barSeries([...years].reverse(),r=>r.end.slice(0,4),r=>fcfResults[years.indexOf(r)].capex.selected,'','#288c80')+note('Mismo CAPEX seleccionado en la plantilla de FCF: desglose reportado, o el menor entre CAPEX total y D&A cuando no hay desglose.'): '')+
   available('capexPPE','Compras de propiedad y equipo · M USD')+
   available('capexIntangibles','Compras de intangibles · M USD','#288c80')+
   note('El total incluye mantenimiento y crecimiento. Se excluyen las compras de empresas y los pagos de financiación.')+source;
