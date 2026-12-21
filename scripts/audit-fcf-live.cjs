@@ -40,7 +40,10 @@ const balance=(row,amzn)=>{const r=amzn?row?.wcCommercial:row;const f=row?.field
    assert.equal(h.fields.da?.statement,'cash-flow-operating','historical D&A statement');assert.equal(val(h,'da'),15498);
    assert.equal(val(h,'capexTotal'),37256);assert.equal(h.fields.interestNet?.statement,'income-statement','historical interest statement');
    const historical=calculate({ebit:val(h,'ebit'),da:val(h,'da'),total:val(h,'capexTotal'),interest:val(h,'interestNet'),tax:val(h,'tax'),withWC:false,scale:1e6});
-   assert.ok(Number.isFinite(historical.value),'historical FCF');console.log('META FY24 verified',JSON.stringify(historical));
+   assert.ok(Number.isFinite(historical.value),'historical FCF');
+   const oldest=p.years[4];assert.equal(oldest?.end,'2021-12-31','fifth fiscal period');
+   assert.equal(val(oldest,'ebit'),46753);assert.equal(val(oldest,'da'),7967);assert.equal(val(oldest,'interestNet'),461);assert.equal(val(oldest,'tax'),7914);
+   assert.equal(annual[4].value,39300);assert.ok(Number.isFinite(cumulative),'five-year cumulative FCF conversion');console.log('META FY24 verified',JSON.stringify(historical));
   }
   if(!p.fcfHistoryInterruption)captures.push({cik:String(t.cik).padStart(10,'0'),ticker:t.ticker,capturedAt:new Date().toISOString(),profile:p});
  }catch(e){failures.push(t.ticker+': '+e.message);}

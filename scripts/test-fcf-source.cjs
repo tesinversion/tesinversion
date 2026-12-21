@@ -33,6 +33,19 @@ console.log('Ubicación de D&A e intereses OK');
  }
  console.log('Costco: interest breakdown ties to P&L and excludes currency gains');
 
+// Older Meta annual notes report net interest rather than separate gross amounts.
+{
+ const mReport={...report,cik:'1326801'},mFacts=structuredClone(facts);mFacts.cik='1326801';
+ const mCtx=ctx.replace('>123<','>1326801<');
+ const mPnl='<table>'+row('OperatingIncomeLoss')+'<tr><td>Interest and other income, net</td><td><ix:nonfraction name="meta:InterestAndOther" contextref="c" unitref="u" scale="6">531</ix:nonfraction></td></tr>'+row('NetIncomeLoss')+'</table>';
+ const tr=(...cells)=>'<tr>'+cells.map(x=>'<td>'+x+'</td>').join('')+'</tr>';
+ const note='<table>'+tr('','2025','2024','2023')+tr('Interest income, net','461','672','904')+tr('Foreign currency exchange losses, net','(140)','(129)','(105)')+tr('Other income (expense), net','210','(34)','27')+tr('Interest and other income, net','531','509','826')+'</table>';
+ assert.equal(verifyStatements(mCtx+note+mPnl,mReport,mFacts).interestNet.value,461);
+ assert.equal(verifyStatements(mCtx+note.replace('>531<','>532<')+mPnl,mReport,mFacts).interestNet,undefined);
+ assert.equal(verifyStatements(mCtx+note,mReport,mFacts).interestNet,undefined);
+}
+console.log('Meta historical net interest: exclusive note, P&L tie and conflict rejection OK');
+
 // Amazon's comparative disclosures: validated issuer-specific, no aggregated AR, AP investment excluded.
 const amznEnd='2025-12-31',amznPrior='2024-12-31',amznAcc='0001018724-26-000004',amznReport={cik:'1018724',form:'10-K',end:amznEnd,filed:'2026-02-06',accession:amznAcc,url:'https://www.sec.gov/Archives/edgar/data/1018724/000101872426000004/amzn-20251231.htm',amendments:[]};
 const inst=(a,b)=>({units:{USD:[{end:amznPrior,accn:amznAcc,form:'10-K',val:a*1e6},{end:amznEnd,accn:amznAcc,form:'10-K',val:b*1e6}]}});

@@ -40,6 +40,19 @@ assert.equal(u.hostname,'data.sec.gov');if(u.pathname.includes('/submissions/'))
 const src=fs.readFileSync('supabase/functions/scanner-preview/index.ts','utf8');new Function('Deno','fetch','setTimeout',src.replace('fetcher=globalThis.fetch','fetcher=fetch'))(mockDeno,fakeFetch,(fn)=>{fn();return 0;});
 async function req(body={action:'scanner',cik:CIK},headers={},method='POST'){return handler(new Request('https://edge.invalid',{method,headers:{origin:ORIGIN,authorization:'Bearer test-token','content-type':'application/json',...headers},...(method==='POST'?{body:JSON.stringify(body)}:{})}));}
 (async()=>{
+ const {extendAnnualHistory}=require('../lib/sec-service.cjs');
+ const history={...sub,filings:{...sub.filings,files:[{name:'CIK0000000123-submissions-001.json',filingFrom:'2021-01-01',filingTo:'2024-12-31'},{name:'CIK0000000999-submissions-001.json',filingFrom:'2021-01-01',filingTo:'2024-12-31'}]}};
+ let archives=0;
+ const archived={form:['10-K','10-Q','10-K/A'],accessionNumber:['0000000123-24-000001','0000000123-24-000002','0000000123-24-000003'],reportDate:['2023-12-31','2024-03-31','2023-12-31'],filingDate:['2024-02-01','2024-05-01','2024-06-01'],primaryDocument:['old.htm','quarter.htm','amend.htm']};
+ const client={submissionArchive:async(id,name)=>{archives++;assert.equal(id,'0000000123');assert.equal(name,'CIK0000000123-submissions-001.json');return archived;}};
+ const extended=await extendAnnualHistory(client,history,'0000000123',expected);
+ assert.equal(archives,1);assert.equal(extended.filings.recent.form.length,3);assert.ok(!extended.filings.recent.form.includes('10-Q'));
+ assert.equal(extended.filings.recent.accessionNumber[1],'0000000123-24-000001');assert.equal(extended.filings.recent.form[2],'10-K/A');
+ assert.equal(await extendAnnualHistory(client,history,'0000000123',{years:Array(5).fill(expected.years[0])}),history);assert.equal(archives,1);
+ const secClient=require('../lib/sec-client.cjs').createClient({fetcher:async()=>{throw Error('Network should not be invoked');}});
+ assert.throws(()=>secClient.submissionArchive('123','CIK0000000999-submissions-001.json'),/Archivo SEC/);
+ assert.throws(()=>secClient.submissionArchive('123','CIK0000000123-submissions-001.json/../../'),/Archivo SEC/);
+
  const partialFacts=structuredClone(facts);
  delete partialFacts.facts['us-gaap'].OperatingIncomeLoss;
  for(const code of ['daily_limit','busy','quota_unavailable','offline']){
