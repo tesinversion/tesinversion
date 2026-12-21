@@ -1,0 +1,48 @@
+name: EdgarTools · piloto contable aislado
+on:
+  push:
+    branches: [test/edgartools-pilot-f07-14]
+    paths:
+      - 'scripts/pilot-edgartools.py'
+      - '.github/workflows/edgartools-pilot.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: edgartools-pilot-f07-14
+  cancel-in-progress: true
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install edgartools==6.7.0
+      - run: python scripts/pilot-edgartools.py --self-test
+      - run: python scripts/pilot-edgartools.py --tickers META AAPL COST --max-filings 1 --output edgartools-smoke.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: edgartools-smoke
+          path: edgartools-smoke.json
+          retention-days: 7
+  historical:
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install edgartools==6.7.0
+      - run: python scripts/pilot-edgartools.py --output edgartools-history.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: edgartools-history
+          path: edgartools-history.json
+          retention-days: 7
