@@ -60,7 +60,8 @@ const host='https://deploy-preview-7--fabulous-tulumba-30323b.netlify.app';
    ['Posición financiera','Deuda neta · Caja neta','/calculadoras/posicion-financiera/'],
    ['Beneficio neto','Beneficio neto · Margen neto','/calculadoras/beneficio-neto/'],
    ['CAGR','CAGR · Crecimiento acumulado','/calculadoras/cagr/'],
-   ['Working Capital','Capital de trabajo operativo · % sobre ventas','/calculadoras/working-capital/']
+   ['Working Capital','Capital de trabajo operativo · % sobre ventas','/calculadoras/working-capital/'],
+   ['Free Cash Flow','FCF · CAPEX de mantenimiento · Working Capital','/calculadoras/free-cash-flow/']
   ];
   for(const width of [320,390,1440]){
    await page.setViewportSize({width,height:844});
