@@ -16,7 +16,7 @@ const tests=[
 ];
 const val=(row,k)=>{const f=row?.fields?.[k];return f?.state==='imported'&&Number.isFinite(f.value)?f.value:null;};
 const balance=(row,amzn)=>{const r=amzn?row?.wcCommercial:row;return Object.fromEntries(['inventory','receivables','payables'].map(k=>[k,val(r,k)]));};
-(async()=>{const failures=[];for(const t of tests){
+(async()=>{const failures=[],captures=[];for(const t of tests){
  const p=await dispatch({action:'scanner',cik:t.cik});
  if(p.interruption)throw Error(t.ticker+' SEC interruption '+p.interruption+'; no further requests');
  const row=p.years[0],prev=p.years[1],f=row.fields,amzn=t.ticker==='AMZN';
@@ -37,6 +37,7 @@ const balance=(row,amzn)=>{const r=amzn?row?.wcCommercial:row;return Object.from
    const historical=calculate({ebit:val(h,'ebit'),da:val(h,'da'),total:val(h,'capexTotal'),interest:val(h,'interestNet'),tax:val(h,'tax'),withWC:false,scale:1e6});
    assert.ok(Number.isFinite(historical.value),'historical FCF');console.log('META FY24 verified',JSON.stringify(historical));
   }
+  if(!p.fcfHistoryInterruption)captures.push({cik:String(t.cik).padStart(10,'0'),ticker:t.ticker,capturedAt:new Date().toISOString(),profile:p});
  }catch(e){failures.push(t.ticker+': '+e.message);}
  }
  const caplSub=await client.submissions('1538849'),caplFacts=await client.facts('1538849');
@@ -47,4 +48,5 @@ const balance=(row,amzn)=>{const r=amzn?row?.wcCommercial:row;return Object.from
  assert.equal(allocate({total:capl.capexTotal.value,maintenance:capl.capexMaintenance.value,growth:capl.capexGrowth.value,scale:1e6}).selected,8.522);
  if(failures.length)throw Error('FCF comparison failed: '+failures.join(' | '));
  console.log('FCF: real annual statements and reported CAPEX verified; no guessed values');
+ if(process.argv.includes('--capture-backup'))for(const p of captures){const encoded=Buffer.from(JSON.stringify(p),'utf8').toString('base64'),chunks=encoded.match(/.{1,6000}/g);chunks.forEach((chunk,i)=>console.log('BACKUP_CHUNK '+p.ticker+' '+(i+1)+'/'+chunks.length+' '+chunk));}
 })().catch(e=>{console.error(e.message);process.exitCode=1;});
