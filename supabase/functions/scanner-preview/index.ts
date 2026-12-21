@@ -1638,7 +1638,7 @@ function checkedCik(s){try{return canonicalCik(s)}catch{throw new InputError('CI
 async function extendAnnualHistory(client,sub,cik,profile){
  if(!client.submissionArchive||!profile.years.length||profile.years.length>=5)return sub;
  const latest=profile.years[0].end,oldest=profile.years.at(-1).end;
- const lower=(Number(latest.slice(0,4))-5)+'-01-01',upper=oldest;
+ const lower=(Number(latest.slice(0,4))-5)+'-01-01';
  const isDate=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x));
  const prefix='CIK'+canonicalCik(cik)+'-submissions-';
  const files=(Array.isArray(sub.filings?.files)?sub.filings.files:[]).filter(x=>typeof x?.name==='string'&&x.name.startsWith(prefix)&&/^\d{3,6}\.json$/.test(x.name.slice(prefix.length))&&isDate(x.filingFrom)&&isDate(x.filingTo)&&x.filingFrom<=x.filingTo&&x.filingTo>=lower&&x.filingFrom<=latest).sort((a,b)=>b.filingTo.localeCompare(a.filingTo));
@@ -1648,10 +1648,13 @@ async function extendAnnualHistory(client,sub,cik,profile){
  const required=fields.slice(0,5),recent=sub.filings?.recent;
  if(!archive||!required.every(k=>Array.isArray(archive[k])&&archive[k].length===archive.form.length)||!required.every(k=>Array.isArray(recent?.[k])))throw Error('Archivo histórico SEC incompatible');
  const merged={...recent},seen=new Set(recent.accessionNumber);
+ // Prefer an original older than the currently visible history, preserving proven recent comparative sources.
+ const hasOlderOriginal=archive.form.some((form,i)=>form==='10-K'&&isDate(archive.reportDate[i])&&archive.reportDate[i]>=lower&&(Date.parse(oldest)-Date.parse(archive.reportDate[i]))/86400000>=350&&(Date.parse(oldest)-Date.parse(archive.reportDate[i]))/86400000<=380);
  for(const k of fields)merged[k]=Array.from({length:recent.form.length},(_,i)=>recent[k]?.[i]??null);
  for(let i=0;i<archive.form.length;i++){
   const form=archive.form[i],acc=archive.accessionNumber[i],end=archive.reportDate[i],filed=archive.filingDate[i],doc=archive.primaryDocument[i];
   if(!['10-K','10-K/A'].includes(form)||!/^\d{10}-\d{2}-\d{6}$/.test(acc||'')||seen.has(acc)||!isDate(end)||!isDate(filed)||end<lower||end>latest||filed<end||filed<files[0].filingFrom||filed>files[0].filingTo||!/^[A-Za-z0-9_.-]+\.htm[l]?$/.test(doc||''))continue;
+  if(hasOlderOriginal&&form==='10-K'&&end>=oldest)continue;
   for(const k of fields)merged[k].push(archive[k]?.[i]??null);
   seen.add(acc);
  }

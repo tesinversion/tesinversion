@@ -49,6 +49,10 @@ async function req(body={action:'scanner',cik:CIK},headers={},method='POST'){ret
  assert.equal(archives,1);assert.equal(extended.filings.recent.form.length,3);assert.ok(!extended.filings.recent.form.includes('10-Q'));
  assert.equal(extended.filings.recent.accessionNumber[1],'0000000123-24-000001');assert.equal(extended.filings.recent.form[2],'10-K/A');
  assert.equal(await extendAnnualHistory(client,history,'0000000123',{years:Array(5).fill(expected.years[0])}),history);assert.equal(archives,1);
+ const older={form:['10-K','10-K','10-K'],accessionNumber:['0000000123-24-000010','0000000123-23-000010','0000000123-22-000010'],reportDate:['2023-12-31','2022-12-31','2021-12-31'],filingDate:['2024-02-01','2023-02-01','2022-02-01'],primaryDocument:['2023.htm','2022.htm','2021.htm']};
+ const four={years:[2025,2024,2023,2022].map(y=>({end:y+'-12-31'}))};
+ const retained=await extendAnnualHistory({submissionArchive:async()=>older},history,'0000000123',four);
+ assert.deepEqual(retained.filings.recent.accessionNumber,[ACC,'0000000123-22-000010']);
  const secClient=require('../lib/sec-client.cjs').createClient({fetcher:async()=>{throw Error('Network should not be invoked');}});
  assert.throws(()=>secClient.submissionArchive('123','CIK0000000999-submissions-001.json'),/Archivo SEC/);
  assert.throws(()=>secClient.submissionArchive('123','CIK0000000123-submissions-001.json/../../'),/Archivo SEC/);
