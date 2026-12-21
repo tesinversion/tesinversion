@@ -32,12 +32,13 @@ function calculate({ebit,da,total,maintenance,growth,reportedSplit,interest,tax,
  const delta=withWC===false?0:finite(curr)&&finite(prev)?curr-prev:null;
  if(withWC===true&&!finite(delta))missing.push('Dos cierres de Working Capital');
  const value=missing.length?null:ebit+da-capex.selected+interest-tax-delta;
- return {value:finite(value)?value:null,missing,capex,delta:withWC===false?null:delta,currentWC:curr,previousWC:prev,withWC};
+ const net=netIncome({ebit,da,interest,tax});
+ return {value:finite(value)?value:null,netIncome:net,conversion:conversion(value,net),missing,capex,delta:withWC===false?null:delta,currentWC:curr,previousWC:prev,withWC};
 }
 // Revisión por identidad estable; SIC solo cuando identifica claramente actividad física o digital.
 function wcPolicy(company){
  const cik=String(company?.cik??'').replace(/^0+/,'');
- if(['1018724','320193'].includes(cik))return true;
+ if(['1018724','320193','909832'].includes(cik))return true;
  if(['1326801','789019','1652044'].includes(cik))return false;
  const sic=String(company?.sic??'');if(!/^\d{4}$/.test(sic))return null;
  const n=Number(sic);

@@ -77,3 +77,18 @@ assert.equal(methodology.conversion(75,75),100);
 assert.equal(methodology.conversion(75,0),null);
 assert.equal(methodology.conversion(-20,100),-20);
 console.log('Deferred revenue aliases, net income and FCF conversion OK');
+
+const {verifyDeferredRevenue}=require('../lib/scanner-fcf-source.cjs');
+const instantCtx=ctx.replace('<xbrli:startDate>'+start+'</xbrli:startDate><xbrli:endDate>'+end+'</xbrli:endDate>','<xbrli:instant>'+end+'</xbrli:instant>');
+const balanceFacts=deferred({LiabilitiesCurrent:balance(100),AssetsCurrent:balance(300)});
+const line=(tag,label,val)=>'<tr><td>'+label+'</td><td><ix:nonfraction name="'+tag+'" contextref="c" unitref="u" scale="6">'+val+'</ix:nonfraction></td></tr>';
+const sheet=part=>instantCtx+'<table>'+line('us-gaap:AssetsCurrent','Total current assets',300)+'<tr><td>Current liabilities:</td></tr>'+part+line('us-gaap:LiabilitiesCurrent','Total current liabilities',100)+'</table>';
+assert.equal(verifyDeferredRevenue(sheet(line('us-gaap:AccountsPayableCurrent','Accounts payable',100)),report,balanceFacts).balanceVerified,true);
+assert.equal(verifyDeferredRevenue(sheet(line('custom:DeferredRevenueCurrent','Unearned revenue',20)),report,balanceFacts).value,20);
+assert.equal(verifyDeferredRevenue(sheet(line('custom:DeferredAndOther','Deferred revenue and other liabilities',20)),report,balanceFacts).state,'review');
+assert.equal(verifyDeferredRevenue('',report,balanceFacts).balanceVerified,undefined);
+const result=methodology.calculate({ebit:100,da:20,total:30,interest:-5,tax:10,withWC:true,current:{...wcBase,deferredRevenue:30},previous:{...wcBase,deferredRevenue:10}});
+assert.equal(result.delta,-20);assert.equal(result.value,105);assert.equal(result.netIncome,85);assert.equal(result.conversion,105/85*100);
+assert.equal(methodology.calculate({ebit:100,da:20,total:30,interest:-5,tax:10,withWC:false,current:{...wcBase,deferredRevenueState:'review'}}).value,85);
+assert.equal(methodology.wcPolicy({cik:'909832'}),true);assert.equal(methodology.wcPolicy({cik:'789019'}),false);
+console.log('Deferred revenue balance proof and combined FCF methodology OK');

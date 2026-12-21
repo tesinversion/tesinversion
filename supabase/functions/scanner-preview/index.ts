@@ -1391,7 +1391,7 @@ return module.exports;})();
 __modules["./scanner-fcf-source.cjs"]=(function(){const module={exports:{}};const require=id=>{if(!Object.hasOwn(__modules,id))throw Error('Unexpected dependency '+id);return __modules[id];};
 'use strict';
 // Conservative statement-location evidence for annual inline XBRL, no partial or dimensional facts.
-const {selectField}=require('./sec-facts.cjs');
+const {selectField,selectDeferredRevenue}=require('./sec-facts.cjs');
 const attr=(s,k)=>new RegExp('(?:^|\\s)'+k+'\\s*=\\s*["\\x27]([^"\\x27]+)["\\x27]','i').exec(s)?.[1];
 const plain=s=>s.replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/\s+/g,' ').trim();
 const tags={da:['DepreciationDepletionAndAmortization','DepreciationAndAmortization'],cfo:['NetCashProvidedByUsedInOperatingActivities'],cfi:['NetCashProvidedByUsedInInvestingActivities'],capexTotal:['PaymentsToAcquireProductiveAssets'],ppe:['PaymentsToAcquirePropertyPlantAndEquipment'],intangibles:['PaymentsToAcquireIntangibleAssets'],ebit:['OperatingIncomeLoss'],net:['NetIncomeLoss','ProfitLoss'],interestNet:['InterestIncomeExpenseNonoperatingNet'],income:['InterestIncomeNonoperating','InvestmentIncomeInterest','InterestIncomeOperating'],expense:['InterestExpense','InterestExpenseNonoperating','InterestExpenseNonOperating'],other:['InterestAndOtherIncomeNet']};
@@ -1506,7 +1506,55 @@ function verifyCommercialWC(html,report,facts){
  }
  return out;
 }
-module.exports={verifyStatements,verifyCommercialWC,verifyReportedSplit};
+// Confirm absence against the actual current-liabilities section. A matching
+// standard Company Facts balance is already a reported amount, not an estimate.
+function verifyDeferredRevenue(html,report,facts){
+ const candidate=selectDeferredRevenue(facts,report);
+ if(candidate.state==='imported')return candidate;
+ if(typeof html!=='string'||html.length>8e6||report.amendments?.length)return candidate;
+ const contexts=new Set(),units=new Set();
+ for(const m of html.matchAll(/<xbrli:context\b([^>]*)>([\s\S]*?)<\/xbrli:context\s*>/gi)){
+  if(/<(?:xbrli:)?(?:segment|scenario)\b|<xbrldi:/i.test(m[2]))continue;
+  const get=k=>new RegExp('<xbrli:'+k+'\\b[^>]*>\\s*([^<]+)\\s*<','i').exec(m[2])?.[1]?.trim();
+  if(get('instant')===report.end&&String(get('identifier')||'').replace(/^0+/,'')===String(report.cik).replace(/^0+/,''))contexts.add(attr(m[1],'id'));
+ }
+ for(const m of html.matchAll(/<xbrli:unit\b([^>]*)>([\s\S]*?)<\/xbrli:unit\s*>/gi))if(/^\s*<xbrli:measure\b[^>]*>\s*iso4217:USD\s*<\/xbrli:measure>\s*$/i.test(m[2]))units.add(attr(m[1],'id'));
+ const total=selectField(facts,report,{tags:['LiabilitiesCurrent'],kind:'instant',nonnegative:true});
+ if(total.state!=='imported')return candidate;
+ const found=[];
+ const labelRE=/\b(?:deferred (?:revenue|income)|unearned (?:revenue|income)|contract liabilit(?:y|ies)|customer advances|revenue(?:s)? received in advance|ingresos diferidos|ingresos anticipados)\b/i;
+ const simple=/^(?:(?:current|short.term) )?(?:deferred (?:revenue|income)|unearned (?:revenue|income)|contract liabilit(?:y|ies)|customer advances|revenue(?:s)? received in advance|ingresos diferidos|ingresos anticipados)(?:[, ]+(?:current|short.term))?$/i;
+ for(const t of html.matchAll(/<table\b[^>]*>[\s\S]*?<\/table\s*>/gi)){
+  if(!/LiabilitiesCurrent/i.test(t[0])||!/AssetsCurrent|AssetsNoncurrent|StockholdersEquity/i.test(t[0]))continue;
+  const rows=[...t[0].matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr\s*>/gi)].map(r=>{
+   const label=plain(r[1].split(/<ix:nonfraction\b/i)[0]).trim();
+   const values=[];
+   for(const m of r[1].matchAll(/<ix:nonfraction\b([^>]*)>([\s\S]*?)<\/ix:nonfraction\s*>/gi)){
+    if(!contexts.has(attr(m[1],'contextref'))||!units.has(attr(m[1],'unitref'))||attr(m[1],'xsi:nil')==='true')continue;
+    const name=attr(m[1],'name'),raw=plain(m[2]).replace(/[,\s]/g,''),scale=Number(attr(m[1],'scale')||0);
+    if(!name||!/^\d+(?:\.\d+)?$/.test(raw)||!Number.isInteger(scale)||Math.abs(scale)>12)continue;
+    const value=Number(raw)*10**scale*(attr(m[1],'sign')==='-'?-1:1)/1e6;
+    if(Number.isFinite(value))values.push({name,value});
+   }
+   return {label,values};
+  });
+  const end=rows.findIndex(r=>r.values.some(x=>x.name==='us-gaap:LiabilitiesCurrent'&&x.value===total.value));
+  if(end<0)continue;
+  const start=rows.findIndex((r,i)=>i<end&&/^current liabilities\s*:?$/i.test(r.label));
+  if(start<0)continue;
+  const lines=rows.slice(start+1,end).filter(r=>labelRE.test(r.label)||r.values.some(v=>/DeferredRevenue|UnearnedRevenue|ContractWithCustomerLiability|ContractLiabilit/i.test(v.name)));
+  if(!lines.length){const parts=rows.slice(start+1,end).filter(r=>r.values.length);if(parts.length&&parts.every(r=>r.values.length===1&&r.values[0].value>=0)&&Math.abs(parts.reduce((n,r)=>n+r.values[0].value,0)-total.value)<1e-6)found.push({absent:true});continue;}
+  if(lines.length!==1||!simple.test(lines[0].label)||lines[0].values.length!==1||lines[0].values[0].value<0){found.push({ambiguous:true});continue;}
+  found.push({...lines[0].values[0],label:lines[0].label});
+ }
+ if(!found.length)return candidate;
+ if(found.every(x=>x.absent)&&candidate.state==='not_reported')return {...candidate,balanceVerified:true,reason:'No se identifica una partida separada de ingresos diferidos corrientes en el balance del 10-K.'};
+ if(found.every(x=>Number.isFinite(x.value)&&x.value===found[0].value)&&(!candidate.candidates?.length||candidate.candidates.every(x=>x.value/1e6===found[0].value))){
+  const x=found[0];return {state:'imported',value:x.value,original:x.value,tag:x.name,unit:'USD',scale:'millones',start:null,end:report.end,source:report.url,accession:report.accession,statement:'balance-sheet',balanceVerified:true,reconciliation:'Partida explícita de ingresos diferidos corrientes en el balance: '+x.label};
+ }
+ return {...candidate,state:'review',value:null,reason:'Ingresos diferidos corrientes: revisar presentación o importes del balance.'};
+}
+module.exports={verifyStatements,verifyCommercialWC,verifyReportedSplit,verifyDeferredRevenue};
 return module.exports;})();
 __modules["./sec-service.cjs"]=(function(){const module={exports:{}};const require=id=>{if(!Object.hasOwn(__modules,id))throw Error('Unexpected dependency '+id);return __modules[id];};
 'use strict';
@@ -1514,7 +1562,7 @@ const {canonicalCik}=require('./sec-client.cjs');
 const {reports,extract,chooseReport}=require('./sec-facts.cjs');
 const {needsOperating,debtExtension,reviewAmendment,buildAnnual,marketableGap,extensionBalance}=require('./scanner-annual.cjs');
 const {extractSegments,reviewedSegments}=require('./scanner-segments.cjs');
-const {verifyStatements,verifyCommercialWC}=require('./scanner-fcf-source.cjs');
+const {verifyStatements,verifyCommercialWC,verifyDeferredRevenue}=require('./scanner-fcf-source.cjs');
 class InputError extends Error{}
 const normalize=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
 function searchCatalog(raw,query){
@@ -1575,6 +1623,7 @@ function createService(client){
         const commercial=verifyCommercialWC(html,row.report,facts);
         for(const other of profile.years){const verified=commercial.find(x=>x.end===other.end);if(verified&&!other.wcCommercial&&other.report&&!other.report.amendments?.length)other.wcCommercial=verified;}
        }
+       if(!['1326801','789019','1652044'].includes(String(cik).replace(/^0+/,'')))row.fields.deferredRevenue=verifyDeferredRevenue(html,row.report,facts);
        const verified=verifyStatements(html,row.report,facts);
        for(const [key,value] of Object.entries(verified))if(value.start===row.fields?.ebit?.start)row.fields[key]=value;
       }catch(error){if(row===latest)interrupted(error);else profile.fcfHistoryInterruption=String(error?.message||'upstream_unavailable');break;}
