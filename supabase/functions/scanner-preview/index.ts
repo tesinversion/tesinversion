@@ -620,6 +620,32 @@ function selectField(facts,report,spec){
  if(spec.nonnegative&&c.value<0)return issue('Importe negativo: revisar signo y significado.',candidates);
  return {state:'imported',value:c.value/1e6,original:c.value/1e6,unit:'USD',scale:'millones',source:c.source,tag:c.tag,start:c.start,end:c.end,accession:c.accession};
 }
+// Current consolidated deferred revenue only. Equivalent aliases are not additive.
+function selectDeferredRevenue(facts,report){
+ const tags=['DeferredRevenueCurrent','ContractWithCustomerLiabilityCurrent','UnearnedRevenueCurrent'];
+ if(report.amendments?.length)return issue('Revisar ingresos diferidos en el 10-K/A.');
+ const relevant=f=>f&&f.accn===report.accession&&f.end===report.end;
+ const same=selectField(facts,report,{tags,kind:'instant',nonnegative:true});
+ // Company Facts may omit issuer extensions; non-standard or mixed lines are clues, not numbers.
+ const hints=[];
+ for(const [taxonomy,entries] of Object.entries(facts?.facts||{})){
+  for(const [tag,entry] of Object.entries(entries||{})){
+   const label=String(entry?.label||'');
+   const words=normalizeLabel(tag.replace(/([a-z])([A-Z])/g,'$1 $2')+' '+label);
+   const standard=taxonomy==='us-gaap'&&tags.includes(tag);
+   const looks=/deferred revenue|unearned revenue|contract (with customer )?liabilit|ingresos diferidos|ingresos devengados por anticipado|revenues received in advance|customer advances|deferred income/.test(words);
+   if(!standard&&(!looks||/non current|noncurrent|long term/.test(words)))continue;
+   if(!standard&&!/current|short term|corriente|corto plazo/.test(words)&&!/deferred revenue|unearned revenue|contract (with customer )?liabilit/.test(words))continue;
+   for(const [unit,rows] of Object.entries(entry.units||{})){
+    if(!Array.isArray(rows)||!rows.some(relevant))continue;
+    if(!standard||unit!=='USD'||rows.some(f=>relevant(f)&&(!Number.isFinite(f.val)||f.segment!=null||f.dimensions!=null||f.scenario!=null||f.start)))hints.push({taxonomy,tag,label,unit});
+   }
+  }
+ }
+ if(same.state==='imported')return {...same,statement:'balance-sheet',hints};
+ if(same.candidates?.length||hints.length)return {...issue('Ingresos diferidos identificados, pero pendientes de conciliación con el balance.',same.candidates||[]),hints};
+ return {state:'not_reported',value:null,reason:'Sin partida corriente identificada en Company Facts; confirmar en el balance antes de omitir.',source:report.url,end:report.end,accession:report.accession};
+}
 function extract(calculator,submissions,facts,accession){
  if(!Object.hasOwn(MAP,calculator))throw Error('Calculadora no disponible en piloto.');
  const report=chooseReport(submissions,accession);
@@ -640,7 +666,7 @@ function restoreField(field){
  if(!Number.isFinite(field.original))throw Error('No hay cifra original confirmada.');
  return {...field,value:field.original,state:'imported',reason:null};
 }
-module.exports={CONCEPTS,MAP,reports,chooseReport,selectField,extract,editField,restoreField};
+module.exports={CONCEPTS,MAP,reports,chooseReport,selectField,selectDeferredRevenue,extract,editField,restoreField};
 return module.exports;})();
 __modules["./sec-client.cjs"]=(function(){const module={exports:{}};const require=id=>{if(!Object.hasOwn(__modules,id))throw Error('Unexpected dependency '+id);return __modules[id];};
 'use strict';
@@ -684,7 +710,7 @@ return module.exports;})();
 __modules["./scanner-annual.cjs"]=(function(){const module={exports:{}};const require=id=>{if(!Object.hasOwn(__modules,id))throw Error('Unexpected dependency '+id);return __modules[id];};
 'use strict';
 // Pure annual normalization, shared across issuers; no I/O or FCF formula.
-const {reports,chooseReport,selectField,CONCEPTS}=require('./sec-facts.cjs');
+const {reports,chooseReport,selectField,selectDeferredRevenue,CONCEPTS}=require('./sec-facts.cjs');
 const FIELDS=Object.freeze({...Object.fromEntries(['revenue','ebit','netIncome','grossProfit','cost','cashFlow','da','cash','equity','marketable','capexPPE','capexIntangibles','dividends','repurchases','pretax','tax','debtCP','debtLP','inventory','receivables','payables'].map(k=>[k,CONCEPTS[k]])),capexTotal:{tags:['PaymentsToAcquireProductiveAssets'],kind:'duration',nonnegative:true},dividendsTotal:{tags:['PaymentsOfDividends'],kind:'duration',nonnegative:true},receivablesBroad:{tags:['ReceivablesNetCurrent','AccountsAndOtherReceivablesNetCurrent'],kind:'instant',nonnegative:true}});
 const review=reason=>({state:'review',value:null,reason});
 const valid=f=>f?.state==='imported'&&Number.isFinite(f.value);
@@ -1169,6 +1195,7 @@ function buildAnnual(sub,facts,evidence,instance){
   for(const choice of choices){
    const candidate={...choice,reportEnd:choice.end,end,comparative:choice.end!==end};
    const selected=Object.fromEntries(Object.entries(FIELDS).map(([k,s])=>[k,selectField(facts,candidate,s)]));
+   selected.deferredRevenue=selectDeferredRevenue(facts,candidate);
    resolveTotals(facts,candidate,selected);
    reconcileAnnualResult(facts,candidate,selected,instance?.accession===candidate.accession?instance.xml:null);
    if(!report||['revenue','ebit','netIncome'].every(k=>valid(selected[k]))){report=candidate;fields=selected;}

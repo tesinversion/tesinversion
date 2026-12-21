@@ -3,7 +3,26 @@
 'use strict';
 const allocate=typeof module!=='undefined'&&module.exports?require('./capex-rule.js'):root.allocateCapex;
 const finite=Number.isFinite;
-const wc=x=>x&&[x.inventory,x.receivables,x.payables].every(v=>finite(v)&&v>=0)?x.inventory+x.receivables-x.payables:null;
+const wc=x=>{
+ if(!x||![x.inventory,x.receivables,x.payables].every(v=>finite(v)&&v>=0))return null;
+ const d=x.deferredRevenue,state=x.deferredRevenueState;
+ if(state!==undefined&&!['imported','not_reported'].includes(state))return null;
+ if(state==='imported'&&!finite(d)||state==='not_reported'&&d!=null)return null;
+ if(d!=null&&(!finite(d)||d<0))return null;
+ const value=x.inventory+x.receivables-x.payables-(d??0);
+ return finite(value)?value:null;
+};
+// Metodología propia: intereses con signo de ingreso (+) o gasto (-).
+function netIncome({ebit,da,interest,tax}={}){
+ if(![ebit,da,interest,tax].every(finite)||da<0)return null;
+ const value=ebit+interest-tax; // (EBIT + D&A) - D&A
+ return finite(value)?value:null;
+}
+function conversion(fcf,net){
+ if(!finite(fcf)||!finite(net)||net<=0)return null;
+ const value=fcf/net*100;
+ return finite(value)?value:null;
+}
 function calculate({ebit,da,total,maintenance,growth,reportedSplit,interest,tax,withWC,current,previous,scale=1}){
  const capex=allocate({total,da,maintenance,growth,reportedSplit,scale}),missing=[];
  for(const [key,val] of [['EBIT',ebit],['D&A del flujo operativo',da],['Intereses netos del P&L',interest],['Impuesto del P&L',tax]])if(!finite(val)||(key.startsWith('D&A')&&val<0))missing.push(key);
@@ -26,6 +45,6 @@ function wcPolicy(company){
  if(n>=7370&&n<=7379)return false;
  return null;
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={calculate,wcPolicy};
-else root.AIFCF=Object.freeze({calculate,wcPolicy});
+if(typeof module!=='undefined'&&module.exports)module.exports={calculate,wcPolicy,wc,netIncome,conversion};
+else root.AIFCF=Object.freeze({calculate,wcPolicy,wc,netIncome,conversion});
 })(globalThis);
