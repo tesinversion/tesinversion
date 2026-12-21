@@ -100,6 +100,42 @@ def compare(rows, tags, benchmark):
     return {"status":state,"reference_musd":expected,"reference_tag":benchmark.get("tag") if benchmark else None,
             "candidates":allowed}
 
+# Candidate discovery is deliberately read-only. Labels/standard concepts help
+# locate alternate reporting names but never authorize importing a value.
+DIAGNOSTICS = {
+    "ebit": r"operating (income|profit|loss)|income from operations|profit from operations",
+    "da": r"depreciation|amortization",
+    "capexPPE": r"property.{0,30}(plant|equipment)|capital expenditure",
+    "interestNet": r"interest",
+    "receivables": r"receivables?",
+    "payables": r"payables?",
+    "deferredRevenue": r"deferred revenue|unearned revenue|contract liabilit",
+}
+def diagnostic_rows(rows, key):
+    pattern = DIAGNOSTICS.get(key)
+    if not pattern:
+        return []
+    result = []
+    for row in rows:
+        if row["dimension"] or not is_usd(row["unit"]):
+            continue
+        haystack = " ".join(str(row.get(k) or "") for k in ("label", "standard_concept", "concept"))
+        # Split camel case and underscore labels to support original XBRL aliases.
+        haystack = re.sub(r"([a-z])([A-Z])", r"\1 \2", haystack).replace("_", " ")
+        if re.search(pattern, haystack, re.I):
+            result.append(row)
+    return result
+
+def review_decision(comparison):
+    # A value match is corroboration, not semantic proof or an import permit.
+    # Retain any verified baseline; no new or unverified amount is emitted.
+    state = comparison["status"]
+    if state == "matched":
+        return "corroborated_only"
+    if comparison["reference_musd"] is not None:
+        return "retain_verified_reference"
+    return "manual_source_review"
+
 def selftest():
     import pandas as pd
     f=pd.DataFrame([{"concept":"us-gaap_OperatingIncomeLoss","label":"Operating income","unit":"USD","dimension":None,"2025-12-31 (FY)":123000000},
@@ -111,6 +147,11 @@ def selftest():
     assert compare(rows,["InterestExpense"],{"state":"imported","value":0})["status"]=="not_found"
     assert compare(rows,["OperatingIncomeLoss"],None)["status"]=="unbenchmarked"
     assert extract_rows(f,"2024-12-31")[0]==[]
+    assert review_decision({"status":"different","reference_musd":0})=="retain_verified_reference"
+    assert review_decision({"status":"unbenchmarked","reference_musd":None})=="manual_source_review"
+    assert review_decision({"status":"matched","reference_musd":123})=="corroborated_only"
+    assert len(diagnostic_rows(rows,"ebit"))==1
+    assert not diagnostic_rows(rows,"interestNet")
     print("PILOT_UNIT_OK")
 
 def run(tickers, max_filings, output):
@@ -156,13 +197,22 @@ def run(tickers, max_filings, output):
                             # Amazon benchmark already removes noncommercial balances.
                             if ticker=="AMZN" and key in ("inventory","receivables","payables"):
                                 baseline=references.get(end,{}).get("wcCommercial",{}).get("fields",{}).get(key)
-                            item["comparisons"][key]=compare(rows,tags,baseline)
+                            result=compare(rows,tags,baseline)
+                            result["decision"]=review_decision(result)
+                            if key in DIAGNOSTICS:
+                                result["diagnostic_rows"]=diagnostic_rows(rows,key)
+                            item["comparisons"][key]=result
                     counts=Counter(v["status"] for v in item["comparisons"].values())
                     print("PILOT_PERIOD",ticker,end,"rows",sum(len(s["rows"]) for s in item["statements"].values()),dict(counts),flush=True)
                     for key in ("ebit","tax","da","capexPPE","interestNet","receivables","payables","deferredRevenue"):
                         c=item["comparisons"].get(key,{})
                         print("PILOT_FIELD",ticker,end,key,c.get("status"),c.get("reference_musd"),
                               [(a["raw_value"],a["concept"]) for a in c.get("candidates",[])],flush=True)
+                    for key in DIAGNOSTICS:
+                        c=item["comparisons"][key]
+                        if c["status"]!="matched" or key=="da":
+                            candidates=[{k:r.get(k) for k in ("concept","label","standard_concept","raw_value","parent_abstract_concept","parent_concept","preferred_sign")} for r in c.get("diagnostic_rows",[])]
+                            print("PILOT_REVIEW",ticker,end,key,c["decision"],json.dumps(candidates,ensure_ascii=False),flush=True)
                     time.sleep(0.5)
                 except Exception as e:
                     one["errors"].append(str(e)[:300]); print("PILOT_ERROR",ticker,str(e)[:300],flush=True)
