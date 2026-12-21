@@ -1212,6 +1212,29 @@ function buildAnnual(sub,facts,evidence,instance){
   reconcileSpending(fields);
   out.years.push({end,report,fields});
  }
+ // Five annual flows need a sixth balance, not a sixth income statement.
+ // Prefer the earliest visible filing's prior-year comparative if available.
+ const oldest=out.years[4],annualStart=oldest?.fields?.ebit?.start;
+ if(oldest?.report&&!oldest.report.amendments?.length&&dateAnnual(annualStart,oldest.end)&&!['1326801','789019','1652044'].includes(cik(sub.cik))){
+  const end=new Date(Date.parse(annualStart)-86400000).toISOString().slice(0,10);
+  const days=(Date.parse(oldest.end)-Date.parse(end))/86400000;
+  if(days>=350&&days<=380&&!reports(sub).some(r=>r.end===end&&r.form==='10-K/A')){
+   const choices=[oldest.report,...originals.filter(r=>r.end===end||r.end===oldest.end)].filter((r,i,all)=>all.findIndex(x=>x.accession===r.accession)===i);
+   let best=-1;
+   for(const choice of choices){
+    const close=choice.reportEnd||choice.end;
+    if(choice.amendments?.length||close<end||(Date.parse(close)-Date.parse(end))/86400000>380)continue;
+    const report={...choice,end,reportEnd:close,comparative:close!==end};
+    const selected=Object.fromEntries(Object.entries(FIELDS).map(([k,s])=>[k,selectField(facts,report,s)]));
+    selected.deferredRevenue=selectDeferredRevenue(facts,report);
+    resolveTotals(facts,report,selected);
+    const fields=Object.fromEntries(['inventory','receivables','payables','deferredRevenue'].map(k=>[k,selected[k]]));
+    for(const f of Object.values(fields))if(f?.candidates)f.candidates=f.candidates.slice(0,5);
+    const score=Object.values(fields).filter(valid).length;
+    if(score>best){out.wcOpening={end,report,fields};best=score;}
+   }
+  }
+ }
  const latest=out.years[0]?.fields||{};
  // Avoid mixing a reconciled operating-sales base with historical totals
  // which may include affiliate income or other nonoperating gains.
@@ -1621,12 +1644,23 @@ function createService(client){
        if(html===undefined){
         html=await client.statement(row.report);documents.set(row.report.accession,html);
         const commercial=verifyCommercialWC(html,row.report,facts);
-        for(const other of profile.years){const verified=commercial.find(x=>x.end===other.end);if(verified&&!other.wcCommercial&&other.report&&!other.report.amendments?.length)other.wcCommercial=verified;}
+        for(const other of [...profile.years,...(profile.wcOpening?[profile.wcOpening]:[])]){const verified=commercial.find(x=>x.end===other.end);if(verified&&!other.wcCommercial&&other.report&&!other.report.amendments?.length)other.wcCommercial=verified;}
        }
        if(!['1326801','789019','1652044'].includes(String(cik).replace(/^0+/,'')))row.fields.deferredRevenue=verifyDeferredRevenue(html,row.report,facts);
        const verified=verifyStatements(html,row.report,facts);
        for(const [key,value] of Object.entries(verified))if(value.start===row.fields?.ebit?.start)row.fields[key]=value;
       }catch(error){if(row===latest)interrupted(error);else profile.fcfHistoryInterruption=String(error?.message||'upstream_unavailable');break;}
+     }
+     const opening=profile.wcOpening;
+     if(opening?.report&&(amzn||opening.fields?.inventory?.state==='imported')&&!opening.report.amendments?.length&&!profile.interruption&&!profile.fcfHistoryInterruption){
+      try{
+       if(opening.fields.deferredRevenue?.state!=='imported'||amzn&&!opening.wcCommercial){
+        let html=documents.get(opening.report.accession);
+        if(html===undefined)html=await client.statement(opening.report);
+        if(amzn&&!opening.wcCommercial)opening.wcCommercial=verifyCommercialWC(html,opening.report,facts).find(x=>x.end===opening.end);
+        opening.fields.deferredRevenue=verifyDeferredRevenue(html,opening.report,facts);
+       }
+      }catch(error){profile.fcfHistoryInterruption=String(error?.message||'upstream_unavailable');}
      }
     }
     return profile;

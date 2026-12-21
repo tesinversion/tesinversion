@@ -7,6 +7,27 @@ const fact=(n,extra={})=>({start,end,filed,accn:ACC,form:'10-K',val:n*1e6,...ext
 const rows=(...a)=>({units:{USD:a}});
 const facts={cik:CIK,facts:{'us-gaap':{Revenues:rows(fact(100)),SalesRevenueNet:rows(fact(95)),OperatingIncomeLoss:rows(null,fact(20)),NetIncomeLoss:rows(fact(10)),CostOfRevenue:rows(fact(60)),InventoryNet:rows(fact(10,{start:undefined})),AccountsReceivableNetCurrent:rows(fact(15,{start:undefined})),AccountsPayableCurrent:rows(fact(30,{start:undefined})),SellingGeneralAndAdministrativeExpense:rows(fact(20)),LongTermDebtCurrent:rows(fact(7,{start:undefined})),OperatingLeaseLiabilityCurrent:rows(fact(8,{start:undefined}))},custom:{resultado:{label:'Resultado de explotación',units:{USD:[fact(999)]}}}}};
 const expected=buildAnnual(sub,facts);assert.equal(expected.eligibility,'eligible');assert.equal(expected.years[0].fields.revenue.value,100);assert.equal(expected.years[0].fields.ebit.value,20);assert.equal(expected.years[0].fields.inventory.value,10);assert.equal(expected.years[0].fields.receivables.value,15);assert.equal(expected.years[0].fields.payables.value,30);assert.equal(expected.years[0].fields.debtCP.value,null);assert.ok(expected.years[0].fields.debtCP.hints.some(x=>x.tag==='LongTermDebtCurrent'));assert.ok(!expected.years[0].fields.debtCP.hints.some(x=>x.tag==='OperatingLeaseLiabilityCurrent'));
+// Five visible annual reports plus the exact prior-year comparative balance.
+{
+ const history=structuredClone(sub),data=structuredClone(facts);
+ const years=[2025,2024,2023,2022,2021];
+ const recent=history.filings.recent;
+ for(const key of Object.keys(recent))recent[key]=[];
+ const gaap=data.facts['us-gaap'];
+ for(const key of Object.keys(gaap))gaap[key]=rows();
+ for(const y of years){
+  const acc='0000000123-'+String(y+1).slice(2)+'-000001',close=y+'-12-31',file=(y+1)+'-02-01';
+  for(const [key,val] of Object.entries({form:'10-K',accessionNumber:acc,reportDate:close,filingDate:file,primaryDocument:'test.htm'}))recent[key].push(val);
+  for(const [key,n] of Object.entries({Revenues:100,OperatingIncomeLoss:20,NetIncomeLoss:10}))gaap[key].units.USD.push(fact(n,{accn:acc,start:y+'-01-01',end:close,filed:file}));
+  for(const [key,n] of Object.entries({InventoryNet:10,AccountsReceivableNetCurrent:15,AccountsPayableCurrent:30}))for(const z of [y,y-1])gaap[key].units.USD.push(fact(n,{accn:acc,start:undefined,end:z+'-12-31',filed:file}));
+ }
+ gaap.ContractWithCustomerLiabilityCurrent=rows(fact(2,{accn:'0000000123-22-000001',start:undefined,end:'2020-12-31',filed:'2022-02-01'}));
+ const p=buildAnnual(history,data);
+ assert.equal(p.years.length,5);assert.equal(p.years[4].end,'2021-12-31');
+ assert.equal(p.wcOpening.end,'2020-12-31');assert.equal(p.wcOpening.report.reportEnd,'2021-12-31');
+ assert.equal(p.wcOpening.fields.inventory.value,10);assert.equal(p.wcOpening.fields.receivables.value,15);assert.equal(p.wcOpening.fields.payables.value,30);assert.equal(p.wcOpening.fields.deferredRevenue.value,2);
+ assert.equal(p.metrics.cagr.value,0);
+}
 let bad=structuredClone(sub);bad.filings.recent.primaryDocument=['../bad.htm'];assert.notEqual(buildAnnual(bad,facts).eligibility,'eligible');
 const ORIGIN='https://deploy-preview-7--fabulous-tulumba-30323b.netlify.app',API='https://mock.invalid',uid='12345678-1234-1234-1234-123456789abc';let handler,calls=[],authMode='ok',reserveMode='ok';
 const mockDeno={env:{get:k=>({SUPABASE_URL:API,SUPABASE_ANON_KEY:'fake-public',SUPABASE_SERVICE_ROLE_KEY:'fake-server'})[k]},serve:fn=>{handler=fn}};
