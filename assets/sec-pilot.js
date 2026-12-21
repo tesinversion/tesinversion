@@ -5,18 +5,19 @@
  const $=id=>document.getElementById(id),tab=$('secTab'),panel=$('secBox');
  if(!tab||!panel)return;
  const mode=panel.dataset.calculator;
- const fieldMap={roic:['ebit','tax','equity','short','long','invest'],ebitda:['revenue','ebit','da'],'posicion-financiera':['short','long','cash','securities'],'beneficio-neto':['revenue','ebit','interestNet','tax','da','reported'],cagr:['initial','final'],'working-capital':['inventory','receivables','payables','sales']};
+ const fieldMap={roic:['ebit','tax','equity','short','long','invest'],ebitda:['revenue','ebit','da'],'posicion-financiera':['short','long','cash','securities'],'beneficio-neto':['revenue','ebit','interestNet','tax','da','reported'],cagr:['initial','final'],'working-capital':['inventory','receivables','payables','sales','deferredRevenue']};
  const fields=fieldMap[mode];if(!fields)return;
- const labels={ebit:'EBIT',tax:'Tasa impositiva efectiva',equity:'Patrimonio',short:'Deuda corriente',long:'Deuda no corriente',leaseShort:'Arrendamientos operativos corrientes',leaseLong:'Arrendamientos operativos no corrientes',invest:'Valores negociables CP',cash:'Efectivo',revenue:'Ingresos',da:'Depreciación y amortización',securities:'Inversiones líquidas CP',interestNet:'Intereses netos del P&L',reported:'Beneficio neto consolidado reportado',initial:'Ingresos iniciales',final:'Ingresos finales',inventory:'Inventarios',receivables:'Cuentas por cobrar comerciales',payables:'Cuentas por pagar comerciales',sales:'Ventas anuales'};
+ const labels={ebit:'EBIT',tax:'Tasa impositiva efectiva',equity:'Patrimonio',short:'Deuda corriente',long:'Deuda no corriente',leaseShort:'Arrendamientos operativos corrientes',leaseLong:'Arrendamientos operativos no corrientes',invest:'Valores negociables CP',cash:'Efectivo',revenue:'Ingresos',da:'Depreciación y amortización',securities:'Inversiones líquidas CP',interestNet:'Intereses netos del P&L',reported:'Beneficio neto consolidado reportado',initial:'Ingresos iniciales',final:'Ingresos finales',inventory:'Inventarios',receivables:'Cuentas por cobrar comerciales',payables:'Cuentas por pagar comerciales',sales:'Ventas anuales',deferredRevenue:'Ingresos diferidos corrientes'};
  if(mode==='beneficio-neto')labels.tax='Impuesto sobre beneficios';
  const number=new Intl.NumberFormat('es-ES',{maximumFractionDigits:6});
  let active=null,previous=null,edited=new Set(),wcCache=null,wcPending=false;
- const wcStorageKey='ai-wc-history-session-v2';
+ const wcStorageKey='ai-wc-history-session-v3';
  function clearWCCache(){wcCache=null;if(mode==='working-capital')try{sessionStorage.removeItem(wcStorageKey);}catch{}}
  const secLink=url=>typeof url==='string'&&/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/\d+\/\d{18}\/[A-Za-z0-9_.-]+\.htm[l]?$/.test(url);
  function cancelPendingCSV(){if(typeof csvRevision==='number')csvRevision++;}
  function sourceTag(){const tag=document.querySelector('.intro .tag');if(tag&&active)tag.textContent='Datos SEC dinámicos'+(edited.size?' + manuales':'')+' · editables';}
  const contextKeys=['company','period','year','currency','scale','metric','startYear','endYear'].filter(k=>$(k));
+ const omitted=(k,f,r)=>k==='deferredRevenue'&&f?.state==='not_reported'&&f.value===null&&f.balanceVerified===true&&f.accession===r?.accession&&f.end===r?.end&&f.source===r?.url&&!r?.amendments?.length;
  const countFields=entry=>fields.filter(k=>entry.fields[k].state==='imported'&&Number.isFinite(entry.fields[k].value)).length;
  function create(tag,str,cls){const el=document.createElement(tag);if(str!==undefined)el.textContent=str;if(cls)el.className=cls;return el;}
  function notify(text){$('secStatus').textContent=text;}
@@ -29,14 +30,14 @@
   for(const k of fields){
    const field=active.fields[k],input=$(k),current=input.value.trim(),row=create('li',undefined,'ai-sec-field');
    row.append(create('strong',labels[k]));
-   const matches=field.state==='imported'&&!edited.has(k)&&Number(current)===field.original&&current!=='';const state=current===''?'Pendiente de completar':matches?(field.origin==='filing_review'?'Verificado en 10-K':'Importado de SEC'):'Editado manualmente';markerFor(k,current===''?'review':matches?'imported':'manual',state);
+   const absence=omitted(k,field,active.report)&&!edited.has(k)&&current==='0';const matches=field.state==='imported'&&!edited.has(k)&&Number(current)===field.original&&current!=='';const state=absence?'No reportado · omitido':current===''?'Pendiente de completar':matches?(field.origin==='filing_review'?'Verificado en 10-K':'Importado de SEC'):'Editado manualmente';markerFor(k,absence?'imported':current===''?'review':matches?'imported':'manual',state);
    row.append(create('span',state,'ai-sec-state'));
    if(field.state==='imported'){
     const report=k==='initial'?active.startReport:active.report;const source=create('small','Original: '+number.format(field.original)+' · '+field.tag+' · Cierre: '+field.end+' · Presentado: '+report.filed+' · '+field.unit+' '+field.scale);row.append(source);
     if(secLink(field.source)){const a=create('a','Informe original 10-K');a.href=field.source;a.target='_blank';a.rel='noopener noreferrer';row.append(a);}
     const restore=create('button','Restaurar original','secondary ai-sec-restore');restore.type='button';restore.dataset.field=k;restore.disabled=matches;
     restore.addEventListener('click',()=>{invalidate(2);cancelPendingCSV();input.value=String(field.original);edited.delete(k);calc();renderFields();});row.append(restore);
-   if(field.reason)row.append(create('small',field.reason));if(field.reconciliation)row.append(create('small',field.reconciliation));}else if(field.reason){row.append(create('small',field.reason));if(field.hints?.length)row.append(create('small','Posibles partidas para revisar: '+field.hints.map(h=>h.label).join(' · ')+'. No se importan automáticamente.'));if(field.suggestion){const b=create('button','Usar aproximación: '+number.format(field.suggestion.value),'secondary');b.type='button';b.addEventListener('click',()=>{invalidate(2);cancelPendingCSV();input.value=String(field.suggestion.value);edited.add(k);calc();renderFields();});row.append(create('small',field.suggestion.description),b);}}
+   if(field.reason)row.append(create('small',field.reason));if(field.reconciliation)row.append(create('small',field.reconciliation));}else if(absence){row.append(create('small',field.reason||'Sin partida separada verificada. Se omite del cálculo.'));if(secLink(field.source)){const a=create('a','Informe original 10-K');a.href=field.source;a.target='_blank';a.rel='noopener noreferrer';row.append(a);}}else if(field.reason){row.append(create('small',field.reason));if(field.hints?.length)row.append(create('small','Posibles partidas para revisar: '+field.hints.map(h=>h.label).join(' · ')+'. No se importan automáticamente.'));if(field.suggestion){const b=create('button','Usar aproximación: '+number.format(field.suggestion.value),'secondary');b.type='button';b.addEventListener('click',()=>{invalidate(2);cancelPendingCSV();input.value=String(field.suggestion.value);edited.add(k);calc();renderFields();});row.append(create('small',field.suggestion.description),b);}}
    $('secFields').append(row);
   }
   refreshSummary();sourceTag();
@@ -52,7 +53,7 @@
   $('secUndo').hidden=false;
   // Explicit apply replaces all numerical fields, never leaves mixed sample values.
   $('company').value=entry.company;if($('period'))$('period').value='FY';if($('year'))$('year').value=entry.report.end.slice(0,4);if(mode==='cagr'){$('metric').value='Ingresos';$('startYear').value=entry.startReport.end.slice(0,4);$('endYear').value=entry.report.end.slice(0,4);}$('currency').value='USD';$('scale').value=mode==='roic'?'m':'millones';
-  for(const k of fields)$(k).value=entry.fields[k].state==='imported'?String(entry.fields[k].value):'';
+  for(const k of fields)$(k).value=entry.fields[k].state==='imported'?String(entry.fields[k].value):omitted(k,entry.fields[k],entry.report)?'0':'';
   active=entry;edited.clear();if(mode==='working-capital'&&entryUser)storeWCHistory(entry,entryUser,String(entry.report.cik),entry.company);$('secSources').open=false;calc();renderFields();
   notify('');$('secJump').hidden=false; $('secJump').focus();return true;
  }
@@ -129,9 +130,9 @@
   const cik=selectedCompany?.cik,report=reportList.find(r=>r.accession===reports.value),first=startSelect&&reportList.find(r=>r.accession===startSelect.value);if(!quota||quota.remaining<=0||!cik||!report||(startSelect&&(!first||first.end>=report.end)))return;invalidate(2);quotaSeq++;run(async current=>{const {data,id}=await call({action:'import',cik,accession:report.accession,calculator:mode,...(first?{startAccession:first.accession}:{})});if(!current())return;
    if(data.calculator!==mode||data.report?.accession!==report.accession||data.report?.end!==report.end||data.report?.filed!==report.filed||String(data.report?.cik).replace(/^0+/,'')!==cik.replace(/^0+/,'')||data.report?.url!==report.url||data.unit!=='USD'||data.scale!=='millones'||!data.fields||typeof data.company!=='string')throw Error('Identidad, período o unidad no confirmados.');
    if(first&&(data.metric!=='Ingresos'||data.startReport?.accession!==first.accession||data.startReport?.end!==first.end||data.startReport?.filed!==first.filed||data.startReport?.url!==first.url||String(data.startReport?.cik).replace(/^0+/,'')!==cik.replace(/^0+/,'')))throw Error('Ejercicio inicial no confirmado.');
-   const verified={};for(const k of fields){const f=data.fields[k],r=k==='initial'?first:report,returned=k==='initial'?data.startReport:data.report;verified[k]=f?.state==='imported'&&Number.isFinite(f.value)&&f.value===f.original&&f.unit==='USD'&&f.scale==='millones'&&f.accession===r.accession&&f.end===r.end&&f.source===r.url&&!r.amendments?.length&&!returned.amendments?.length?f:{state:'review',value:null,reason:f?.state==='review'?String(f.reason||'Revisar informe'):'Procedencia no confirmada.',hints:f?.state==='review'&&Array.isArray(f.hints)?f.hints.slice(0,5).filter(h=>typeof h?.label==='string').map(h=>({label:h.label.slice(0,160)})):[]};}
+   const verified={};for(const k of fields){const f=data.fields[k],r=k==='initial'?first:report,returned=k==='initial'?data.startReport:data.report;verified[k]=omitted(k,f,r)&&!returned.amendments?.length?f:f?.state==='imported'&&Number.isFinite(f.value)&&f.value===f.original&&f.unit==='USD'&&f.scale==='millones'&&f.accession===r.accession&&f.end===r.end&&f.source===r.url&&!r.amendments?.length&&!returned.amendments?.length?f:{state:'review',value:null,reason:f?.state==='review'?String(f.reason||'Revisar informe'):'Procedencia no confirmada.',hints:f?.state==='review'&&Array.isArray(f.hints)?f.hints.slice(0,5).filter(h=>typeof h?.label==='string').map(h=>({label:h.label.slice(0,160)})):[]};}
    entry={...data,fields:verified,live:true};entryUser=id;if(mode==='working-capital'&&countFields(entry))storeWCHistory(entry,id,cik,selectedCompany?.name||entry.company);result.hidden=false;result.append(create('strong',data.company+' · '+(first?first.end+' – ':'')+report.end+' · USD millones'));
-   const list=create('ul');for(const k of fields)list.append(create('li',labels[k]+': '+(verified[k].state==='imported'?number.format(verified[k].value):'Pendiente · '+verified[k].reason)));result.append(list);if(!countFields(entry))throw Error('No se encontraron cifras compatibles. Tus datos se conservan.');
+   const list=create('ul');for(const k of fields)list.append(create('li',labels[k]+': '+(verified[k].state==='imported'?number.format(verified[k].value):omitted(k,verified[k],report)?'No reportado · omitido':'Pendiente · '+verified[k].reason)));result.append(list);if(!countFields(entry))throw Error('No se encontraron cifras compatibles. Tus datos se conservan.');
   });
  });
  document.addEventListener('input',e=>{if([...contextKeys,...fields].includes(e.target.id))invalidate(2);});
@@ -150,10 +151,10 @@
   for(const row of history){
    const r=row?.report;if(row?.calculator!==mode||row.company!==data.company||row.unit!=='USD'||row.scale!=='millones'||!verifiedWCReport(r,cik)||!row.fields)continue;
    const year=Number(r.end.slice(0,4));if(rows.has(year))continue;
-   const vals=Object.fromEntries(fields.map(k=>[k,wcField(row.fields[k],r)]));
+   const vals=Object.fromEntries(fields.map(k=>[k,omitted(k,row.fields[k],r)?0:wcField(row.fields[k],r)]));
    if(!Object.values(vals).some(v=>v!==null))continue;
    const cost=validDate(row.cost?.start)&&row.cost.start===row.fields.sales?.start&&vals.sales!==null?wcField(row.cost,r):null;
-   rows.set(year,{year,...vals,cost,source:r.url,origin:'SEC EDGAR · 10-K '+year,issuer:normCik(cik)});
+   rows.set(year,{year,...vals,cost,source:r.url,origin:'SEC EDGAR · 10-K '+year+(omitted('deferredRevenue',row.fields.deferredRevenue,r)?' · ingresos diferidos no reportados (omitidos)':''),issuer:normCik(cik)});
   }
   if(rows.size){wcCache={owner:id,cik:normCik(cik),aliases:new Set([normal(data.company),normal(alias),...(selectedCompany&&normCik(selectedCompany.cik)===normCik(cik)?[normal(selectedCompany.name),normal(selectedCompany.ticker)]:[]),...(normCik(cik)==='320193'?['apple','aapl']:[])]),rows};if(save)try{sessionStorage.setItem(wcStorageKey,JSON.stringify({owner:id,cik:normCik(cik),alias,storedAt:Date.now(),data:{calculator:mode,company:data.company,unit:data.unit,scale:data.scale,history}}));}catch{}}
  }

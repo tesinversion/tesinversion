@@ -24,7 +24,7 @@ function makeQuotaRpc(env,fetcher){
  };
 }
 const quotaView=q=>({limit:3,remaining:q.remaining,status:q.status,reset_at:q.reset_at});
-const fieldKeys={roic:['ebit','tax','equity','short','long','invest'],ebitda:['revenue','ebit','da'],'posicion-financiera':['short','long','cash','securities'],'beneficio-neto':['revenue','ebit','interestNet','tax','da','reported'],cagr:['initial','final'],'working-capital':['inventory','receivables','payables','sales']};
+const fieldKeys={roic:['ebit','tax','equity','short','long','invest'],ebitda:['revenue','ebit','da'],'posicion-financiera':['short','long','cash','securities'],'beneficio-neto':['revenue','ebit','interestNet','tax','da','reported'],cagr:['initial','final'],'working-capital':['inventory','receivables','payables','sales','deferredRevenue']};
 const normalizeCik=x=>String(x||'').replace(/^0+/,'');
 // Validate every imported field before charging the account's daily import.
 // Review fields are never promoted to zero or to an imported value.
@@ -45,6 +45,7 @@ function compatible(data,p){
  for(const k of keys){
   const f=data.fields[k],report=k==='initial'?data.startReport:r;
   if(!f||typeof f!=='object')return false;
+  if(k==='deferredRevenue'&&f.state==='not_reported'){if(f.value!==null||f.balanceVerified!==true||f.accession!==report.accession||f.end!==report.end||f.source!==report.url||report.amendments.length)return false;continue;}
   if(f.state==='review'){if(f.value!==null)return false;continue;}
   if(f.state!=='imported'||!Number.isFinite(f.value)||f.value!==f.original||f.unit!=='USD'||f.scale!=='millones'||f.accession!==report.accession||f.end!==report.end||f.source!==report.url||report.amendments.length||typeof f.tag!=='string'||!f.tag.trim())return false;
   imported++;
