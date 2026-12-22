@@ -12,8 +12,8 @@
     "formula": null
   },
   "flujo-de-caja-libre": {
-    "example": "Una empresa genera $300 de flujo operativo y gasta $100 en CAPEX. Su FCF es $200.",
-    "formula": "FCF = Flujo de caja operativo (CFO) − CAPEX"
+    "example": "Una empresa de servicios digitales genera 100 de EBIT y reporta 20 de D&A. Su CAPEX total es 30, sin desglose de mantenimiento; uso 20 como estimación. Tiene gastos netos por intereses de 5 e impuestos de 20. El FCF estimado es 75 (100 + 20 − 20 − 5 − 20). No se aplica variación del Working Capital.",
+    "formula": "FCF = EBIT + D&A − CAPEX de mantenimiento + intereses netos − impuestos − variación del Working Capital aplicable"
   },
   "margen-de-seguridad": {
     "example": "Si estimas que una acción vale $100 y cotiza a $65, el margen de seguridad es del 35%.\n\nAhora supongamos que revisas las perspectivas del negocio y ajustas tu valoración a $80 por acción. Aunque el precio sigue en $65, el margen baja al 18,75% ($15 / $80).",

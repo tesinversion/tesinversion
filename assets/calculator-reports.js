@@ -3,7 +3,7 @@
 const PDF=window.AIReportPDF;if(!PDF)return;
 const $=id=>document.getElementById(id),mode=location.pathname.split('/').filter(Boolean)[1],KEY='ai-financial-reports-session-v1';
 const configs={
- 'free-cash-flow':{title:'Free Cash Flow (FCF)',main:['Free Cash Flow','fcf-result'],inputs:[['EBIT','ebit'],['D&A del flujo operativo','da'],['Intereses netos P&L','interest'],['Impuestos P&L','tax'],['CAPEX total','total']],metrics:[['Beneficio neto reportado · diluido','net-result'],['Conversión FCF','conversion-result']],formula:'FCF = EBIT + D&A - CAPEX mantenimiento + intereses netos - impuestos - variación WC aplicable',equation:'fcf-status'},
+ 'free-cash-flow':{title:'Free Cash Flow (FCF)',main:['Free Cash Flow','fcf-result'],inputs:[['EBIT','ebit'],['D&A del flujo operativo','da'],['Intereses netos','interest'],['Impuestos','tax'],['CAPEX total','total']],metrics:[['Beneficio neto diluido reportado','net-result'],['Conversión FCF','conversion-result']],formula:'FCF = EBIT + D&A - CAPEX mantenimiento + intereses netos - impuestos - variación WC aplicable',equation:'fcf-status'},
  roic:{title:'Retorno sobre capital invertido (ROIC)',main:['ROIC','roic'],inputs:[['EBIT','ebit'],['Tasa impositiva (%)','tax'],['Patrimonio neto','equity'],['Deuda financiera CP','short'],['Deuda financiera LP','long'],['Valores negociables CP','invest']],metrics:[['NOPAT','nopat'],['Capital invertido','average']],formula:'ROIC = NOPAT / capital invertido x 100',equation:'formulaROIC'},
  ebitda:{title:'EBITDA y margen operativo',main:['EBITDA','ebitda'],inputs:[['Ingresos','revenue'],['EBIT','ebit'],['Depreciación y amortización','da']],metrics:[['Margen EBITDA','ebitdaMargin'],['Margen operativo','ebitMargin']],formula:'EBITDA = EBIT + D&A',equation:'f1'},
  'posicion-financiera':{title:'Posición financiera',main:['Posición financiera neta','net'],inputs:[['Deuda financiera CP','short'],['Deuda financiera LP','long'],['Efectivo y equivalentes','cash'],['Inversiones líquidas CP','securities']],metrics:[['Deuda financiera total','debt'],['Caja total','liquid']],formula:'Posición financiera = deuda financiera total - caja total',equation:'f3'},
@@ -56,5 +56,14 @@ $('ai-report-download')?.addEventListener('click',()=>act(()=>{const r=snapshot(
 $('ai-report-add')?.addEventListener('click',()=>act(()=>{const r=snapshot(),rows=read(),i=rows.findIndex(x=>x.key===r.key);if(i>=0)rows[i]=r;else{if(rows.length>=18)throw Error('La selección admite hasta 18 informes. Quita alguno antes de añadir otro.');rows.push(r);}write(rows);refresh();message(i>=0?'Informe actualizado.':'Informe añadido a la selección.');}));
 $('ai-report-download-all')?.addEventListener('click',()=>act(()=>{const rows=read();if(!rows.length)throw Error('Añade al menos un informe.');download(rows,'arquitectura-informe-consolidado');message('PDF consolidado generado.');}));
 $('ai-report-clear')?.addEventListener('click',()=>act(()=>{write([]);refresh();message('Selección eliminada.');}));
+function syncReportButtons(){
+ const primary=config&&out(config.main[1]),ready=!!primary&&primary!=='—';
+ for(const id of ['ai-report-download','ai-report-add'])if($(id))$(id).disabled=!ready;
+}
+if(config&&$(config.main[1])){
+ const observer=new MutationObserver(syncReportButtons);
+ observer.observe($(config.main[1]),{childList:true,characterData:true,subtree:true});
+ syncReportButtons();
+}
 window.addEventListener('pageshow',refresh);refresh();
 })();

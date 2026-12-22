@@ -25,7 +25,7 @@ for(route of routes){
   if(problems.length)fail('SEO',route,problems);
  }
  if(await page.locator('[data-cookie="reject"]:visible').count())await page.locator('[data-cookie="reject"]:visible').first().click();
- let a=await page.evaluate(()=>({w:document.documentElement.scrollWidth,h:document.querySelectorAll('h1').length,links:[...document.links].filter(x=>x.origin===location.origin).map(x=>x.pathname),warn:document.body.innerText.match(/.{0,25}(?:vista de prueba|próximamente|borrador|escáner|iniciar sesión|importar SEC|premium|Mariana,|prueba privada).{0,40}/ig),buttons:[...document.querySelectorAll('button')].filter(e=>e.offsetWidth).map(x=>x.innerText).slice(0,8)}));
+ let a=await page.evaluate(()=>({w:document.documentElement.scrollWidth,h:document.querySelectorAll('h1').length,links:[...document.links].filter(x=>x.origin===location.origin).map(x=>x.pathname),warn:document.body.innerText.match(/.{0,25}(?:vista de prueba|próximamente|borrador|esta versión admite|todavía no interpreta|consumo de cupo|escáner|iniciar sesión|importar SEC|premium|Mariana,|prueba privada).{0,40}/ig),buttons:[...document.querySelectorAll('button')].filter(e=>e.offsetWidth).map(x=>x.innerText).slice(0,8)}));
  let bad=a.links.filter(l=>!routes.includes(l));if(a.w>width||(a.h!==1&&route!=='/diccionario/')||bad.length||a.warn?.some(x=>!x.includes('Mariana,')))fail(width,route,a.w,a.h,[...new Set(bad)].slice(0,6),a.warn?.slice(0,3));
  const clipping=await page.evaluate(()=>[...document.querySelectorAll('h1,h2,h3,p,button,a,label,summary')].filter(el=>el.clientWidth>10&&el.scrollWidth-el.clientWidth>4&&getComputedStyle(el).overflowX==='hidden').map(el=>el.innerText.trim().slice(0,45)).filter(Boolean));
  if(clipping.length)console.log('CLIP',width,route,clipping.slice(0,4));
@@ -35,6 +35,8 @@ await page.goto(base+'/');
 if(width<=375){await page.locator('.ai-menu-toggle').click({timeout:3000});if(!await page.locator('.ai-site-nav a[href="/diccionario/"]').isVisible())fail('menu');}
 // Check the real FCF calculation, incomplete WC and CSV import in the public build.
 await page.goto(base+'/calculadoras/free-cash-flow/');
+if((await page.locator('#fcf-result').textContent())!=='—'||await page.locator('#company').inputValue()!=='')fail('FCF inicial sin ejemplo');
+await page.locator('#fcf-example').click();
 if((await page.locator('#fcf-result').textContent())!=='75')fail('FCF example');
 if((await page.locator('#conversion-result').textContent())!=='93,75 %')fail('FCF conversion reported');
 await page.locator('#reportedNetIncome').fill('');
@@ -53,6 +55,10 @@ for(const r of routes.filter(x=>/^\/calculadoras\/.+\/$/.test(x))){
  await page.goto(base+r);
  if(await page.locator('#secTab:visible,#secBox:visible').count())fail('SEC',r);
  const button=page.locator('#ai-report-download');
+ if(await page.locator('#company').inputValue()!=='')fail('Empresa de ejemplo precargada',r);
+ if(await button.isEnabled())fail('PDF disponible sin cifras',r);
+ if(r.includes('working-capital')&&await page.locator('#wc-history-rows tr').count())fail('Histórico precargado',r);
+ await page.locator(r.includes('free-cash-flow')?'#fcf-example':'#reset').click();
  if(await button.isEnabled({timeout:2500})){
  const download=page.waitForEvent('download',{timeout:5000});await button.click({timeout:3000});
  const pdf=await download;if(!pdf.suggestedFilename().endsWith('.pdf'))fail('PDF',r);else console.log('PDF',width,r);

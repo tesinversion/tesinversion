@@ -719,9 +719,9 @@
       "Free cash flow"
     ],
     "cat": "resultados",
-    "formula": "FCF = Flujo de caja operativo (CFO) − CAPEX",
-    "definition": "El flujo de caja libre (FCF) es el efectivo que le queda a una empresa después de restar del flujo de caja operativo las inversiones en activos de largo plazo (CAPEX). Parte de ese dinero puede estar comprometido, por ejemplo, para pagar deuda.\n\nSi una empresa presenta beneficios y genera poca caja libre, conviene revisar qué pasó. ¿Acumuló inventario? ¿Sus clientes tardaron más en pagar? ¿Invirtió en abrir nuevas tiendas? Cada situación tiene implicaciones distintas para el negocio.",
-    "example": "Una empresa genera $300 de flujo operativo y gasta $100 en CAPEX. Su FCF es $200."
+    "formula": "FCF = EBIT + D&A − CAPEX de mantenimiento + intereses netos − impuestos − variación del Working Capital aplicable",
+    "definition": "El flujo de caja libre (FCF) permite estimar cuánto efectivo genera un negocio después de cubrir sus necesidades operativas y de inversión. En mi metodología parto del EBIT reportado, sumo la depreciación y amortización del flujo de caja operativo, descuento el CAPEX de mantenimiento y los impuestos, e incorporo los intereses netos reportados en el estado de resultados.\n\nSi la empresa depende de productos físicos y maneja inventarios, también descuento la variación del Working Capital operativo. Si reporta por separado el CAPEX de mantenimiento, utilizo esa cifra. Si no lo desglosa, lo estimo con el menor importe entre el CAPEX total y la depreciación y amortización. Esta metodología puede diferir del FCF que publica la compañía.",
+    "example": "Una empresa de servicios digitales genera 100 de EBIT y reporta 20 de D&A. Su CAPEX total es 30, sin desglose de mantenimiento; uso 20 como estimación. Tiene gastos netos por intereses de 5 e impuestos de 20. El FCF estimado es 75 (100 + 20 − 20 − 5 − 20). No se aplica variación del Working Capital."
   },
   {
     "id": "fcfperaccion",
