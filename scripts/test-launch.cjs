@@ -46,6 +46,7 @@ for(route of routes){
    if(meta('og:title')!==meta('twitter:title')||meta('description')!==meta('og:description')||meta('twitter:description')!==meta('description'))errors.push('texto');
    if(meta('og:image')!=='https://tesinversion.com/assets/logo-ai.png'||meta('twitter:image')!==meta('og:image'))errors.push('imagen');
    for(const el of document.querySelectorAll('script[type="application/ld+json"]'))JSON.parse(el.textContent);
+   if(route.startsWith('/calculadoras/')&&route!=='/calculadoras/'&&!Array.from(document.querySelectorAll('script[type="application/ld+json"]')).some(el=>JSON.parse(el.textContent)['@type']==='BreadcrumbList'))errors.push('breadcrumbs');
    return errors;
   },route);
   if(problems.length)fail('SEO',route,problems);
@@ -65,6 +66,10 @@ for(route of routes){
  if(clipping.length)console.log('CLIP',width,route,clipping.slice(0,4));
  if(width!==320)await page.screenshot({path:'launch-shots/page'+width+'-'+routes.indexOf(route)+'.png',fullPage:true,animations:'disabled'});
 }
+await page.goto(base+'/diccionario/');
+if(!await page.locator('#dictionary-calculators-title').count())fail('Calculadoras enlazadas desde diccionario');
+await page.goto(base+'/diccionario/#term=pe');
+if(!await page.locator('#term-pe a[href="/calculadoras/per/"]').count())fail('Enlace recíproco PER');
 await page.goto(base+'/');
 if(await page.locator('.ai-per-hero-cta').getAttribute('href')!=='/calculadoras/per/'||await page.locator('#home-per-today').textContent()!=='—')fail('PER portada');
 await page.locator('#home-per-eps').fill('5');await page.locator('#home-per-multiple').fill('25');await page.locator('#home-per-growth').fill('10');

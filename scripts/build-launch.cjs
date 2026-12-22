@@ -1,5 +1,6 @@
 // Build a separate, allowlisted launch candidate. Source pages remain editable.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const {applySEO,dictionaryGuides,dictionaryTools}=require('./launch-seo.cjs');
 const root=path.resolve(__dirname,'..'),out=path.join(root,'public-launch');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const put=(p,data)=>{const dest=path.join(out,p);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,data)};
@@ -89,8 +90,10 @@ for(const [i,p] of pages.entries()){
   const categories=new Set(terms.map(t=>t.cat)).size;
   const intro='<div class="view-header dictionary-index-head"><div><h1>Diccionario del Inversor</h1><p>Encuentra el concepto que buscas. '+terms.length+' términos organizados en '+categories+' categorías, con ejemplos y fórmulas cuando corresponden.</p></div></div>';
   s=s.replace('<div id="cover">','<div id="cover" style="display:none">')
-    .replace('<div id="app">','<div id="app" style="display:block" inert>')
-    .replace('<!-- dynamic content here -->',intro+'<p role="status">Cargando el diccionario…</p><noscript>Activa JavaScript para buscar términos y hacer los test.</noscript>')
+    .replace('<div id="app">','<div id="app" style="display:block">')
+    .replace('<h1 class="cover-title">','<h2 class="cover-title">').replace('Diccionario del Inversor</h1>','Diccionario del Inversor</h2>')
+    .replace('<h1 class="welcome-title">','<h2 class="welcome-title">').replace('</em></h1>','</em></h2>')
+    .replace('<!-- dynamic content here -->',intro+dictionaryGuides+dictionaryTools+'<p role="status">Cargando el diccionario…</p><noscript>Las guías y calculadoras están disponibles; activa JavaScript para buscar términos y hacer los test.</noscript>')
     .replace('<script src="/assets/dictionary-app.js" defer>', '<script src="/assets/dictionary-app.js" defer onerror="document.querySelector(\'#mainContent [role=status]\').textContent=\'No se pudo cargar el diccionario. Recarga la página.\'">');
  }
  // The manual launch exposes a single fiscal year. Retain all historical
@@ -126,6 +129,7 @@ for(const [i,p] of pages.entries()){
  if(!s.includes('name="description"'))s=s.replace('</head>','<meta name="description" content="'+(s.match(/<title>(.*?)<\/title>/)?.[1]||'Arquitectura de la Inversión')+'"></head>');
  s=s.replace(/(href|src)=["']\/(assets\/[\w./-]+)(?:\?[^"']*)?["']/g,(_,attr,file)=>attr+'="/'+asset(file)+'"');
  if(/\/calculadoras\/beneficio-neto\/|\/escaner\/|\/cuenta\/|\/laboratorio\/|\/membresia\/|Vista de prueba|BORRADOR DE PRUEBA|En pruebas ·|sec-pilot\.js/i.test(s))throw Error('Revisar ruta '+p);
+ s=applySEO(s,route);
  // Keep search snippets and social cards in sync without loading a larger image on the page.
  const title=s.match(/<title>([^<]+)<\/title>/i)?.[1];
  const summary=s.match(/<meta name="description" content="([^"]+)"/i)?.[1];
