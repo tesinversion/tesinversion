@@ -3,6 +3,7 @@
 const PDF=window.AIReportPDF;if(!PDF)return;
 const $=id=>document.getElementById(id),mode=location.pathname.split('/').filter(Boolean)[1],KEY='ai-financial-reports-session-v1';
 const configs={
+ per:{title:'Valoración por PER',main:['Valor estimado hoy por acción','per-value'],inputs:[['Precio actual','marketPrice'],['EPS diluido TTM','eps0'],['PER objetivo','targetPER'],...Array.from({length:5},(_,i)=>['EPS estimado año '+(i+1),'eps'+(i+1)])],metrics:[['PER actual (TTM)','actual-per']],formula:'Precio estimado = EPS diluido x PER objetivo',equation:'f1'},
  'free-cash-flow':{title:'Free Cash Flow (FCF)',main:['Free Cash Flow','fcf-result'],inputs:[['EBIT','ebit'],['D&A del flujo operativo','da'],['Intereses netos','interest'],['Impuestos','tax'],['CAPEX total','total']],metrics:[['Beneficio neto diluido reportado','net-result'],['Conversión FCF','conversion-result']],formula:'FCF = EBIT + D&A - CAPEX mantenimiento + intereses netos - impuestos - variación WC aplicable',equation:'fcf-status'},
  roic:{title:'Retorno sobre capital invertido (ROIC)',main:['ROIC','roic'],inputs:[['EBIT','ebit'],['Tasa impositiva (%)','tax'],['Patrimonio neto','equity'],['Deuda financiera CP','short'],['Deuda financiera LP','long'],['Valores negociables CP','invest']],metrics:[['NOPAT','nopat'],['Capital invertido','average']],formula:'ROIC = NOPAT / capital invertido x 100',equation:'formulaROIC'},
  ebitda:{title:'EBITDA y margen operativo',main:['EBITDA','ebitda'],inputs:[['Ingresos','revenue'],['EBIT','ebit'],['Depreciación y amortización','da']],metrics:[['Margen EBITDA','ebitdaMargin'],['Margen operativo','ebitMargin']],formula:'EBITDA = EBIT + D&A',equation:'f1'},
@@ -25,13 +26,22 @@ function snapshot(){
  if(mode==='cagr'&&!val('metric'))throw Error('Indica la métrica del CAGR.');
  if(mode==='free-cash-flow'&&(!/^\d{4}$/.test(year)||Number(year)<1900||Number(year)>2100))throw Error('Indica un ejercicio fiscal válido.');
  const currency=val('currency'),scale=trim($('scale')?.selectedOptions?.[0]?.textContent||val('scale'));
- const context=[mode==='cagr'?val('metric'):'',window.AICalcCommon.fiscalLabel(mode,period,year),currency,scale].filter(Boolean).join(' · ');
+ const context=[mode==='cagr'?val('metric'):'',mode==='per'?(year&&Number(year)>=1900&&Number(year)<=2196?'Proyección '+year+'–'+(Number(year)+4):'Proyección de cinco ejercicios'):window.AICalcCommon.fiscalLabel(mode,period,year),currency,mode==='per'?'Por acción':scale].filter(Boolean).join(' · ');
  const origin=out('ai-origin-label')||trim(document.querySelector('.intro .tag')?.textContent||'Datos del formulario');
  const label=mode==='posicion-financiera'?out('resultLabel'):config.main[0];
  const sources=$('secSources')&&!$('secSources').hidden?[...new Set([...$('secFields').querySelectorAll('a[href]')].map(a=>a.href).filter(x=>/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\//.test(x)))].slice(0,2):[];
  const exampleLink=$('ai-result-origin')?.querySelector('a[href]');
  if(!sources.length&&exampleLink&&/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\//.test(exampleLink.href))sources.push(exampleLink.href);
  const r={mode,key:JSON.stringify([mode,company.toLowerCase(),year,period,currency,scale,mode==='cagr'?val('metric').toLowerCase():'']),title:config.title,company,context,origin,primary:[label,primary],inputs:config.inputs.map(([label,id])=>[label,inputValue(id)]),metrics:config.metrics.map(([label,id])=>[label,pending(out(id))]),formulas:[config.formula,out(config.equation)].filter(Boolean),interpretation:out('interpretation'),check:'',sources};
+ if(mode==='per'){
+  for(let i=1;i<=5;i++){
+   const label=out('result-year-'+i);
+   r.inputs[i+2][0]='EPS '+label;
+   r.metrics.push([label+' · PER forward '+pending(out('forward-'+i)),pending(out('price-'+i))]);
+  }
+  r.formulas=[config.formula,'PER forward = precio de mercado actual / EPS estimado del ejercicio'];
+  r.interpretation='Precios futuros nominales por acción, sin descuento a hoy; dependen del EPS y PER objetivo introducidos. Guion o pendiente: cifra faltante o EPS no positivo.';
+ }
  if(mode==='free-cash-flow'){
   r.inputs.push([out('capex-label'),pending(out('capex-result'))],['Variación WC',pending(out('delta-result'))]);
   if(val('wc-mode')==='yes')r.check='WC = inventarios + clientes - proveedores - ingresos diferidos. Variación entre cierres consecutivos.';

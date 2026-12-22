@@ -98,6 +98,12 @@
       "embedded": false
     },
     {
+      "path": "calculadoras/per/index.html",
+      "active": "/calculadoras/",
+      "current": "page",
+      "embedded": false
+    },
+    {
       "path": "roic/index.html",
       "active": "/diccionario/",
       "current": "page",

@@ -1,0 +1,19 @@
+body.ai-calculator:has(#perResult){--tool-accent:#4b67be;--tool-ink:#294794;--tool-soft:#eef2ff;--tool-tint:#dfe7ff}
+.ai-calculator .per-result{border:1px solid var(--tool-tint);background:var(--tool-soft);border-radius:18px;padding:18px 20px;margin-bottom:18px}
+.ai-calculator .result .per-result .big,.ai-calculator .result .per-result .eyebrow{color:var(--tool-ink)}
+.ai-calculator .per-group-title,.ai-calculator .per-projections h3,.ai-calculator .per-forecast h3{font-size:16px;margin:0;color:#19233c}
+.ai-calculator .per-projections{padding:15px;background:#f7f9fd;border:1px solid #e2e8f0;border-radius:14px}
+.ai-calculator .per-projections p,.ai-calculator .per-forecast p{font-size:12px;color:#657089;line-height:1.55;margin:6px 0 12px}
+.ai-calculator .per-eps-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ai-calculator .per-eps-grid>.field:last-child{grid-column:1/-1}
+.ai-calculator .per-eps-grid .inputwrap input{min-width:0;width:100%}
+.ai-calculator .per-forecast{margin:18px 0;background:#f7f9fd;border:1px solid #e2e8f0;border-radius:15px;padding:15px}
+.ai-calculator .per-forecast table{border-collapse:collapse;width:100%;table-layout:fixed;line-height:1.4;font-size:13px;font-variant-numeric:tabular-nums;margin-top:10px}
+.ai-calculator .per-forecast th,.ai-calculator .per-forecast td{padding:11px 4px;border-bottom:1px solid #dce3ef;text-align:right;overflow-wrap:anywhere}
+.ai-calculator .per-forecast th:first-child,.ai-calculator .per-forecast td:first-child{text-align:left}
+.ai-calculator .per-forecast thead{color:#52627b;font-size:11px}
+.ai-calculator .per-forecast tbody th{font-weight:600;color:#24324d}
+.ai-calculator .per-forecast .per-price{color:var(--tool-ink);font-weight:700}
+.ai-calculator .per-forecast p{margin:12px 0 0}
+.ai-calculator .per-forecast tbody tr:last-child th,.ai-calculator .per-forecast tbody tr:last-child td{border-bottom:0}
+@media(max-width:400px){.ai-calculator .per-forecast{padding:11px}.ai-calculator .per-forecast th,.ai-calculator .per-forecast td{padding:9px 3px;font-size:12px}.ai-calculator .per-forecast thead th{font-size:10px}}

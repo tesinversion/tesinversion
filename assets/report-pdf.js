@@ -34,7 +34,7 @@ function page(r,index,total){
 }
 function validReport(r){
  const str=(x,n)=>typeof x==='string'&&x.length<=n;const pair=x=>Array.isArray(x)&&x.length===2&&str(x[0],100)&&str(x[1],140);
- return r&&str(r.mode,40)&&str(r.key,500)&&str(r.title,100)&&str(r.company,120)&&str(r.context,180)&&str(r.origin,120)&&str(r.interpretation,420)&&str(r.check,420)&&pair(r.primary)&&r.primary[1]!==''&&r.primary[1]!=='—'&&Array.isArray(r.inputs)&&r.inputs.length<=7&&r.inputs.every(pair)&&Array.isArray(r.metrics)&&r.metrics.length<=3&&r.metrics.every(pair)&&Array.isArray(r.formulas)&&r.formulas.length<=2&&r.formulas.every(s=>str(s,350))&&Array.isArray(r.sources)&&r.sources.length<=2&&r.sources.every(s=>str(s,180)&&/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\//.test(s));
+ return r&&str(r.mode,40)&&str(r.key,500)&&str(r.title,100)&&str(r.company,120)&&str(r.context,180)&&str(r.origin,120)&&str(r.interpretation,420)&&str(r.check,420)&&pair(r.primary)&&r.primary[1]!==''&&r.primary[1]!=='—'&&Array.isArray(r.inputs)&&r.inputs.length<=(r.mode==='per'?8:7)&&r.inputs.every(pair)&&Array.isArray(r.metrics)&&r.metrics.length<=(r.mode==='per'?6:3)&&r.metrics.every(pair)&&Array.isArray(r.formulas)&&r.formulas.length<=2&&r.formulas.every(s=>str(s,350))&&Array.isArray(r.sources)&&r.sources.length<=2&&r.sources.every(s=>str(s,180)&&/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\//.test(s));
 }
 function makePDF(reports){
  if(!Array.isArray(reports)||!reports.length||reports.length>18||!reports.every(validReport))throw Error('Selección de informes inválida.');
