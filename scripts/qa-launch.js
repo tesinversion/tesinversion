@@ -50,8 +50,9 @@ async function inspect(route,width){
    check(!!d.querySelector('.ai-source-guide'),'Guía de cifras ausente');
    check(get('ai-report-download')?.disabled,'PDF inicial habilitado');
    check(!d.querySelector('input[type=file],#importTab,#fcf-example'),'Importación o ejemplo visible');
-   Object.entries(fields).forEach(([id,val])=>set(id,val));Object.entries(expected).forEach(([id,val])=>result(id,val));
+   set('company','Empresa de prueba');Object.entries(fields).forEach(([id,val])=>set(id,val));await pause(250);Object.entries(expected).forEach(([id,val])=>result(id,val));
    check(!get('ai-report-download')?.disabled,'PDF no habilitado al calcular');
+   let pdf=null;const original=w.URL.createObjectURL;w.URL.createObjectURL=function(blob){if(blob?.type==='application/pdf')pdf=blob;return original.call(this,blob)};d.addEventListener('click',e=>{if(e.target.closest('a[download]'))e.preventDefault()},true);get('ai-report-download')?.click();await pause(80);check(pdf&&pdf.size>1000&&await pdf.slice(0,5).text()==='%PDF-','PDF real no generado');w.URL.createObjectURL=original;
    if(slug==='per'){get('eps-mode-growth').click();set('eps-growth',10);result('price-5',201.31);get('eps-mode-manual').click();result('price-5',250);set('eps3',-1);check(get('price-3').textContent.trim()==='—','EPS negativo admite valoración')}
    if(slug==='free-cash-flow'){set('reportedNetIncome','');check(get('conversion-result').textContent.trim()==='—','Conversión sin beneficio');set('wc-mode','yes');check(get('fcf-result').textContent.trim()==='—','FCF sin WC completo')}
   }
@@ -62,10 +63,11 @@ async function inspect(route,width){
 }
 by('run').onclick=async()=>{
  by('run').disabled=true;by('rows').replaceChildren();by('summary').textContent='';const results=[];
- for(const route of routes){
+ const selected=by('scope').value==='calculators'?routes.filter(x=>/^\/calculadoras\/.+\/$/.test(x)):routes;
+ for(const route of selected){
   const measured=await Promise.all([320,375,1366].map(width=>inspect(route,width)));
   for(const item of measured){results.push(item);const tr=document.createElement('tr');for(const value of [item.route,item.width,item.errors.length?'FALLO: '+item.errors.join(' | '):'OK'+(item.warnings.length?' · '+item.warnings.join(' | '):''),item.duration??'—']){const td=document.createElement('td');td.textContent=value;tr.append(td)}tr.className=item.errors.length?'fail':'pass';by('rows').append(tr)}
-  by('progress').textContent=results.length+' / '+routes.length*3+' comprobaciones';
+  by('progress').textContent=results.length+' / '+selected.length*3+' comprobaciones';
  }
  const failed=results.filter(x=>x.errors.length),times=results.map(x=>x.duration).filter(Number.isFinite).sort((a,b)=>a-b);
  by('summary').textContent=JSON.stringify({total:results.length,passed:results.length-failed.length,failed:failed.map(x=>({route:x.route,width:x.width,errors:x.errors})),warnings:results.filter(x=>x.warnings.length).map(x=>({route:x.route,width:x.width,warnings:x.warnings})),medianLoadMs:times[Math.floor(times.length/2)],maxLoadMs:times.at(-1),results:results.map(({route,width,duration,ttfb,bytes})=>({route,width,duration,ttfb,bytes}))},null,2);
