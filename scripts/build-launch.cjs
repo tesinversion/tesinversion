@@ -93,10 +93,25 @@ for(const [i,p] of pages.entries()){
     .replace('<!-- dynamic content here -->',intro+'<p role="status">Cargando el diccionario…</p><noscript>Activa JavaScript para buscar términos y hacer los test.</noscript>')
     .replace('<script src="/assets/dictionary-app.js" defer>', '<script src="/assets/dictionary-app.js" defer onerror="document.querySelector(\'#mainContent [role=status]\').textContent=\'No se pudo cargar el diccionario. Recarga la página.\'">');
  }
- if(route==='/calculadoras/working-capital/')s=s
-  .replace(/Añade el ejercicio del formulario[^<]+/,'Añade el ejercicio actual o introduce otro año y completa sus cifras. Puedes editar o quitar cualquier fila.')
-  .replace(/La tabla histórica se conserva[^<]+/,'El histórico se conserva mientras mantengas abierta esta página. Descarga el PDF antes de salir.')
-  ;
+ // The manual launch exposes a single fiscal year. Retain all historical
+ // source markup and JavaScript in the development page for automated import later.
+ if(route==='/calculadoras/working-capital/'){
+  const historyStart='<section class="panel wc-history" id="wc-history"';
+  const historyEnd='<aside class="ai-metric-note wc-note-after"';
+  const scriptStart='// Independent, explicitly selected snapshots.';
+  if(!s.includes(historyStart)||!s.includes(historyEnd)||!s.includes(scriptStart))throw Error('Revisar retirada del histórico manual de WC');
+  s=s.replace(/<a class="wc-history-jump"[^>]*>[\s\S]*?<\/a>/g,'')
+    .replace(/<section class="panel wc-history" id="wc-history"[\s\S]*?(?=<aside class="ai-metric-note wc-note-after")/,'')
+    .replace(/\/\/ Independent, explicitly selected snapshots\.[\s\S]*?(?=<\/script>)/,'')
+    .replace('Analiza el capital de trabajo operativo, su variación anual y su relación con las ventas.','Calcula el capital de trabajo operativo y su proporción sobre las ventas del ejercicio.')
+    .replace('<div class="ai-formula-aux"><h3>Métricas complementarias</h3>','<div class="ai-formula-aux"><h3>Métrica complementaria</h3>')
+    .replace('<div class="ai-aux-row"><strong>Variación anual</strong><div>WC del ejercicio actual − WC del ejercicio anterior</div></div>','')
+    .replace(' Una variación positiva indica mayor capital comprometido en estas partidas, no necesariamente un flujo de efectivo equivalente.','')
+    .replace('<div class="ai-source-row"><dt>Costo de ventas (histórico opcional)</dt><dd>Cost of Revenue / Cost of Goods Sold.</dd></div>','')
+    .replace(/<a href="\/diccionario\/#term=ccc"[^>]*>[\s\S]*?<\/a>/,'');
+  if(/id="wc-history"|href="#wc-history"|wc-history-pdf|Histórico de Working Capital|Costo de ventas \(histórico opcional\)/.test(s))throw Error('Histórico manual visible en lanzamiento');
+ }
+ if(route==='/calculadoras/')s=s.replace('Calcula el capital de trabajo operativo, su variación anual y su porcentaje sobre ventas.','Calcula el capital de trabajo operativo y su porcentaje sobre ventas.');
  s=s.replace('Esta es una definición educativa habitual, no una fórmula universal ni la metodología propia del Escáner.','Las empresas pueden definir el flujo de caja libre de distintas maneras. Antes de comparar dos cifras, revisa qué inversiones descuenta cada una.')
   .replace('Aquí comparto el proceso que utilizo para analizar empresas, desde entender su modelo de negocio hasta revisar sus estados financieros, sus riesgos y su valoración. Encontrarás conceptos, calculadoras y ejemplos que te ayudarán a interpretar sus cifras y aplicar ese proceso a tus propias inversiones.','Cuando analizo una empresa, empiezo por entender cómo gana dinero. Después reviso sus estados financieros, sus riesgos y cuánto podría valer. Aquí comparto ese proceso con ejemplos, guías y calculadoras que puedes usar con las empresas que te interesan.')
   .replace('Elige el recurso que necesitas.','Puedes buscar un concepto, hacer un cálculo o leer un análisis.')

@@ -81,7 +81,7 @@ for(const r of routes.filter(x=>/^\/calculadoras\/.+\/$/.test(x))){
  const button=page.locator('#ai-report-download');
  if(await page.locator('#company').inputValue()!=='')fail('Empresa de ejemplo precargada',r);
  if(await button.isEnabled())fail('PDF disponible sin cifras',r);
- if(r.includes('working-capital')&&await page.locator('#wc-history-rows tr').count())fail('Histórico precargado',r);
+ if(r.includes('working-capital')&&(await page.locator('#wc-history,#wc-history-rows,#wc-save-year,#wc-history-pdf,.wc-history-jump').count()||/Histórico de Working Capital|Costo de ventas \(histórico opcional\)|Variación anual/.test(await page.locator('main').innerText())))fail('Histórico manual de WC visible',r);
  if(await page.locator('#reset,#fcf-example,#wc-add-year').count())fail('Control de ejemplo',r);
  if(/cargar ejemplo|cargar año de apple|cifras de ejemplo/i.test(await page.locator('main').innerText()))fail('Texto de ejemplo',r);
  const slug=r.split('/')[2];
@@ -90,6 +90,8 @@ for(const r of routes.filter(x=>/^\/calculadoras\/.+\/$/.test(x))){
  if(await page.locator('#manualTab,#importTab,#importBox,#file,#fcf-csv,#pickCsv,#download,#fcf-csv-template,input[type=file]').count())fail('Control de importación',r);
  if(/importar CSV|cargar CSV|plantilla CSV|archivos CSV/i.test(await page.locator('body').innerText()))fail('Texto de importación',r);
  await fillManual(page,slug);
+ if(slug==='working-capital'&&((await page.locator('#wc').textContent())!=='24'||(await page.locator('#ratio').textContent())!=='12,00%'))fail('WC manual y ratio',r);
+ if(width>720&&slug==='roic'&&await page.locator('.ai-calc-stack').last().locator('.ai-metric-note').count()!==1)fail('Nota ROIC en columna derecha',r);
  if(await button.isEnabled({timeout:2500})){
  const download=page.waitForEvent('download',{timeout:5000});await button.click({timeout:3000});
  const pdf=await download;if(!pdf.suggestedFilename().endsWith('.pdf'))fail('PDF',r);else console.log('PDF',width,r);

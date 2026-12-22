@@ -51,8 +51,11 @@ else {
   const formula=below?.querySelector('.ai-formula-panel');
   const guide=below?.querySelector('.ai-source-guide');
   if(!inputs||!results||!jump||!formula||!guide)return;
-  const note=results.querySelector('.ai-metric-note'),noteNext=note?.nextSibling;
-  const shortForm=/\/(?:ebitda|cagr|posicion-financiera|roic)\/?$/.test(location.pathname);
+  const wcNote=!document.querySelector('#wc-history')&&document.querySelector('.wc-note-after');
+  const note=results.querySelector('.ai-metric-note')||wcNote;
+  const noteParent=note?.parentNode,noteNext=note?.nextSibling;
+  const shortForm=/\/(?:ebitda|cagr|posicion-financiera)\/?$/.test(location.pathname);
+  const isROIC=/\/roic\/?$/.test(location.pathname);
   const query=matchMedia('(min-width: 721px)');
   const left=document.createElement('div'),right=document.createElement('div');
   left.className=right.className='ai-calc-stack';
@@ -63,11 +66,13 @@ else {
     workspace.prepend(left);workspace.append(right);
     left.append(inputs,guide);right.append(results,formula);
     if(shortForm&&note)left.append(note);
+    else if(isROIC&&note)right.append(note);
+    else if(wcNote)(left.offsetHeight<right.offsetHeight?left:right).append(wcNote);
     below.hidden=true;
    }else{
     if(left.parentNode!==workspace)return;
     workspace.insertBefore(inputs,jump);workspace.append(results);
-    if(shortForm&&note)results.insertBefore(note,noteNext);
+    if(note&&(shortForm||isROIC||wcNote))noteParent.insertBefore(note,noteNext);
     below.append(formula,guide);below.hidden=false;
     left.remove();right.remove();
    }
