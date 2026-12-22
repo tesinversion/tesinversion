@@ -95,15 +95,12 @@ for(const [i,p] of pages.entries()){
  }
  if(route==='/calculadoras/working-capital/')s=s
   .replace(/Añade el ejercicio del formulario[^<]+/,'Añade el ejercicio actual o introduce otro año y completa sus cifras. Puedes editar o quitar cualquier fila.')
-  .replace(/Prueba el ejemplo Apple 2020–2025[^<]+/,'Si estás usando el ejemplo de Apple, elige un año de 2020 a 2025 para cargar sus cifras. Para otras empresas, usa «Añadir manualmente».')
-  .replace('>Añadir período</button>','>Cargar año de Apple</button>')
   .replace(/La tabla histórica se conserva[^<]+/,'El histórico se conserva mientras mantengas abierta esta página. Importar un CSV no cambia las filas añadidas. Descarga el PDF antes de salir.')
-  .replace(/La importación automática SEC requiere[^']+/,'Selecciona un año de Apple entre 2020 y 2025 o usa «Añadir manualmente».')
-  .replace(' del ejemplo verificado Apple (sin consulta ni consumo de cupo).',' del ejemplo de Apple.');
+  ;
  s=s.replace('Esta es una definición educativa habitual, no una fórmula universal ni la metodología propia del Escáner.','Las empresas pueden definir el flujo de caja libre de distintas maneras. Antes de comparar dos cifras, revisa qué inversiones descuenta cada una.')
   .replace('Aquí comparto el proceso que utilizo para analizar empresas, desde entender su modelo de negocio hasta revisar sus estados financieros, sus riesgos y su valoración. Encontrarás conceptos, calculadoras y ejemplos que te ayudarán a interpretar sus cifras y aplicar ese proceso a tus propias inversiones.','Cuando analizo una empresa, empiezo por entender cómo gana dinero. Después reviso sus estados financieros, sus riesgos y cuánto podría valer. Aquí comparto ese proceso con ejemplos, guías y calculadoras que puedes usar con las empresas que te interesan.')
   .replace('Elige el recurso que necesitas.','Puedes buscar un concepto, hacer un cálculo o leer un análisis.')
-  .replace('Elige la métrica que necesitas. Cada calculadora tiene sus propios datos, fórmulas y resultados.','Empieza con un ejemplo o introduce las cifras de la empresa que estás analizando.')
+  .replace('Elige la métrica que necesitas. Cada calculadora tiene sus propios datos, fórmulas y resultados.','Introduce las cifras de la empresa que estás analizando o importa un archivo CSV.')
   .replace('¿Cuánto beneficio genera cada 100 de capital invertido?', '¿Cuánto beneficio operativo después de impuestos genera la empresa por cada 100 dólares de capital invertido?')
   .replace('<button id="contact-send"', '<p class="ai-contact-note">Usaré tu nombre, correo y mensaje para responder tu consulta si decides enviarla. Consulta la <a href="/privacidad/">política de privacidad</a>.</p><button id="contact-send"')
   .replace('¿Cuánto beneficio operativo genera la empresa por cada 100 de ingresos?', 'De cada 100 dólares de ingresos, ¿cuánto queda como EBITDA y cuánto como beneficio operativo?')

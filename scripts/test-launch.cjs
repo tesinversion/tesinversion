@@ -1,5 +1,19 @@
 const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),path=require('path');
 fs.mkdirSync('launch-shots',{recursive:true});
+// Test inputs are confined to CI; no demo data is exposed by the website.
+const manualFixtures={
+ 'roic':{company:'Empresa de prueba',year:2025,ebit:200,tax:25,equity:500,short:50,long:120,invest:70},
+ 'ebitda':{company:'Empresa de prueba',year:2025,revenue:200,ebit:80,da:20},
+ 'posicion-financiera':{company:'Empresa de prueba',year:2025,short:20,long:40,cash:100,securities:10},
+ 'cagr':{company:'Empresa de prueba',metric:'Ingresos',initial:100,final:150,startYear:2023,endYear:2025},
+ 'working-capital':{company:'Empresa de prueba',year:2025,inventory:20,receivables:10,payables:5,sales:200,deferredRevenue:1},
+ 'free-cash-flow':{company:'Empresa de prueba',year:2025,ebit:100,da:20,total:30,interest:-5,tax:20,reportedNetIncome:80}
+};
+async function fillManual(page,slug){
+ for(const [id,value] of Object.entries(manualFixtures[slug]))await page.locator('#'+id).fill(String(value));
+ if(slug==='free-cash-flow')await page.locator('#wc-mode').selectOption('no');
+}
+
 const fail=(...x)=>{process.exitCode=1;console.error(...x)};
 const dir='public-launch',routes=[...fs.readFileSync(dir+'/sitemap.xml','utf8').matchAll(/<loc>https:\/\/tesinversion.com([^<]+)/g)].map(m=>m[1]);
 const server=http.createServer((req,res)=>{let p=new URL(req.url,'http://localhost').pathname;if(p.endsWith('/'))p+='index.html';let file=dir+p;if(!fs.existsSync(file)){res.writeHead(404);res.end();return}res.setHeader('Content-Type',({'.html':'text/html; charset=UTF-8','.js':'application/javascript','.css':'text/css','.png':'image/png','.webp':'image/webp'})[path.extname(p)]||'text/plain');res.end(fs.readFileSync(file))}).listen(0,'127.0.0.1',async()=>{
@@ -42,8 +56,8 @@ await page.locator('#importTab').click();
 if(!await page.locator('#importBox').isVisible()||!(await page.locator('#importTab').getAttribute('aria-pressed')==='true'))fail('FCF pestaña CSV');
 await page.locator('#manualTab').click();
 if(await page.locator('#importBox').isVisible())fail('FCF pestaña manual');
-await page.locator('#fcf-example').click();
-if((await page.locator('#fcf-result').textContent())!=='75')fail('FCF example');
+await fillManual(page,'free-cash-flow');
+if((await page.locator('#fcf-result').textContent())!=='75')fail('FCF manual');
 if((await page.locator('#conversion-result').textContent())!=='93,75 %')fail('FCF conversion reported');
 await page.locator('#reportedNetIncome').fill('');
 if((await page.locator('#conversion-result').textContent())!=='—'||(await page.locator('#fcf-result').textContent())!=='75')fail('FCF missing reported income');
@@ -66,7 +80,17 @@ for(const r of routes.filter(x=>/^\/calculadoras\/.+\/$/.test(x))){
  if(await page.locator('#company').inputValue()!=='')fail('Empresa de ejemplo precargada',r);
  if(await button.isEnabled())fail('PDF disponible sin cifras',r);
  if(r.includes('working-capital')&&await page.locator('#wc-history-rows tr').count())fail('Histórico precargado',r);
- await page.locator(r.includes('free-cash-flow')?'#fcf-example':'#reset').click();
+ if(await page.locator('#reset,#fcf-example,#wc-add-year').count())fail('Control de ejemplo',r);
+ if(/cargar ejemplo|cargar año de apple|cifras de ejemplo/i.test(await page.locator('main').innerText()))fail('Texto de ejemplo',r);
+ const slug=r.split('/')[2];
+ await page.locator('#importTab').click();
+ const csvDownload=page.waitForEvent('download',{timeout:5000});
+ await page.locator(slug==='free-cash-flow'?'#fcf-csv-template':'#download').click();
+ const csvFile=await csvDownload;
+ const rows=fs.readFileSync(await csvFile.path(),'utf8').trim().split(/\r?\n/);
+ if(rows.shift()!=='campo,valor'||rows.some(row=>{const [k,v]=row.split(',');return !['scale','withWC','reportedSplit'].includes(k)&&v!=='';}))fail('Plantilla CSV con datos',r);
+ await page.locator('#manualTab').click();
+ await fillManual(page,slug);
  if(await button.isEnabled({timeout:2500})){
  const download=page.waitForEvent('download',{timeout:5000});await button.click({timeout:3000});
  const pdf=await download;if(!pdf.suggestedFilename().endsWith('.pdf'))fail('PDF',r);else console.log('PDF',width,r);

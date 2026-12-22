@@ -27,9 +27,8 @@ function mark(text){$('ai-origin-label').textContent=text;}
 function clear(){
  ids.forEach(id=>$(id).value='');$('company').value='';$('year').value='';$('split').checked=false;$('wc-mode').value='';$('fcf-csv').value='';$('fcf-csv-status').textContent='';mark('Datos manuales');update();
 }
-$('fcf-example').addEventListener('click',()=>{clear();$('company').value='Empresa de ejemplo';$('year').value='2025';$('currency').value='USD';$('scale').value='1000000';$('wc-mode').value='no';for(const [id,v] of Object.entries({ebit:100,da:20,total:30,interest:-5,tax:20,reportedNetIncome:80}))$(id).value=v;mark('Cifras de ejemplo');update();});
 $('fcf-csv-template').addEventListener('click',()=>{const physical=$('wc-mode').value==='yes',split=$('split').checked;
- const rows={ebit:100,da:20,total:30,interest:-5,tax:20,reportedNetIncome:80,scale:Number($('scale').value),withWC:physical?1:0,reportedSplit:split?1:0,...(split?{maintenance:15,growth:15}:{}),...(physical?{inv:30,rec:20,pay:25,deferred:5,invPrev:24,recPrev:19,payPrev:23,deferredPrev:4}:{})};const blob=new Blob(['campo,valor\n'+Object.entries(rows).map(x=>x.join(',')).join('\n')+'\n'],{type:'text/csv'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='plantilla-fcf.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+ const rows={ebit:'',da:'',total:'',interest:'',tax:'',reportedNetIncome:'',scale:Number($('scale').value),withWC:physical?1:0,reportedSplit:split?1:0,...(split?{maintenance:'',growth:''}:{}),...(physical?{inv:'',rec:'',pay:'',deferred:'',invPrev:'',recPrev:'',payPrev:'',deferredPrev:''}:{})};const blob=new Blob(['campo,valor\n'+Object.entries(rows).map(x=>x.join(',')).join('\n')+'\n'],{type:'text/csv'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='plantilla-fcf.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
 $('fcf-csv').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{
  if(file.size>100000)throw Error('El CSV supera 100 KB.');
  const d=window.AICalcCommon.parseCSV(await file.text(),[...ids,'scale','withWC','reportedSplit']);
@@ -37,7 +36,7 @@ $('fcf-csv').addEventListener('change',async e=>{const file=e.target.files[0];if
  if(ids.some(id=>valid(id)&&!['ebit','interest','tax','reportedNetIncome'].includes(id)&&d[id]<0))throw Error('Los importes de inventarios, cuentas comerciales, CAPEX y D&A no pueden ser negativos.');
  const test=window.AIFCF.calculate({ebit:d.ebit,da:d.da,total:d.total,interest:d.interest,tax:d.tax,reportedNetIncome:d.reportedNetIncome,scale:d.scale,reportedSplit:!!d.reportedSplit,...(d.reportedSplit?{maintenance:d.maintenance,growth:d.growth}:{}),withWC:!!d.withWC,current:{inventory:d.inv,receivables:d.rec,payables:d.pay,deferredRevenue:d.deferred,deferredRevenueState:'imported'},previous:{inventory:d.invPrev,receivables:d.recPrev,payables:d.payPrev,deferredRevenue:d.deferredPrev,deferredRevenueState:'imported'}});
  if(test.value===null)throw Error('Revisa: '+test.missing.join(' · '));
- if($('company').value==='Empresa de ejemplo'){$('company').value='';$('year').value='';}
+ 
  ids.forEach(id=>$(id).value=d[id]??'');$('scale').value=String(d.scale);$('split').checked=!!d.reportedSplit;$('wc-mode').value=d.withWC?'yes':'no';mark('Datos CSV');$('fcf-csv-status').textContent='CSV importado. Revisa empresa, moneda y ejercicio.';update();
  }catch(err){$('fcf-csv-status').textContent=err.message;}finally{e.target.value='';}});
 $('fcf-form').addEventListener('input',e=>{if(e.target.id!=='fcf-csv')mark('Datos manuales');});
