@@ -84,11 +84,10 @@ for(const r of routes.filter(x=>/^\/calculadoras\/.+\/$/.test(x))){
  if(/cargar ejemplo|cargar año de apple|cifras de ejemplo/i.test(await page.locator('main').innerText()))fail('Texto de ejemplo',r);
  const slug=r.split('/')[2];
  await page.locator('#importTab').click();
- const csvDownload=page.waitForEvent('download',{timeout:5000});
- await page.locator(slug==='free-cash-flow'?'#fcf-csv-template':'#download').click();
- const csvFile=await csvDownload;
+ const [csvFile]=await Promise.all([page.waitForEvent('download',{timeout:15000}),page.locator(slug==='free-cash-flow'?'#fcf-csv-template':'#download').click({timeout:5000})]);
  const rows=fs.readFileSync(await csvFile.path(),'utf8').trim().split(/\r?\n/);
  if(rows.shift()!=='campo,valor'||rows.some(row=>{const [k,v]=row.split(',');return !['scale','withWC','reportedSplit'].includes(k)&&v!=='';}))fail('Plantilla CSV con datos',r);
+ console.log('CSV vacío',width,r);
  await page.locator('#manualTab').click();
  await fillManual(page,slug);
  if(await button.isEnabled({timeout:2500})){
