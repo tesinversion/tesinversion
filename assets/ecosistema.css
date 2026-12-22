@@ -277,3 +277,20 @@ html:has(link[rel="canonical"][href$="/margen-de-seguridad/"]) body.ai-guide{--g
 .ai-guide main aside{border:0;border-radius:22px;background:linear-gradient(135deg,#234aab,#1b2b6b);padding:clamp(22px,4vw,35px)}.ai-guide main aside h2{color:#fff}.ai-guide main aside p{color:#e4edff}.ai-guide main aside a{background:#fff;color:#234ea4;border-radius:12px}
 @media(max-width:600px){.ai-guide .hero{padding:32px 20px 50px}.ai-guide main article{border-radius:19px;padding:22px 18px}.ai-guide article section+section{margin-top:23px;padding-top:22px}.ai-guide .ai-guide-figure{padding:16px;border-radius:17px}.ai-guide .ai-fig-steps{grid-template-columns:minmax(0,1fr);gap:7px}.ai-guide .ai-fig-step{padding:12px;gap:4px}.ai-guide .ai-fig-step strong{font-size:24px}.ai-guide .ai-fig-operator{line-height:1.1}.ai-guide .ai-fig-bar{height:21px}.ai-guide .formula{padding:15px}.ai-guide .actions{gap:9px}}
 @media(prefers-reduced-motion:reduce){.ai-guide *{transition:none!important}}
+
+/* Financial statement lookup: shared across every calculator. */
+.ai-calculator .below{align-items:start}
+.ai-calculator .below .ai-source-guide{align-self:start;background:linear-gradient(155deg,var(--tool-soft,#edf3fc),#fff 72%);border:1px solid var(--tool-tint,#dbe5f4);border-top:3px solid var(--tool-accent,#527dbe);box-shadow:0 5px 22px #22365b0b;padding:22px 24px}
+.ai-calculator .ai-source-guide h2{font-size:20px;line-height:1.35;color:#1b2b6b;margin:0 0 17px;letter-spacing:-.025em}
+.ai-calculator .ai-source-group+.ai-source-group{margin-top:18px}
+.ai-calculator .ai-source-group h3{margin:0 0 5px;font-size:12px;font-weight:700;color:var(--tool-ink,#355d98);line-height:1.45}
+.ai-calculator .ai-source-group dl{margin:0;padding:0}
+.ai-calculator .ai-source-row{padding:8px 0;border-bottom:1px solid #dce4ef;min-width:0;overflow-wrap:anywhere}
+.ai-calculator .ai-source-row:last-child{border-bottom:0}
+.ai-calculator .ai-source-row dt{font-size:13px;font-weight:650;color:#1b2b6b;line-height:1.4;margin:0 0 2px}
+.ai-calculator .ai-source-row dd{font-size:12px;color:#46566e;line-height:1.5;margin:0}
+.ai-calculator .ai-source-guide .ai-source-note{border-top:1px solid #dce4ef;margin:15px 0 0;padding-top:12px;color:#46566e;font-size:12px;line-height:1.55}
+.ai-calculator .ai-source-links{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:12px;font-size:12px;color:#46566e;line-height:1.5}
+.ai-calculator .ai-source-links a{font-weight:650;color:#1b2b6b;text-underline-offset:3px}
+.ai-calculator #tus-datos .status:empty{display:none}
+@media(max-width:720px){.ai-calculator .below .ai-source-guide{padding:18px}.ai-calculator .ai-source-guide h2{font-size:18px}.ai-calculator .ai-source-group+.ai-source-group{margin-top:14px}}

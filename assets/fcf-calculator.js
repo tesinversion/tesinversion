@@ -15,7 +15,7 @@ function update(){
  $('resultCompany').textContent=$('company').value.trim()||'Empresa no indicada';
  $('interpretation').textContent=r.value===null?'Introduce las cifras para calcular el flujo de caja libre.':r.value<0?'El flujo de caja libre calculado es negativo.':r.value===0?'El flujo de caja libre calculado es cero.':'El flujo de caja libre calculado es positivo.';
  $('fcf-equation').textContent=r.value===null?'':money(read('ebit'))+' + '+money(read('da'))+' − '+money(r.capex.selected)+' + ('+money(read('interest'))+') − ('+money(read('tax'))+')'+(withWC===true?' − ('+money(r.delta)+')':'')+' = '+money(r.value);
- $('fcf-status').textContent=ids.every(id=>$(id).value===''&&!$(id).validity?.badInput)?'Introduce las cifras del ejercicio y selecciona el modelo de negocio.':r.missing.length?'Completa o revisa: '+r.missing.join(' · '):'Resultado calculado con la metodología de Arquitectura de la Inversión.';
+ $('fcf-status').textContent=ids.every(id=>$(id).value===''&&!$(id).validity?.badInput)?'':r.missing.length?'Completa o revisa: '+r.missing.join(' · '):'';
 }
 function mark(text){$('ai-origin-label').textContent=text;}
 function clear(){

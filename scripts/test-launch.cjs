@@ -77,6 +77,8 @@ for(const r of routes.filter(x=>/^\/calculadoras\/.+\/$/.test(x))){
  if(await page.locator('#reset,#fcf-example,#wc-add-year').count())fail('Control de ejemplo',r);
  if(/cargar ejemplo|cargar año de apple|cifras de ejemplo/i.test(await page.locator('main').innerText()))fail('Texto de ejemplo',r);
  const slug=r.split('/')[2];
+ if(await page.locator('.ai-source-guide').count()!==1||!await page.locator('.ai-source-guide h2').isVisible()||await page.locator('.ai-source-guide dl dt').count()<3)fail('Guía de cifras',r);
+ if(slug==='roic'&&(/El patrimonio ya refleja|Short-term debt · Sin arrendamientos|Long-term debt · Sin arrendamientos|Introduce las cifras del ejercicio para comenzar/.test(await page.locator('#tus-datos').innerText())||await page.locator('#status').innerText()!==''))fail('ROIC texto inicial',r);
  if(await page.locator('#manualTab,#importTab,#importBox,#file,#fcf-csv,#pickCsv,#download,#fcf-csv-template,input[type=file]').count())fail('Control de importación',r);
  if(/importar CSV|cargar CSV|plantilla CSV|archivos CSV/i.test(await page.locator('body').innerText()))fail('Texto de importación',r);
  await fillManual(page,slug);
