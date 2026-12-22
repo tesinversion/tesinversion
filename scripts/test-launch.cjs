@@ -66,6 +66,9 @@ for(route of routes){
  if(width!==320)await page.screenshot({path:'launch-shots/page'+width+'-'+routes.indexOf(route)+'.png',fullPage:true,animations:'disabled'});
 }
 await page.goto(base+'/');
+if(await page.locator('.ai-per-hero-cta').getAttribute('href')!=='/calculadoras/per/'||await page.locator('#home-per-today').textContent()!=='—')fail('PER portada');
+await page.locator('#home-per-eps').fill('5');await page.locator('#home-per-multiple').fill('25');await page.locator('#home-per-growth').fill('10');
+if(await page.locator('#home-per-today').textContent()!=='125,00'||await page.locator('#home-per-future').textContent()!=='201,31')fail('PER rápido portada');
 if(width<=375){await page.locator('.ai-menu-toggle').click({timeout:3000});if(!await page.locator('.ai-site-nav a[href="/diccionario/"]').isVisible())fail('menu');}
 // Check the real FCF calculation, incomplete WC and manual input in the public build.
 await page.goto(base+'/calculadoras/free-cash-flow/');
@@ -86,6 +89,7 @@ if((await page.locator('#fcf-result').textContent())!=='75')fail('FCF restauraci
 await page.locator('#ai-report-add').click();
 if(!await page.locator('#ai-report-status').textContent().then(x=>x.includes('añadido')||x.includes('actualizado')))fail('FCF basket');
 await page.goto(base+'/calculadoras/');
+if(await page.locator('.ai-catalog-grid > .ai-catalog-card').first().getAttribute('href')!=='/calculadoras/per/')fail('PER primero catálogo');
 if(!await page.locator('#ai-report-list').innerText().then(x=>x.includes('Free Cash Flow')))fail('FCF consolidated');
 for(const r of routes.filter(x=>/^\/calculadoras\/.+\/$/.test(x))){
  await page.goto(base+r);

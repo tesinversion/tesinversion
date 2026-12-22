@@ -307,3 +307,34 @@ html:has(link[rel="canonical"][href$="/margen-de-seguridad/"]) body.ai-guide{--g
 .ai-calculator .ai-calc-stack>.ai-metric-note h3{margin:0 0 8px;color:#79572A;font-size:14px;font-weight:700;line-height:1.4}
 .ai-calculator .ai-calc-stack>.ai-metric-note p{margin:0;color:#344054;font-size:13px;line-height:1.65;overflow-wrap:anywhere}
 .ai-calculator .ai-calc-stack>.ai-metric-note p+p{margin-top:8px}
+
+/* Featured PER valuation on the home and catalog. */
+.ai-home .ai-per-hero-intro{font-size:13px;color:#c5d8ff;margin:10px 0 15px}
+.ai-home .ai-per-hero-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ai-home .ai-per-hero-fields>div{min-width:0}
+.ai-home .ai-per-hero-fields .ai-per-hero-growth{grid-column:1/-1}
+.ai-home .ai-per-hero-fields label{display:block;font-size:12px;font-weight:600;color:#e3ebff;margin-bottom:6px;line-height:1.4}
+.ai-home .ai-per-hero-fields label span{color:#b5c7ed;font-weight:400}
+.ai-home .ai-per-hero-fields input{width:100%;min-width:0;box-sizing:border-box;font:inherit;font-size:16px;font-variant-numeric:tabular-nums;background:#fff;color:#172754;border:1px solid #c1cde8;border-radius:9px;padding:10px 12px;min-height:44px}
+.ai-home .ai-per-hero-fields input:focus-visible{outline:3px solid #a8c3ff;outline-offset:2px}
+.ai-home .ai-per-hero-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
+.ai-home .ai-per-hero-results>div{min-width:0;border:1px solid #ffffff25;background:#ffffff0a;padding:12px;border-radius:12px}
+.ai-home .ai-per-hero-results span{display:block;color:#d9e4ff;font-size:11px;line-height:1.45}
+.ai-home .ai-per-hero-results strong{display:block;margin-top:5px;font-size:clamp(22px,3vw,33px);line-height:1.2;letter-spacing:-.04em;color:#fff;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ai-home .ai-per-hero .board-note{margin:12px 0 7px;line-height:1.5}
+.ai-home .hero .ai-per-hero-cta{border-top:1px solid #ffffff25;margin-top:6px;color:#fff}
+.ai-home .ai-per-feature h3{font-size:26px;line-height:1.2;letter-spacing:-.035em;color:var(--ai-navy);margin:0 0 10px}
+.ai-home .ai-per-feature>p{font-size:14px;line-height:1.6;color:var(--ai-muted);margin:0 0 18px}
+.ai-home .ai-per-feature-formula{padding:16px;border-radius:13px;background:#eef2ff;border:1px solid #dce5ff;color:#294794}
+.ai-home .ai-per-feature-formula small{display:block;font-size:11px;margin-bottom:5px}
+.ai-home .ai-per-feature-formula strong{font-size:17px;line-height:1.4;display:block}
+.ai-home .ai-per-feature ul{padding-left:18px;margin:16px 0;color:var(--ai-muted);font-size:13px;line-height:1.7}
+.ai-home .ai-per-feature-link{display:inline-flex;align-items:center;min-height:44px;gap:10px;font-weight:650}
+.ai-catalog .ai-catalog-featured{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.55fr);grid-template-areas:"top footer" "title footer" "description footer";column-gap:28px;background:linear-gradient(130deg,#eef2ff,#fff 75%);border-color:#bdcdfb;border-top:3px solid #4b67be}
+.ai-catalog .ai-catalog-featured .ai-catalog-card-top{grid-area:top;justify-content:flex-start;gap:12px;margin-bottom:12px}
+.ai-catalog .ai-catalog-featured h2{grid-area:title;font-size:clamp(22px,3vw,29px)}
+.ai-catalog .ai-catalog-featured p{grid-area:description;margin:0}
+.ai-catalog .ai-catalog-featured .ai-catalog-card-bottom{grid-area:footer;justify-content:center;margin:0;border-top:0;border-left:1px solid #cbd7ef;padding:10px 0 10px 25px}
+.ai-catalog .ai-catalog-featured .ai-catalog-card-bottom strong{color:#294794}
+@media(max-width:600px){.ai-catalog .ai-catalog-featured{display:flex;gap:0}.ai-catalog .ai-catalog-featured .ai-catalog-card-bottom{border-left:0;border-top:1px solid #cbd7ef;padding:12px 0 0;margin-top:14px}}
+@media(max-width:360px){.ai-home .ai-per-hero-fields{grid-template-columns:minmax(0,1fr)}.ai-home .ai-per-hero-results>div{padding:9px}}
