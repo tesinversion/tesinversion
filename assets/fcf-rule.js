@@ -12,18 +12,13 @@ const wc=x=>{
  const value=x.inventory+x.receivables-x.payables-(d??0);
  return finite(value)?value:null;
 };
-// Metodología propia: intereses con signo de ingreso (+) o gasto (-).
-function netIncome({ebit,da,interest,tax}={}){
- if(![ebit,da,interest,tax].every(finite)||da<0)return null;
- const value=ebit+interest-tax; // (EBIT + D&A) - D&A
- return finite(value)?value:null;
-}
+// El beneficio neto se importa o introduce directamente desde el informe; no se reconstruye.
 function conversion(fcf,net){
  if(!finite(fcf)||!finite(net)||net<=0)return null;
  const value=fcf/net*100;
  return finite(value)?value:null;
 }
-function calculate({ebit,da,total,maintenance,growth,reportedSplit,interest,tax,withWC,current,previous,scale=1}){
+function calculate({ebit,da,total,maintenance,growth,reportedSplit,interest,tax,reportedNetIncome,withWC,current,previous,scale=1}){
  const capex=allocate({total,da,maintenance,growth,reportedSplit,scale}),missing=[];
  for(const [key,val] of [['EBIT',ebit],['D&A del flujo operativo',da],['Intereses netos del P&L',interest],['Impuesto del P&L',tax]])if(!finite(val)||(key.startsWith('D&A')&&val<0))missing.push(key);
  if(capex.selected==null)missing.push('CAPEX de mantenimiento');
@@ -32,7 +27,7 @@ function calculate({ebit,da,total,maintenance,growth,reportedSplit,interest,tax,
  const delta=withWC===false?0:withWC===true?wcChange(current,previous,null,null,null).delta:null;
  if(withWC===true&&!finite(delta))missing.push('Dos cierres de Working Capital');
  const value=missing.length?null:ebit+da-capex.selected+interest-tax-delta;
- const net=netIncome({ebit,da,interest,tax});
+ const net=finite(reportedNetIncome)?reportedNetIncome:null;
  return {value:finite(value)?value:null,netIncome:net,conversion:conversion(value,net),missing,capex,delta:withWC===false?null:delta,currentWC:curr,previousWC:prev,withWC};
 }
 // Revisión por identidad estable; SIC solo cuando identifica claramente actividad física o digital.
@@ -93,16 +88,16 @@ function profileTemplate(profile,override=null){
   const f=row?.fields||{},start=f.ebit?.start,priorCandidate=years[i+1]||(i===4?profile.wcOpening:null),prior=adjacent(row,priorCandidate)?priorCandidate:null;
   const same=k=>start&&f[k]?.start===start?read(row,k):null;
   const current=withWC===true?verifiedBalance(row,cik):null,previous=withWC===true?verifiedBalance(prior,cik):null;
-  const input={ebit:same('ebit'),da:f.da?.statement==='cash-flow-operating'?same('da'):null,total:same('capexTotal'),maintenance:same('capexMaintenance'),growth:same('capexGrowth'),reportedSplit:f.capexSplitReview?.state==='review',interest:f.interestNet?.statement==='income-statement'?same('interestNet'):null,tax:same('tax'),withWC,current,previous,scale:1e6};
+  const input={ebit:same('ebit'),da:f.da?.statement==='cash-flow-operating'?same('da'):null,total:same('capexTotal'),maintenance:same('capexMaintenance'),growth:same('capexGrowth'),reportedSplit:f.capexSplitReview?.state==='review',interest:f.interestNet?.statement==='income-statement'?same('interestNet'):null,tax:same('tax'),reportedNetIncome:f.netIncomeDiluted?.tag==='NetIncomeLossAvailableToCommonStockholdersDiluted'?same('netIncomeDiluted'):null,withWC,current,previous,scale:1e6};
   const result=calculate(input),sales=read(row,'revenue'),cost=f.revenue?.start&&f.revenue.start===f.cost?.start?read(row,'cost'):null;
   const wcData=withWC===true?wcChange(current,previous,sales,cost,read(prior,'revenue')):null;
   return {end:row.end,input,result,workingCapital:wcData,sales,cost,source:sourceURL(row),balanceSource:sourceURL(commercialEntry(row,cik)),balanceReportEnd:commercialEntry(row,cik)?.report?.reportEnd||row.end,priorEnd:prior?.end||null};
  });
  const consecutive=years.length===5&&years.slice(0,-1).every((r,i)=>adjacent(r,years[i+1]));
  const cumulative=consecutive&&rows.every(r=>finite(r.result.value)&&finite(r.result.netIncome))?conversion(rows.reduce((n,r)=>n+r.result.value,0),rows.reduce((n,r)=>n+r.result.netIncome,0)):null;
- return {version:'adi-financial-template-v1',policy,withWC,rows,cumulative};
+ return {version:'adi-financial-template-v2',policy,withWC,rows,cumulative};
 }
-const api={calculate,wcPolicy,wc,netIncome,conversion,wcMetrics,wcChange,sourceURL,readVerified,profileTemplate};
+const api={calculate,wcPolicy,wc,conversion,wcMetrics,wcChange,sourceURL,readVerified,profileTemplate};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 else root.AIFCF=Object.freeze(api);
 })(globalThis);
