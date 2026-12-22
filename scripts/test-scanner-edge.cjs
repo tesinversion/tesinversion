@@ -5,7 +5,7 @@ const CIK='123',ACC='0000000123-26-000001',end='2025-12-31',filed='2026-02-01',s
 const sub={cik:CIK,sic:'3571',name:'Example',tickers:['TEST'],filings:{recent:{form:['10-K'],accessionNumber:[ACC],reportDate:[end],filingDate:[filed],primaryDocument:['test.htm']}}};
 const fact=(n,extra={})=>({start,end,filed,accn:ACC,form:'10-K',val:n*1e6,...extra});
 const rows=(...a)=>({units:{USD:a}});
-const facts={cik:CIK,facts:{'us-gaap':{Revenues:rows(fact(100)),SalesRevenueNet:rows(fact(95)),OperatingIncomeLoss:rows(null,fact(20)),NetIncomeLoss:rows(fact(10)),CostOfRevenue:rows(fact(60)),InventoryNet:rows(fact(10,{start:undefined})),AccountsReceivableNetCurrent:rows(fact(15,{start:undefined})),AccountsPayableCurrent:rows(fact(30,{start:undefined})),SellingGeneralAndAdministrativeExpense:rows(fact(20)),LongTermDebtCurrent:rows(fact(7,{start:undefined})),OperatingLeaseLiabilityCurrent:rows(fact(8,{start:undefined}))},custom:{resultado:{label:'Resultado de explotación',units:{USD:[fact(999)]}}}}};
+const facts={cik:CIK,facts:{'us-gaap':{Revenues:rows(fact(100)),SalesRevenueNet:rows(fact(95)),OperatingIncomeLoss:rows(null,fact(20)),NetIncomeLoss:rows(fact(10)),NetIncomeLossAvailableToCommonStockholdersDiluted:rows(fact(10)),CostOfRevenue:rows(fact(60)),InventoryNet:rows(fact(10,{start:undefined})),AccountsReceivableNetCurrent:rows(fact(15,{start:undefined})),AccountsPayableCurrent:rows(fact(30,{start:undefined})),SellingGeneralAndAdministrativeExpense:rows(fact(20)),LongTermDebtCurrent:rows(fact(7,{start:undefined})),OperatingLeaseLiabilityCurrent:rows(fact(8,{start:undefined}))},custom:{resultado:{label:'Resultado de explotación',units:{USD:[fact(999)]}}}}};
 const expected=buildAnnual(sub,facts);assert.equal(expected.eligibility,'eligible');assert.equal(expected.years[0].fields.revenue.value,100);assert.equal(expected.years[0].fields.ebit.value,20);assert.equal(expected.years[0].fields.inventory.value,10);assert.equal(expected.years[0].fields.receivables.value,15);assert.equal(expected.years[0].fields.payables.value,30);assert.equal(expected.years[0].fields.debtCP.value,null);assert.ok(expected.years[0].fields.debtCP.hints.some(x=>x.tag==='LongTermDebtCurrent'));assert.ok(!expected.years[0].fields.debtCP.hints.some(x=>x.tag==='OperatingLeaseLiabilityCurrent'));
 // Five visible annual reports plus the exact prior-year comparative balance.
 {
@@ -18,7 +18,7 @@ const expected=buildAnnual(sub,facts);assert.equal(expected.eligibility,'eligibl
  for(const y of years){
   const acc='0000000123-'+String(y+1).slice(2)+'-000001',close=y+'-12-31',file=(y+1)+'-02-01';
   for(const [key,val] of Object.entries({form:'10-K',accessionNumber:acc,reportDate:close,filingDate:file,primaryDocument:'test.htm'}))recent[key].push(val);
-  for(const [key,n] of Object.entries({Revenues:100,OperatingIncomeLoss:20,NetIncomeLoss:10}))gaap[key].units.USD.push(fact(n,{accn:acc,start:y+'-01-01',end:close,filed:file}));
+  for(const [key,n] of Object.entries({Revenues:100,OperatingIncomeLoss:20,NetIncomeLoss:10,NetIncomeLossAvailableToCommonStockholdersDiluted:10}))gaap[key].units.USD.push(fact(n,{accn:acc,start:y+'-01-01',end:close,filed:file}));
   for(const [key,n] of Object.entries({InventoryNet:10,AccountsReceivableNetCurrent:15,AccountsPayableCurrent:30}))for(const z of [y,y-1])gaap[key].units.USD.push(fact(n,{accn:acc,start:undefined,end:z+'-12-31',filed:file}));
  }
  gaap.ContractWithCustomerLiabilityCurrent=rows(fact(2,{accn:'0000000123-22-000001',start:undefined,end:'2020-12-31',filed:'2022-02-01'}));
@@ -67,7 +67,7 @@ async function req(body={action:'scanner',cik:CIK},headers={},method='POST'){ret
   });
   const result=await service({action:'scanner',cik:CIK});
   assert.equal(result.interruption,code==='offline'?'upstream_unavailable':code);
-  assert.equal(result.years[0].fields.netIncome.value,10);
+  assert.equal(result.years[0].fields.netIncome.value,10);assert.equal(result.years[0].fields.netIncomeDiluted.value,10);
   assert.equal(requests,1);
  }
  const {reviewAmendment}=require('../lib/scanner-annual.cjs');
@@ -246,7 +246,7 @@ console.log('Scanner edge: shared engine, auth/allowlist, origin, daily limit, u
  assert.equal(resolve({LongTermDebt:balance(10),LongTermDebtCurrent:balance(20)}).debtLP.value,null);
  const group={StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest:balance(40),MinorityInterest:balance(2),ProfitLoss:amt(9),NetIncomeLossAttributableToNoncontrollingInterest:amt(-1)};
  assert.equal(resolve(group).equity.value,38);
- assert.equal(resolve(group).netIncome.value,10);
+ assert.equal(resolve(group).netIncome.value,null);
  assert.equal(resolve({...group,MinorityInterest:undefined}).equity.value,null);
  assert.equal(resolve({...group,NetIncomeLoss:amt(8)}).netIncome.value,8);
  assert.equal(resolve({...group,NetIncomeLossAttributableToNoncontrollingInterest:rows(fact(1,{start:'2025-01-02'}))}).netIncome.value,null);

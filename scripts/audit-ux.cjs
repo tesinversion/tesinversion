@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const axe=require.resolve('axe-core/axe.min.js');
 const root='http://127.0.0.1:8765';
-const routes=['/','/diccionario/','/calculadoras/','/calculadoras/roic/','/calculadoras/ebitda/','/calculadoras/posicion-financiera/','/calculadoras/beneficio-neto/','/calculadoras/cagr/','/calculadoras/working-capital/','/roic/','/wacc/','/dcf/','/flujo-de-caja-libre/','/margen-de-seguridad/','/contacto/','/cuenta/'];
+const routes=['/','/diccionario/','/calculadoras/','/calculadoras/roic/','/calculadoras/ebitda/','/calculadoras/posicion-financiera/','/calculadoras/cagr/','/calculadoras/working-capital/','/roic/','/wacc/','/dcf/','/flujo-de-caja-libre/','/margen-de-seguridad/','/contacto/','/cuenta/'];
 const widths=[320,390,768,1440],report={views:[],functional:[],issues:[]};
 const output='ux-audit';fs.mkdirSync(output,{recursive:true});
 (async()=>{
@@ -85,7 +85,7 @@ for(const width of widths){
     const searchResults=(await page.locator('.search-hd h2').innerText()).includes('ROIC')&&(await page.locator('.terms-list').count())>0;
     await page.goto(root+'/#explorar',{waitUntil:'domcontentloaded'});
     await page.locator('.ai-menu-toggle').waitFor({state:'attached'});
-    const toolLinks=['/calculadoras/roic/','/calculadoras/ebitda/','/calculadoras/posicion-financiera/','/calculadoras/beneficio-neto/','/calculadoras/cagr/','/calculadoras/working-capital/','/calculadoras/free-cash-flow/'];
+    const toolLinks=['/calculadoras/roic/','/calculadoras/ebitda/','/calculadoras/posicion-financiera/','/calculadoras/cagr/','/calculadoras/working-capital/','/calculadoras/free-cash-flow/'];
     const guideLinks=['/roic/','/flujo-de-caja-libre/','/wacc/','/dcf/','/margen-de-seguridad/'];
     const actualTools=await page.locator('#calculadoras .ai-home-tool').evaluateAll(es=>es.map(e=>e.getAttribute('href')));
     const actualGuides=await page.locator('#explorar .guide-links a').evaluateAll(es=>es.map(e=>e.getAttribute('href')));
@@ -254,10 +254,10 @@ for(const width of widths){
    }
    if(route==='/calculadoras/'){
     const catalog=await page.locator('.ai-catalog-grid .ai-catalog-card').evaluateAll(es=>es.map(e=>({href:e.getAttribute('href'),name:e.querySelector('h2').textContent,fit:e.scrollWidth<=e.clientWidth+2,cta:e.querySelector('.ai-catalog-card-bottom strong').getBoundingClientRect().height>=44,oneLink:!e.querySelector('a'),icon:e.querySelector('svg')?.getAttribute('aria-hidden')==='true'})));
-    const expected=['roic','ebitda','posicion-financiera','beneficio-neto','cagr','working-capital','free-cash-flow'].map(s=>'/calculadoras/'+s+'/');
+    const expected=['roic','ebitda','posicion-financiera','cagr','working-capital','free-cash-flow'].map(s=>'/calculadoras/'+s+'/');
     const destinations=await Promise.all(expected.map(async href=>(await context.request.get(root+href)).status()===200));
     const note=await page.locator('.ai-catalog-method').innerText();
-    const c01={route,width,block:'C01',count:catalog.length===7,order:JSON.stringify(catalog.map(x=>x.href))===JSON.stringify(expected),cards:catalog.every(x=>x.name&&x.fit&&x.cta&&x.oneLink&&x.icon),destinations:destinations.every(Boolean),method:note.includes('CSV')&&note.includes('SEC')&&note.includes('pruebas'),noDemoLink:await page.locator('.ai-catalog-intro a[href="/cuenta/"]').count()===0,roic:!(await page.locator('.ai-catalog-card').first().innerText()).includes('descontar el efectivo')};
+    const c01={route,width,block:'C01',count:catalog.length===6,order:JSON.stringify(catalog.map(x=>x.href))===JSON.stringify(expected),cards:catalog.every(x=>x.name&&x.fit&&x.cta&&x.oneLink&&x.icon),destinations:destinations.every(Boolean),method:note.includes('CSV')&&note.includes('SEC')&&note.includes('pruebas'),noDemoLink:await page.locator('.ai-catalog-intro a[href="/cuenta/"]').count()===0,roic:!(await page.locator('.ai-catalog-card').first().innerText()).includes('descontar el efectivo')};
     report.functional.push(c01);if(Object.entries(c01).filter(([k])=>!['route','width','block'].includes(k)).some(([,v])=>!v))report.issues.push(c01);
    }
    if(route.startsWith('/calculadoras/')&&route!=='/calculadoras/'){
@@ -306,7 +306,7 @@ for(const width of widths){
      await page.locator('#reset').click();await page.locator('#manualTab').click();
      const c03={route,width,block:'C03',missingDA,zeroRevenue,negative,quarter,contextLabel,csv};report.functional.push(c03);if(Object.entries(c03).filter(([k])=>!['route','width','block'].includes(k)).some(([,v])=>!v))report.issues.push(c03);
     }
-    if(['/calculadoras/roic/','/calculadoras/ebitda/','/calculadoras/posicion-financiera/','/calculadoras/beneficio-neto/','/calculadoras/cagr/','/calculadoras/working-capital/'].includes(route)){
+    if(['/calculadoras/roic/','/calculadoras/ebitda/','/calculadoras/posicion-financiera/','/calculadoras/cagr/','/calculadoras/working-capital/'].includes(route)){
      const field=route.includes('posicion-financiera')?'#cash':route.includes('cagr')?'#final':route.includes('working-capital')?'#sales':'#ebit';
      const original=await page.locator(field).inputValue();await page.locator('#secTab').click();
      const singleFlow=(await page.locator('#secLiveQuery').count())===1&&(await page.locator('#secQuery,#secApply,#secLive').count())===0;

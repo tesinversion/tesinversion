@@ -23,7 +23,7 @@ const balance=(row,amzn)=>{const r=amzn?row?.wcCommercial:row;const f=row?.field
  const standard=profileTemplate(p),args=standard.rows[0].input,result=standard.rows[0].result;
  if(args.interest===null&&t.interest!==null){const facts=await client.facts(t.cik);const tags=Object.entries(facts.facts['us-gaap']).filter(([k,v])=>/Interest|InvestmentIncome/.test(k)).map(([k,v])=>[k,(v.units?.USD||[]).filter(x=>x.accn===row.report.accession&&x.end===row.end&&x.start).map(x=>x.val/1e6)]).filter(([,v])=>v.length);console.log('INTEREST_TAGS',t.ticker,JSON.stringify(tags));}
 
- console.log(JSON.stringify({ticker:t.ticker,period:row.end,source:row.report.url,args,actual:result,fieldStates:Object.fromEntries(['da','capexTotal','capexPPE','capexIntangibles','interestNet'].map(k=>[k,f[k]||null])),wcCommercial:row.wcCommercial?.fields,previousCommercial:prev?.wcCommercial?.fields}));
+ console.log(JSON.stringify({ticker:t.ticker,period:row.end,source:row.report.url,args,actual:result,fieldStates:Object.fromEntries(['da','capexTotal','capexPPE','capexIntangibles','interestNet','netIncomeDiluted'].map(k=>[k,f[k]||null])),wcCommercial:row.wcCommercial?.fields,previousCommercial:prev?.wcCommercial?.fields}));
  try{
   assert.equal(row.end,t.end,'reference fiscal period changed; review benchmark');
   for(const [k,expected] of Object.entries({ebit:t.ebit,da:t.da,total:t.capex,tax:t.tax,interest:t.interest}))assert.equal(args[k],expected,k);
@@ -42,11 +42,11 @@ const balance=(row,amzn)=>{const r=amzn?row?.wcCommercial:row;const f=row?.field
    const h=p.years.find(x=>x.end==='2024-12-31');assert.ok(h,'FY24');
    assert.equal(h.fields.da?.statement,'cash-flow-operating','historical D&A statement');assert.equal(val(h,'da'),15498);
    assert.equal(val(h,'capexTotal'),37256);assert.equal(h.fields.interestNet?.statement,'income-statement','historical interest statement');
-   const historical=calculate({ebit:val(h,'ebit'),da:val(h,'da'),total:val(h,'capexTotal'),interest:val(h,'interestNet'),tax:val(h,'tax'),withWC:false,scale:1e6});
+   const historical=calculate({ebit:val(h,'ebit'),da:val(h,'da'),total:val(h,'capexTotal'),interest:val(h,'interestNet'),tax:val(h,'tax'),reportedNetIncome:val(h,'netIncomeDiluted'),withWC:false,scale:1e6});
    assert.ok(Number.isFinite(historical.value),'historical FCF');assert.deepEqual(historical,calculate(standard.rows.find(x=>x.end===h.end).input));
    const oldest=p.years[4];assert.equal(oldest?.end,'2021-12-31','fifth fiscal period');
    assert.equal(val(oldest,'ebit'),46753);assert.equal(val(oldest,'da'),7967);assert.equal(val(oldest,'interestNet'),461);assert.equal(val(oldest,'tax'),7914);
-   assert.equal(annual[4].value,39300);assert.ok(Number.isFinite(cumulative),'five-year cumulative FCF conversion');console.log('META FY24 verified',JSON.stringify(historical));
+   assert.equal(annual[4].value,39300);if(annual.every(r=>Number.isFinite(r.netIncome))){assert.ok(Number.isFinite(cumulative),'five-year cumulative FCF conversion');}else assert.equal(cumulative,null,'missing diluted numerator must block conversion');console.log('META FY24 verified',JSON.stringify(historical));
   }
   if(!p.fcfHistoryInterruption)captures.push({cik:String(t.cik).padStart(10,'0'),ticker:t.ticker,capturedAt:new Date().toISOString(),profile:p});
  }catch(e){failures.push(t.ticker+': '+e.message);}

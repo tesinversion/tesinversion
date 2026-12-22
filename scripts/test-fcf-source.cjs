@@ -108,9 +108,6 @@ assert.equal(methodology.wc({...wcBase,deferredRevenueState:'review'}),null);
 assert.equal(methodology.wc({...wcBase,deferredRevenueState:'imported'}),null);
 assert.equal(methodology.wc({...wcBase,deferredRevenueState:'not_reported'}),120);
 assert.equal(methodology.wc({...wcBase,deferredRevenue:-1}),null);
-assert.equal(methodology.netIncome({ebit:100,da:20,interest:-10,tax:15}),75);
-assert.equal(methodology.netIncome({ebit:100,da:20,interest:10,tax:15}),95);
-assert.equal(methodology.netIncome({ebit:100,da:20,interest:null,tax:15}),null);
 assert.equal(methodology.conversion(75,75),100);
 assert.equal(methodology.conversion(75,0),null);
 assert.equal(methodology.conversion(-20,100),-20);
@@ -125,25 +122,12 @@ assert.equal(verifyDeferredRevenue(sheet(line('us-gaap:AccountsPayableCurrent','
 assert.equal(verifyDeferredRevenue(sheet(line('custom:DeferredRevenueCurrent','Unearned revenue',20)),report,balanceFacts).value,20);
 assert.equal(verifyDeferredRevenue(sheet(line('custom:DeferredAndOther','Deferred revenue and other liabilities',20)),report,balanceFacts).state,'review');
 assert.equal(verifyDeferredRevenue('',report,balanceFacts).balanceVerified,undefined);
-const result=methodology.calculate({ebit:100,da:20,total:30,interest:-5,tax:10,withWC:true,current:{...wcBase,deferredRevenue:30},previous:{...wcBase,deferredRevenue:10}});
-assert.equal(result.delta,-20);assert.equal(result.value,105);assert.equal(result.netIncome,85);assert.equal(result.conversion,105/85*100);
+const result=methodology.calculate({ebit:100,da:20,total:30,interest:-5,tax:10,reportedNetIncome:90,withWC:true,current:{...wcBase,deferredRevenue:30},previous:{...wcBase,deferredRevenue:10}});
+assert.equal(result.delta,-20);assert.equal(result.value,105);assert.equal(result.netIncome,90);assert.equal(result.conversion,105/90*100);
 assert.equal(methodology.calculate({ebit:100,da:20,total:30,interest:-5,tax:10,withWC:false,current:{...wcBase,deferredRevenueState:'review'}}).value,85);
 assert.equal(methodology.wcPolicy({cik:'909832'}),true);assert.equal(methodology.wcPolicy({cik:'789019'}),false);
 console.log('Deferred revenue balance proof and combined FCF methodology OK');
 
-;(async()=>{
- const {createAccountService}=require('../lib/sec-calculator-extra.cjs');
- const sub={cik:'123',name:'Example Company',filings:{recent:{form:['10-K'],accessionNumber:[accession],reportDate:[end],filingDate:[filed],primaryDocument:['test.htm']}}};
- const input={action:'import',calculator:'beneficio-neto',cik:'123',accession};
- const client={submissions:async()=>sub,facts:async()=>facts,statement:async()=>ctx+cfo+pnl};
- let result=await createAccountService(client)(input);
- assert.equal(result.fields.da.value,200);assert.equal(result.fields.interestNet.value,50);
- assert.equal(result.fields.da.statement,'cash-flow-operating');assert.equal(result.fields.interestNet.statement,'income-statement');
- assert.equal(result.fields.nonoperating,undefined);assert.equal(result.fields.discontinued,undefined);
- result=await createAccountService({...client,statement:async()=>ctx+pnl})(input);assert.equal(result.fields.da.state,'review');assert.equal(result.fields.interestNet.value,50);
- result=await createAccountService({...client,statement:async()=>{throw Error('daily_limit')}})(input);assert.equal(result.fields.da.state,'review');assert.equal(result.fields.interestNet.state,'review');
- console.log('Beneficio neto SEC: procedencia, intereses estrictos y ausencia verificada OK');
-})().catch(e=>{console.error(e);process.exitCode=1});
 
 assert.equal(verifyDeferredRevenue(sheet(line('custom:DeferredMembershipFees','Deferred membership fees',30)),report,balanceFacts).value,30);
 assert.equal(verifyDeferredRevenue(sheet(line('custom:DeferredSubscriptionRevenue','Deferred subscription revenue',20)),report,balanceFacts).value,20);
@@ -155,13 +139,13 @@ console.log('Membership and subscription deferred revenue aliases verified');
  const m=methodology, make=(y,cik='123')=>{
   const accession='0000000123-'+String(y).slice(2)+'-000001',end=y+'-12-31',url='https://www.sec.gov/Archives/edgar/data/'+cik+'/'+accession.replace(/-/g,'')+'/test.htm';
   const report={cik,accession,end,url,form:'10-K'};
-  const inputs={ebit:100,da:20,capexTotal:30,interestNet:5,tax:10,revenue:200,cost:100,inventory:40+y-2020,receivables:30,payables:20,deferredRevenue:10};
+  const inputs={ebit:100,da:20,capexTotal:30,interestNet:5,tax:10,netIncomeDiluted:90,revenue:200,cost:100,inventory:40+y-2020,receivables:30,payables:20,deferredRevenue:10};
   const fields=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,{state:'imported',value:v,original:v,unit:'USD',scale:'millones',source:url,tag:k,accession,end,start:['inventory','receivables','payables','deferredRevenue'].includes(k)?null:y+'-01-01'}]));
-  fields.da.statement='cash-flow-operating';fields.interestNet.statement='income-statement';return {end,report,fields};
+  fields.netIncomeDiluted.tag='NetIncomeLossAvailableToCommonStockholdersDiluted';fields.da.statement='cash-flow-operating';fields.interestNet.statement='income-statement';return {end,report,fields};
  };
  const p={company:{cik:'123',sic:'3571'},currency:'USD',scale:'millones',years:[2025,2024,2023,2022,2021].map(y=>make(y)),wcOpening:make(2020)};
  const template=m.profileTemplate(p);
- assert.equal(template.withWC,true);assert.equal(template.rows.length,5);assert.equal(template.rows[0].result.value,94);assert.equal(template.rows[0].result.delta,1);assert.equal(template.rows[4].result.delta,1);assert.equal(template.cumulative,94/95*100);
+ assert.equal(template.withWC,true);assert.equal(template.rows.length,5);assert.equal(template.rows[0].result.value,94);assert.equal(template.rows[0].result.delta,1);assert.equal(template.rows[4].result.delta,1);assert.equal(template.cumulative,94/90*100);
  for(const r of template.rows){assert.deepEqual(r.result,m.calculate(r.input));assert.equal(r.workingCapital.delta,r.result.delta);assert.equal(r.workingCapital.wc,r.result.currentWC);}
  const copy=()=>JSON.parse(JSON.stringify(p));
  let x=copy();x.years[0].fields.deferredRevenue={state:'review'};assert.equal(m.profileTemplate(x).rows[0].result.value,null);
@@ -173,5 +157,7 @@ console.log('Membership and subscription deferred revenue aliases verified');
  x=copy();x.company.sic='7370';assert.equal(m.profileTemplate(x).rows[0].result.value,95);assert.equal(m.profileTemplate(x).rows[0].result.delta,null);assert.equal(m.profileTemplate(x).withWC,false);
  x=copy();x.company.sic='9999';assert.equal(m.profileTemplate(x).rows[0].result.value,null);assert.equal(m.profileTemplate(x,false).rows[0].result.value,95);
  x=copy();x.years[0].fields.da.statement='income-statement';assert.equal(m.profileTemplate(x).rows[0].result.value,null);
+ x=copy();delete x.years[0].fields.netIncomeDiluted;assert.equal(m.profileTemplate(x).rows[0].result.value,94);assert.equal(m.profileTemplate(x).rows[0].result.netIncome,null);assert.equal(m.profileTemplate(x).cumulative,null);
+ x=copy();x.years[0].fields.netIncomeDiluted.tag='NetIncomeLoss';assert.equal(m.profileTemplate(x).rows[0].result.conversion,null);
  console.log('Standardized scanner template parity, signs, fiscal continuity, split CAPEX and missing data OK');
 }

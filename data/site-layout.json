@@ -80,12 +80,6 @@
       "embedded": true
     },
     {
-      "path": "calculadoras/beneficio-neto/index.html",
-      "active": "/calculadoras/",
-      "current": "location",
-      "embedded": true
-    },
-    {
       "path": "calculadoras/cagr/index.html",
       "active": "/calculadoras/",
       "current": "location",

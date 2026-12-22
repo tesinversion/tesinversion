@@ -2,12 +2,12 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
 const host='https://deploy-preview-7--fabulous-tulumba-30323b.netlify.app';
 (async()=>{const browser=await chromium.launch({headless:true});try{const page=await browser.newPage();let apiCalls=0;await page.route('**/*',async route=>{const u=new URL(route.request().url());if(u.origin!==host)return route.abort();if(u.pathname.startsWith('/api/')){apiCalls++;return route.fulfill({status:503,json:{status:'disabled'}});}let name=u.pathname.slice(1);if(!name||name.endsWith('/'))name+='index.html';if(!fs.existsSync(name)||!fs.statSync(name).isFile())return route.fulfill({status:404,body:''});return route.fulfill({path:path.resolve(name)});});
 // Keep both entry points aligned with the approved seven-card catalog.
-const expectedTitles=['ROIC','EBITDA','Posición financiera','Beneficio neto','CAGR','Working Capital','Free Cash Flow'];
+const expectedTitles=['ROIC','EBITDA','Posición financiera','CAGR','Working Capital','Free Cash Flow'];
 await page.goto(host+'/');assert.deepEqual(await page.locator('.ai-home-tool h3').allTextContents(),expectedTitles);
 const homeLinks=await page.locator('a.ai-home-tool').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href')));
 await page.goto(host+'/calculadoras/');assert.deepEqual(await page.locator('.ai-catalog-card h2').allTextContents(),expectedTitles);
 assert.deepEqual(await page.locator('a.ai-catalog-card').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href'))),homeLinks);
-for(const slug of ['roic','ebitda','posicion-financiera','beneficio-neto','cagr','working-capital']){await page.goto(host+'/calculadoras/'+slug+'/');const termLinks=page.locator('#contenido-principal a[href^="/diccionario/#term="]');assert.ok(await termLinks.count()>0);await page.waitForFunction(()=>Array.from(document.querySelectorAll('#contenido-principal a[href^="/diccionario/#term="], #contenido-principal a.ai-related-all[href="/diccionario/"]')).every(a=>a.target==='_blank'&&a.rel.includes('noopener')&&a.getAttribute('aria-label')?.includes('pestaña nueva')));const termSource=fs.readFileSync('assets/terminos.js','utf8');const termIds=new Set(Array.from(termSource.matchAll(/"id":"([^"]+)"/g),m=>m[1]));const termHrefs=await termLinks.evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href')));assert.ok(termHrefs.every(h=>termIds.has(h.split('#term=')[1])),slug+' has an invalid dictionary destination');if(await page.locator('#ai-cookie-banner').isVisible())await page.locator('#ai-cookie-banner [data-cookie="reject"]').click();assert.equal(await page.locator('#contenido-principal').isVisible(),true);assert.equal(await page.locator('#contenido-principal').evaluate(e=>e.inert),false);await page.locator('#importTab').click();assert.equal(await page.locator('#importBox').isVisible(),true);await page.locator('#manualTab').click();assert.equal(await page.locator('#importBox').isVisible(),false);assert.equal(await page.locator('#ai-report-download').isVisible(),true);const dlPromise=page.waitForEvent('download',{timeout:10000});await page.locator('#ai-report-download').click();const dl=await dlPromise;assert.match(dl.suggestedFilename(),/\.pdf$/);const content=fs.readFileSync(await dl.path(),'ascii');assert.match(content,/^%PDF-1\.4/);assert.match(content,/\/Count 1\b/);
+for(const slug of ['roic','ebitda','posicion-financiera','cagr','working-capital']){await page.goto(host+'/calculadoras/'+slug+'/');const termLinks=page.locator('#contenido-principal a[href^="/diccionario/#term="]');assert.ok(await termLinks.count()>0);await page.waitForFunction(()=>Array.from(document.querySelectorAll('#contenido-principal a[href^="/diccionario/#term="], #contenido-principal a.ai-related-all[href="/diccionario/"]')).every(a=>a.target==='_blank'&&a.rel.includes('noopener')&&a.getAttribute('aria-label')?.includes('pestaña nueva')));const termSource=fs.readFileSync('assets/terminos.js','utf8');const termIds=new Set(Array.from(termSource.matchAll(/"id":"([^"]+)"/g),m=>m[1]));const termHrefs=await termLinks.evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href')));assert.ok(termHrefs.every(h=>termIds.has(h.split('#term=')[1])),slug+' has an invalid dictionary destination');if(await page.locator('#ai-cookie-banner').isVisible())await page.locator('#ai-cookie-banner [data-cookie="reject"]').click();assert.equal(await page.locator('#contenido-principal').isVisible(),true);assert.equal(await page.locator('#contenido-principal').evaluate(e=>e.inert),false);await page.locator('#importTab').click();assert.equal(await page.locator('#importBox').isVisible(),true);await page.locator('#manualTab').click();assert.equal(await page.locator('#importBox').isVisible(),false);assert.equal(await page.locator('#ai-report-download').isVisible(),true);const dlPromise=page.waitForEvent('download',{timeout:10000});await page.locator('#ai-report-download').click();const dl=await dlPromise;assert.match(dl.suggestedFilename(),/\.pdf$/);const content=fs.readFileSync(await dl.path(),'ascii');assert.match(content,/^%PDF-1\.4/);assert.match(content,/\/Count 1\b/);
  // Comprueba las fuentes del ejemplo, del CSV y de los datos modificados.
  const label=page.locator('#ai-origin-label');
  const link=page.locator('#ai-result-origin a');
@@ -16,7 +16,7 @@ for(const slug of ['roic','ebitda','posicion-financiera','beneficio-neto','cagr'
  if(slug!=='roic')assert.equal(await link.getAttribute('href'),await page.locator('a[data-example-report]').getAttribute('href'));
  assert.equal(content.includes(Buffer.from('INFORMES CONSULTADOS').toString('hex')),slug!=='roic');
  const interpretation=page.locator('#interpretation');
- const expected={roic:/al cierre/,ebitda:/EBITDA.*resultado operativo/,'posicion-financiera':/millones de USD/,'beneficio-neto':/según esta metodología/,cagr:/tasa anual compuesta/,'working-capital':/millones de USD/};
+ const expected={roic:/al cierre/,ebitda:/EBITDA.*resultado operativo/,'posicion-financiera':/millones de USD/,cagr:/tasa anual compuesta/,'working-capital':/millones de USD/};
  assert.match(await interpretation.innerText(),expected[slug]);
  const context=page.locator(slug==='roic'?'#resultPeriod':slug==='cagr'?'#periodLabel':'#unit');
  const balance=['posicion-financiera','working-capital'].includes(slug);
@@ -45,7 +45,7 @@ for(const slug of ['roic','ebitda','posicion-financiera','beneficio-neto','cagr'
  await page.locator('#file').setInputFiles({name:'prueba.csv',mimeType:'text/csv',buffer:fs.readFileSync(await template.path())});
  await page.waitForFunction(()=>document.getElementById('ai-origin-label').textContent==='Datos del archivo CSV',null,{timeout:4000});
  await page.locator('#manualTab').click();
- const inputId={roic:'ebit',ebitda:'ebit','posicion-financiera':'short','beneficio-neto':'ebit',cagr:'final','working-capital':'inventory'}[slug];
+ const inputId={roic:'ebit',ebitda:'ebit','posicion-financiera':'short',cagr:'final','working-capital':'inventory'}[slug];
  await page.locator('#'+inputId).fill('23');
  assert.equal(await label.innerText(),'CSV con cambios manuales');
  assert.equal(await link.count(),0);
@@ -54,7 +54,6 @@ for(const slug of ['roic','ebitda','posicion-financiera','beneficio-neto','cagr'
  for(const width of [320,355,390]){
   await page.setViewportSize({width,height:720});
   assert.ok(await page.locator('#ai-result-origin').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-  if(slug==='beneficio-neto')assert.ok(await page.locator('#pretaxInline').isVisible());
   const splitValues=await page.locator('.calc-summary > strong:visible').evaluateAll(nodes=>nodes.filter(el=>{
    const range=document.createRange();
    range.selectNodeContents(el);

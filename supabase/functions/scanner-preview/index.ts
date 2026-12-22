@@ -711,7 +711,7 @@ __modules["./scanner-annual.cjs"]=(function(){const module={exports:{}};const re
 'use strict';
 // Pure annual normalization, shared across issuers; no I/O or FCF formula.
 const {reports,chooseReport,selectField,selectDeferredRevenue,CONCEPTS}=require('./sec-facts.cjs');
-const FIELDS=Object.freeze({...Object.fromEntries(['revenue','ebit','netIncome','grossProfit','cost','cashFlow','da','cash','equity','marketable','capexPPE','capexIntangibles','dividends','repurchases','pretax','tax','debtCP','debtLP','inventory','receivables','payables'].map(k=>[k,CONCEPTS[k]])),capexTotal:{tags:['PaymentsToAcquireProductiveAssets'],kind:'duration',nonnegative:true},dividendsTotal:{tags:['PaymentsOfDividends'],kind:'duration',nonnegative:true},receivablesBroad:{tags:['ReceivablesNetCurrent','AccountsAndOtherReceivablesNetCurrent'],kind:'instant',nonnegative:true}});
+const FIELDS=Object.freeze({...Object.fromEntries(['revenue','ebit','netIncome','grossProfit','cost','cashFlow','da','cash','equity','marketable','capexPPE','capexIntangibles','dividends','repurchases','pretax','tax','debtCP','debtLP','inventory','receivables','payables'].map(k=>[k,CONCEPTS[k]])),netIncomeDiluted:{tags:['NetIncomeLossAvailableToCommonStockholdersDiluted'],kind:'duration'},capexTotal:{tags:['PaymentsToAcquireProductiveAssets'],kind:'duration',nonnegative:true},dividendsTotal:{tags:['PaymentsOfDividends'],kind:'duration',nonnegative:true},receivablesBroad:{tags:['ReceivablesNetCurrent','AccountsAndOtherReceivablesNetCurrent'],kind:'instant',nonnegative:true}});
 const review=reason=>({state:'review',value:null,reason});
 const valid=f=>f?.state==='imported'&&Number.isFinite(f.value);
 const cik=s=>String(s??'').replace(/^0+/,'');
@@ -974,8 +974,6 @@ function resolveTotals(facts,r,fields){
  const signed=(tag,kind)=>selectField(facts,r,{tags:[tag],kind});
  difference('equity',signed('StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest','instant'),
   signed('MinorityInterest','instant'),'Patrimonio consolidado menos participación no controladora',true);
- difference('netIncome',signed('ProfitLoss','duration'),signed('NetIncomeLossAttributableToNoncontrollingInterest','duration'),
-  'Resultado consolidado menos resultado atribuible a participaciones no controladoras',true);
  if(clean(fields.debtCP)){
   const d=instant('DebtCurrent'),m=instant('LongTermDebtCurrent'),paper=instant('CommercialPaper'),short=instant('ShortTermBorrowings');
   const zero=x=>valid(x)?x.value===0:clean(x);
@@ -1246,12 +1244,12 @@ function buildAnnual(sub,facts,evidence,instance){
    }
   }
  }
- if(!['revenue','ebit','netIncome'].every(k=>valid(latest[k]))){out.reason='Partidas esenciales pendientes: '+['revenue','ebit','netIncome'].filter(k=>!valid(latest[k])).map(k=>({revenue:'ingresos',ebit:'EBIT',netIncome:'beneficio neto'})[k]+': '+(latest[k]?.reason||'sin dato')).join(' · ');if(!out.years.length)out.reason='No hay un 10-K compatible; 20-F/IFRS pendiente.';return out;}
+ if(!['revenue','ebit','netIncome'].every(k=>valid(latest[k]))){out.reason='Partidas esenciales pendientes: '+['revenue','ebit','netIncome'].filter(k=>!valid(latest[k])).map(k=>({revenue:'ingresos',ebit:'EBIT',netIncome:'beneficio neto reportado'})[k]+': '+(latest[k]?.reason||'sin dato')).join(' · ');if(!out.years.length)out.reason='No hay un 10-K compatible; 20-F/IFRS pendiente.';return out;}
  if(sectorRestricted){out.eligibility='excluded';out.reason='Sector financiero, inmobiliario, holding o clasificación pendiente: metodología de pilares no aplicable sin adaptación.';return out;}
- if(!['revenue','ebit','netIncome'].every(k=>latest[k].value>0)){out.eligibility='excluded';out.reason='Último ejercicio sin ingresos, EBIT y beneficio neto positivos.';return out;}
+ if(!['revenue','ebit','netIncome'].every(k=>latest[k].value>0)){out.eligibility='excluded';out.reason='Último ejercicio sin ingresos, EBIT y beneficio neto reportado positivos.';return out;}
  out.eligibility='eligible';out.reason='Filtro preliminar no financiero y rentable.';
  out.metrics.margin={state:'calculated',value:latest.ebit.value/latest.revenue.value*100,unit:'%'};
- out.metrics.netMargin={state:'calculated',value:latest.netIncome.value/latest.revenue.value*100,unit:'%'};
+ out.metrics.netMargin=valid(latest.netIncomeDiluted)?{state:'calculated',value:latest.netIncomeDiluted.value/latest.revenue.value*100,unit:'%'}:review('Beneficio neto reportado correspondiente al EPS diluido pendiente.');
  const dates=out.years.map(y=>Date.parse(y.end));
  const first=out.years[4]?.fields?.revenue;
  if(dates.length===5&&dates.slice(0,-1).every((v,j)=>(v-dates[j+1])/86400000>=350&&(v-dates[j+1])/86400000<=380)&&valid(first)&&first.value>0)out.metrics.cagr={state:'calculated',value:((latest.revenue.value/first.value)**.25-1)*100,unit:'%'};

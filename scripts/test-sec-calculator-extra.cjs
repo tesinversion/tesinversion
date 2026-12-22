@@ -12,18 +12,8 @@ add('CostOfRevenue',220960,'duration');add('CostOfRevenue',214137,'duration',tru
 add('ContractWithCustomerLiabilityCurrent',9055);add('ContractWithCustomerLiabilityCurrent',8061,'instant',true);
 const wc=get('working-capital').fields;eq(wc.inventory.value+wc.receivables.value-wc.payables.value-wc.deferredRevenue.value,-33420);eq(wc.sales.value,416161);eq(wc.deferredRevenue.value,9055);eq(wc.deferredRevenue.state,'imported');
 const historical=extractWCHistory(sub,facts,acc);eq(historical.length,2);eq(historical[0].report.accession,acc);eq(historical[0].cost.value,220960);eq(historical[1].report.accession,first);eq(historical[1].fields.sales.value,383285);eq(historical[1].fields.deferredRevenue.value,8061);eq(historical[1].fields.inventory.value,null);eq(historical[1].cost.value,214137);
-const net=get('beneficio-neto').fields;eq(net.ebit.value,133050);eq(net.reported.value,null);eq(net.da.value,null);eq(net.interestNet.value,null);eq(Object.hasOwn(net,'discontinued'),false);eq(Object.hasOwn(net,'nonoperating'),false);
-add('NetIncomeLossAttributableToNoncontrollingInterest',0,'duration');eq(get('beneficio-neto').fields.reported.value,90000);delete facts.facts['us-gaap'].NetIncomeLossAttributableToNoncontrollingInterest;add('NetIncomeLossAttributableToNoncontrollingInterest',1000,'duration');eq(get('beneficio-neto').fields.reported.value,null);delete facts.facts['us-gaap'].NetIncomeLossAttributableToNoncontrollingInterest;
-add('ProfitLoss',91000,'duration');add('IncomeLossFromDiscontinuedOperationsNetOfTax',0,'duration');eq(get('beneficio-neto').fields.reported.value,91000);eq(get('beneficio-neto').fields.interestNet.value,null);eq(get('beneficio-neto').fields.da.value,null);
-// Reviewed Meta filing only: no generic parent-only fallback, no changed-value override.
-const metaAcc='0001628280-26-003942',metaSub={cik:1326801,name:'Meta Platforms',filings:{recent:{form:['10-K'],accessionNumber:[metaAcc],reportDate:['2025-12-31'],filingDate:['2026-01-29'],primaryDocument:['meta-20251231.htm']}}};
-const metaFacts={cik:1326801,facts:{'us-gaap':{NetIncomeLoss:{units:{USD:[{start:'2025-01-01',end:'2025-12-31',val:60458e6,accn:metaAcc,form:'10-K',filed:'2026-01-29'}]}}}}};
-const metaNet=()=>extractExtra('beneficio-neto',metaSub,metaFacts,metaAcc).fields.reported;
-eq(metaNet().value,60458);eq(metaNet().tag,'NetIncomeLoss');metaFacts.facts['us-gaap'].NetIncomeLoss.units.USD[0].val=60457e6;eq(metaNet().value,null);metaFacts.facts['us-gaap'].NetIncomeLoss.units.USD[0].val=60458e6;
-metaFacts.facts['us-gaap'].NetIncomeLossAttributableToNoncontrollingInterest={units:{USD:[{...metaFacts.facts['us-gaap'].NetIncomeLoss.units.USD[0],val:5e6}]}};
-eq(metaNet().value,null);
 const g=get('cagr');eq(g.fields.initial.value,383285);eq(g.fields.final.value,416161);eq(g.fields.initial.accession,first);eq(g.fields.final.accession,acc);eq(g.metric,'Ingresos');assert.throws(()=>extractExtra('cagr',sub,facts,first,acc));n++;assert.throws(()=>extractExtra('cagr',sub,facts,acc,acc));n++;
-add('InventoryNet',99);eq(get('working-capital').fields.inventory.value,null);eq(CALCULATORS.length,6);
+add('InventoryNet',99);eq(get('working-capital').fields.inventory.value,null);eq(CALCULATORS.length,5);eq(CALCULATORS.includes('beneficio-neto'),false);
 const amended=structuredClone(sub);const r=amended.filings.recent;r.form.push('10-K/A');r.accessionNumber.push('0000320193-25-000080');r.reportDate.push('2025-09-27');r.filingDate.push('2025-11-10');r.primaryDocument.push('amended.htm');eq(extractExtra('working-capital',amended,facts,acc).fields.sales.value,null);
 (async()=>{let calls=0;const service=createAccountService({submissions:async()=>{calls++;return sub},facts:async()=>facts});
  eq((await service({action:'import',calculator:'cagr',cik:'320193',accession:acc,startAccession:first})).fields.initial.value,383285);
