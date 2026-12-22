@@ -26,7 +26,7 @@ function snapshot(){
  if(mode==='cagr'&&!val('metric'))throw Error('Indica la métrica del CAGR.');
  if(mode==='free-cash-flow'&&(!/^\d{4}$/.test(year)||Number(year)<1900||Number(year)>2100))throw Error('Indica un ejercicio fiscal válido.');
  const currency=val('currency'),scale=trim($('scale')?.selectedOptions?.[0]?.textContent||val('scale'));
- const context=[mode==='cagr'?val('metric'):'',mode==='per'?(year&&Number(year)>=1900&&Number(year)<=2196?'Proyección '+year+'–'+(Number(year)+4):'Proyección de cinco ejercicios'):window.AICalcCommon.fiscalLabel(mode,period,year),currency,mode==='per'?'Por acción':scale].filter(Boolean).join(' · ');
+ const context=[mode==='cagr'?val('metric'):'',mode==='per'?(year?'Año base '+year+' · Proyección '+(Number(year)+1)+'–'+(Number(year)+5):'Proyección de cinco ejercicios'):window.AICalcCommon.fiscalLabel(mode,period,year),currency,mode==='per'?'Por acción':scale].filter(Boolean).join(' · ');
  const origin=out('ai-origin-label')||trim(document.querySelector('.intro .tag')?.textContent||'Datos del formulario');
  const label=mode==='posicion-financiera'?out('resultLabel'):config.main[0];
  const sources=$('secSources')&&!$('secSources').hidden?[...new Set([...$('secFields').querySelectorAll('a[href]')].map(a=>a.href).filter(x=>/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\//.test(x)))].slice(0,2):[];
@@ -34,13 +34,16 @@ function snapshot(){
  if(!sources.length&&exampleLink&&/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\//.test(exampleLink.href))sources.push(exampleLink.href);
  const r={mode,key:JSON.stringify([mode,company.toLowerCase(),year,period,currency,scale,mode==='cagr'?val('metric').toLowerCase():'']),title:config.title,company,context,origin,primary:[label,primary],inputs:config.inputs.map(([label,id])=>[label,inputValue(id)]),metrics:config.metrics.map(([label,id])=>[label,pending(out(id))]),formulas:[config.formula,out(config.equation)].filter(Boolean),interpretation:out('interpretation'),check:'',sources};
  if(mode==='per'){
+  const growth=$('eps-mode-growth')?.checked;
+  if(growth)r.context+=' · Crecimiento anual '+(val('eps-growth')?inputValue('eps-growth')+'%':'pendiente');
   for(let i=1;i<=5;i++){
    const label=out('result-year-'+i);
    r.inputs[i+2][0]='EPS '+label;
+   if(growth)r.inputs[i+2][1]=pending(out('projected-eps-'+i));
    r.metrics.push([label+' · PER forward '+pending(out('forward-'+i)),pending(out('price-'+i))]);
   }
   r.formulas=[config.formula,'PER forward = precio de mercado actual / EPS estimado del ejercicio'];
-  r.interpretation='Precios futuros nominales por acción, sin descuento a hoy; dependen del EPS y PER objetivo introducidos. Guion o pendiente: cifra faltante o EPS no positivo.';
+  r.interpretation=(growth?'EPS proyectados por crecimiento compuesto anual desde el EPS actual. ':'EPS introducidos por ejercicio. ')+'Precios futuros nominales por acción, sin descuento a hoy. Se calcula sin redondeo intermedio.';
  }
  if(mode==='free-cash-flow'){
   r.inputs.push([out('capex-label'),pending(out('capex-result'))],['Variación WC',pending(out('delta-result'))]);

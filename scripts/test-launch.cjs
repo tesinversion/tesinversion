@@ -1,5 +1,5 @@
 const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),path=require('path');
-const assert=require('node:assert/strict'),{evaluate:perEvaluate}=require('../assets/per-calculator.js');
+const assert=require('node:assert/strict'),{evaluate:perEvaluate,projectEPS}=require('../assets/per-calculator.js');
 assert.deepEqual(perEvaluate(100,5,25),{marketPER:20,estimatedPrice:125});
 assert.deepEqual(perEvaluate(100,10,25),{marketPER:10,estimatedPrice:250});
 for(const eps of [NaN,0,-1,Infinity])assert.deepEqual(perEvaluate(100,eps,25),{marketPER:null,estimatedPrice:null});
@@ -7,10 +7,13 @@ assert.deepEqual(perEvaluate(NaN,5,25),{marketPER:null,estimatedPrice:125});
 assert.deepEqual(perEvaluate(100,5,NaN),{marketPER:20,estimatedPrice:null});
 assert.deepEqual(perEvaluate(Number.MAX_VALUE,Number.MIN_VALUE,25),{marketPER:null,estimatedPrice:Number.MIN_VALUE*25});
 assert.equal(perEvaluate(100,Number.MAX_VALUE,25).estimatedPrice,null);
+assert.ok(Math.abs(projectEPS(5,10,5)-8.05255)<1e-10);
+assert.equal(projectEPS(5,0,5),5);assert.equal(projectEPS(5,-100,5),0);
+assert.equal(projectEPS(5,-101,5),null);assert.equal(projectEPS(-5,10,5),null);assert.equal(projectEPS(5,NaN,5),null);
 fs.mkdirSync('launch-shots',{recursive:true});
 // Test inputs are confined to CI; no demo data is exposed by the website.
 const manualFixtures={
- 'per':{company:'Empresa de prueba',year:2027,marketPrice:100,eps0:5,targetPER:25,eps1:6,eps2:7,eps3:8,eps4:9,eps5:10},
+ 'per':{company:'Empresa de prueba',marketPrice:100,eps0:5,targetPER:25,eps1:6,eps2:7,eps3:8,eps4:9,eps5:10},
  'roic':{company:'Empresa de prueba',year:2025,ebit:200,tax:25,equity:500,short:50,long:120,invest:70},
  'ebitda':{company:'Empresa de prueba',year:2025,revenue:200,ebit:80,da:20},
  'posicion-financiera':{company:'Empresa de prueba',year:2025,short:20,long:40,cash:100,securities:10},
@@ -100,9 +103,14 @@ for(const r of routes.filter(x=>/^\/calculadoras\/.+\/$/.test(x))){
  if(/importar CSV|cargar CSV|plantilla CSV|archivos CSV/i.test(await page.locator('body').innerText()))fail('Texto de importación',r);
  await fillManual(page,slug);
  if(slug==='per'){
+ const baseYear=await page.evaluate(()=>new Date().getFullYear());
+ if(await page.locator('#year').inputValue()!==String(baseYear)||await page.locator('#result-year-0').textContent()!==String(baseYear)||await page.locator('#result-year-5').textContent()!==String(baseYear+5))fail('Año base PER',r);
  if(await page.locator('#per-value').textContent()!=='125,00'||await page.locator('#actual-per').textContent()!=='20,00x'||await page.locator('#forward-5').textContent()!=='10,00x'||await page.locator('#price-5').textContent()!=='250,00')fail('PER actual y proyección',r);
  await page.locator('#eps3').fill('-1');if(await page.locator('#price-3').textContent()!=='—'||await page.locator('#forward-3').textContent()!=='—')fail('PER EPS no positivo',r);
  await fillManual(page,slug);
+ await page.locator('label:has(#eps-mode-growth)').click();await page.locator('#eps-growth').fill('10');
+ if(await page.locator('#manual-projection').isVisible()||!(await page.locator('#growth-projection').isVisible())||await page.locator('#price-5').textContent()!=='201,31'||await page.locator('#projected-eps-5').textContent()!=='8,05255')fail('PER crecimiento compuesto',r);
+ await page.locator('label:has(#eps-mode-manual)').click();if(await page.locator('#price-5').textContent()!=='250,00')fail('PER conservar estimaciones manuales',r);
  }
  if(slug==='working-capital'&&((await page.locator('#wc').textContent())!=='24'||(await page.locator('#ratio').textContent())!=='12,00%'))fail('WC manual y ratio',r);
  if(width>720&&slug==='roic'&&await page.locator('.ai-calc-stack').last().locator('.ai-metric-note').count()!==1)fail('Nota ROIC en columna derecha',r);
