@@ -51,6 +51,8 @@ else {
   const formula=below?.querySelector('.ai-formula-panel');
   const guide=below?.querySelector('.ai-source-guide');
   if(!inputs||!results||!jump||!formula||!guide)return;
+  const note=results.querySelector('.ai-metric-note'),noteNext=note?.nextSibling;
+  const shortForm=/\/(?:ebitda|cagr|posicion-financiera|roic)\/?$/.test(location.pathname);
   const query=matchMedia('(min-width: 721px)');
   const left=document.createElement('div'),right=document.createElement('div');
   left.className=right.className='ai-calc-stack';
@@ -60,10 +62,12 @@ else {
     if(left.parentNode===workspace)return;
     workspace.prepend(left);workspace.append(right);
     left.append(inputs,guide);right.append(results,formula);
+    if(shortForm&&note)left.append(note);
     below.hidden=true;
    }else{
     if(left.parentNode!==workspace)return;
     workspace.insertBefore(inputs,jump);workspace.append(results);
+    if(shortForm&&note)results.insertBefore(note,noteNext);
     below.append(formula,guide);below.hidden=false;
     left.remove();right.remove();
    }

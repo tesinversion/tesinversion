@@ -301,3 +301,9 @@ html:has(link[rel="canonical"][href$="/margen-de-seguridad/"]) body.ai-guide{--g
 .ai-calculator .ai-calc-stack>.ai-source-guide{align-self:stretch;border-radius:22px}
 .ai-calculator .ai-calc-stack>.ai-formula-panel{border-radius:22px}
 .ai-calculator .below[hidden]{display:none!important}
+
+/* Keep the editorial note as an independent card where the input column is shorter. */
+.ai-calculator .ai-calc-stack>.ai-metric-note{display:block;margin:0;padding:20px 22px;border:1px solid #E6D7BF;border-left:3px solid #B18548;border-radius:20px;background:#FAF6EF;color:#344054;text-align:left;min-width:0}
+.ai-calculator .ai-calc-stack>.ai-metric-note h3{margin:0 0 8px;color:#79572A;font-size:14px;font-weight:700;line-height:1.4}
+.ai-calculator .ai-calc-stack>.ai-metric-note p{margin:0;color:#344054;font-size:13px;line-height:1.65;overflow-wrap:anywhere}
+.ai-calculator .ai-calc-stack>.ai-metric-note p+p{margin-top:8px}
