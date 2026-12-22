@@ -38,5 +38,40 @@ function markManual(tag){
 }
 const api=Object.freeze({fiscalLabel,amountLabel,markManual,readNumber,numberFormat,percentFormat,parseCSV,setCSVMode});
 if(typeof module==='object'&&module.exports)module.exports=api;
-else root.AICalcCommon=api;
+else {
+ root.AICalcCommon=api;
+ // Group reference cards beside the relevant task on desktop, without changing
+ // any calculation, preserving the existing source order on small screens.
+ function arrangeCalculator(){
+  const workspace=document.querySelector('.ai-calculator .workspace');
+  const below=document.querySelector('.ai-calculator .below');
+  const inputs=workspace?.querySelector('#tus-datos');
+  const results=workspace?.querySelector('#resultados');
+  const jump=workspace?.querySelector('.ai-mobile-result');
+  const formula=below?.querySelector('.ai-formula-panel');
+  const guide=below?.querySelector('.ai-source-guide');
+  if(!inputs||!results||!jump||!formula||!guide)return;
+  const query=matchMedia('(min-width: 721px)');
+  const left=document.createElement('div'),right=document.createElement('div');
+  left.className=right.className='ai-calc-stack';
+  const update=()=>{
+   const active=document.activeElement;
+   if(query.matches){
+    if(left.parentNode===workspace)return;
+    workspace.prepend(left);workspace.append(right);
+    left.append(inputs,guide);right.append(results,formula);
+    below.hidden=true;
+   }else{
+    if(left.parentNode!==workspace)return;
+    workspace.insertBefore(inputs,jump);workspace.append(results);
+    below.append(formula,guide);below.hidden=false;
+    left.remove();right.remove();
+   }
+   if(active&&active!==document.body&&document.activeElement!==active&&active.isConnected)active.focus({preventScroll:true});
+  };
+  update();query.addEventListener('change',update);
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',arrangeCalculator,{once:true});
+ else arrangeCalculator();
+}
 })(typeof globalThis==='object'?globalThis:this);

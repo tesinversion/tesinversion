@@ -280,7 +280,7 @@ html:has(link[rel="canonical"][href$="/margen-de-seguridad/"]) body.ai-guide{--g
 
 /* Financial statement lookup: shared across every calculator. */
 .ai-calculator .below{align-items:start}
-.ai-calculator .below .ai-source-guide{align-self:start;background:linear-gradient(155deg,var(--tool-soft,#edf3fc),#fff 72%);border:1px solid var(--tool-tint,#dbe5f4);border-top:3px solid var(--tool-accent,#527dbe);box-shadow:0 5px 22px #22365b0b;padding:22px 24px}
+.ai-calculator .ai-source-guide{align-self:start;background:linear-gradient(155deg,var(--tool-soft,#edf3fc),#fff 72%);border:1px solid var(--tool-tint,#dbe5f4);border-top:3px solid var(--tool-accent,#527dbe);box-shadow:0 5px 22px #22365b0b;padding:22px 24px}
 .ai-calculator .ai-source-guide h2{font-size:20px;line-height:1.35;color:#1b2b6b;margin:0 0 17px;letter-spacing:-.025em}
 .ai-calculator .ai-source-group+.ai-source-group{margin-top:18px}
 .ai-calculator .ai-source-group h3{margin:0 0 5px;font-size:12px;font-weight:700;color:var(--tool-ink,#355d98);line-height:1.45}
@@ -293,4 +293,11 @@ html:has(link[rel="canonical"][href$="/margen-de-seguridad/"]) body.ai-guide{--g
 .ai-calculator .ai-source-links{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:12px;font-size:12px;color:#46566e;line-height:1.5}
 .ai-calculator .ai-source-links a{font-weight:650;color:#1b2b6b;text-underline-offset:3px}
 .ai-calculator #tus-datos .status:empty{display:none}
-@media(max-width:720px){.ai-calculator .below .ai-source-guide{padding:18px}.ai-calculator .ai-source-guide h2{font-size:18px}.ai-calculator .ai-source-group+.ai-source-group{margin-top:14px}}
+@media(max-width:720px){.ai-calculator .ai-source-guide{padding:18px}.ai-calculator .ai-source-guide h2{font-size:18px}.ai-calculator .ai-source-group+.ai-source-group{margin-top:14px}}
+
+/* Independent, content-sized desktop columns; keep the existing mobile reading order. */
+.ai-calculator .ai-calc-stack{display:flex;flex-direction:column;gap:20px;min-width:0;align-items:stretch}
+.ai-calculator .ai-calc-stack>.panel{min-width:0;margin:0}
+.ai-calculator .ai-calc-stack>.ai-source-guide{align-self:stretch;border-radius:22px}
+.ai-calculator .ai-calc-stack>.ai-formula-panel{border-radius:22px}
+.ai-calculator .below[hidden]{display:none!important}

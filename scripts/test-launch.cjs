@@ -41,6 +41,14 @@ for(route of routes){
  if(await page.locator('[data-cookie="reject"]:visible').count())await page.locator('[data-cookie="reject"]:visible').first().click();
  let a=await page.evaluate(()=>({w:document.documentElement.scrollWidth,h:document.querySelectorAll('h1').length,links:[...document.links].filter(x=>x.origin===location.origin).map(x=>x.pathname),warn:document.body.innerText.match(/.{0,25}(?:vista de prueba|próximamente|borrador|esta versión admite|todavía no interpreta|consumo de cupo|escáner|iniciar sesión|importar SEC|premium|Mariana,|prueba privada).{0,40}/ig),buttons:[...document.querySelectorAll('button')].filter(e=>e.offsetWidth).map(x=>x.innerText).slice(0,8)}));
  let bad=a.links.filter(l=>!routes.includes(l));if(a.w>width||(a.h!==1&&route!=='/diccionario/')||bad.length||a.warn?.some(x=>!x.includes('Mariana,')))fail(width,route,a.w,a.h,[...new Set(bad)].slice(0,6),a.warn?.slice(0,3));
+ if(/^\/calculadoras\/.+\/$/.test(route)){
+ const geometry=await page.evaluate(()=>{
+  const input=document.querySelector('#tus-datos'),result=document.querySelector('#resultados'),guide=document.querySelector('.ai-source-guide'),formula=document.querySelector('.ai-formula-panel');
+  const i=input.getBoundingClientRect(),r=result.getBoundingClientRect(),g=guide.getBoundingClientRect(),f=formula.getBoundingClientRect();
+  return {gaps:[g.top-i.bottom,f.top-r.bottom],leftAligned:Math.abs(i.left-g.left)<2,rightAligned:Math.abs(r.left-f.left)<2,order:!!(input.compareDocumentPosition(result)&Node.DOCUMENT_POSITION_FOLLOWING)&&!!(result.compareDocumentPosition(formula)&Node.DOCUMENT_POSITION_FOLLOWING)&&!!(formula.compareDocumentPosition(guide)&Node.DOCUMENT_POSITION_FOLLOWING),mobile: i.bottom<=r.top&&r.bottom<=f.top&&f.bottom<=g.top};
+ });
+ if(width>720 ? (!geometry.leftAligned||!geometry.rightAligned||geometry.gaps.some(g=>g<16||g>24)) : (!geometry.order||!geometry.mobile))fail('Distribución de tarjetas',width,route,geometry);
+ }
  const clipping=await page.evaluate(()=>[...document.querySelectorAll('h1,h2,h3,p,button,a,label,summary')].filter(el=>el.clientWidth>10&&el.scrollWidth-el.clientWidth>4&&getComputedStyle(el).overflowX==='hidden').map(el=>el.innerText.trim().slice(0,45)).filter(Boolean));
  if(clipping.length)console.log('CLIP',width,route,clipping.slice(0,4));
  if(width!==320)await page.screenshot({path:'launch-shots/page'+width+'-'+routes.indexOf(route)+'.png',fullPage:true,animations:'disabled'});
