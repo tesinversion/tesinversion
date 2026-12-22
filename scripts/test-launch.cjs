@@ -36,12 +36,20 @@ if(width<=375){await page.locator('.ai-menu-toggle').click({timeout:3000});if(!a
 // Check the real FCF calculation, incomplete WC and CSV import in the public build.
 await page.goto(base+'/calculadoras/free-cash-flow/');
 if((await page.locator('#fcf-result').textContent())!=='—'||await page.locator('#company').inputValue()!=='')fail('FCF inicial sin ejemplo');
+if(!await page.locator('#tus-datos').isVisible()||!await page.locator('#resultados').isVisible())fail('FCF plantilla común');
+if(await page.locator('#importBox').isVisible())fail('FCF importación visible inicialmente');
+await page.locator('#importTab').click();
+if(!await page.locator('#importBox').isVisible()||!(await page.locator('#importTab').getAttribute('aria-pressed')==='true'))fail('FCF pestaña CSV');
+await page.locator('#manualTab').click();
+if(await page.locator('#importBox').isVisible())fail('FCF pestaña manual');
 await page.locator('#fcf-example').click();
 if((await page.locator('#fcf-result').textContent())!=='75')fail('FCF example');
 if((await page.locator('#conversion-result').textContent())!=='93,75 %')fail('FCF conversion reported');
 await page.locator('#reportedNetIncome').fill('');
 if((await page.locator('#conversion-result').textContent())!=='—'||(await page.locator('#fcf-result').textContent())!=='75')fail('FCF missing reported income');
+if(await page.locator('#delta-block').isVisible())fail('FCF WC no aplicable visible');
 await page.locator('#wc-mode').selectOption('yes');
+if(!await page.locator('#wc-fields').isVisible()||!await page.locator('#delta-block').isVisible())fail('FCF WC aplicable oculto');
 if((await page.locator('#fcf-result').textContent())!=='—')fail('FCF missing WC');
 await page.locator('#fcf-csv').setInputFiles({name:'fcf.csv',mimeType:'text/csv',buffer:Buffer.from('campo,valor\nebit,100\nda,20\ntotal,30\ninterest,-5\ntax,20\nreportedNetIncome,80\nscale,1000000\nwithWC,0\nreportedSplit,0\n')});
 await page.waitForFunction(()=>document.getElementById('fcf-result').textContent==='75');
