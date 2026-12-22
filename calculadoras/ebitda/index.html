@@ -31,7 +31,7 @@ function calc(){
  const validPeriod=['FY','Q1','Q2','Q3','Q4'].includes(period);const r=validYear&&validPeriod?operatingMetrics(revenue,ebit,da):operatingMetrics(NaN,NaN,NaN);
  $('ebitda').textContent=fmt(r.ebitda);$('ebitdaMargin').textContent=pct(r.ebitdaMargin);$('ebitMargin').textContent=pct(r.ebitMargin);
  $('unit').textContent=$('currency').value+' · '+$('scale').value+' · '+AICalcCommon.fiscalLabel('ebitda',period,validYear?year:'—');
- $('resultCompany').textContent=String($('company').value||'Empresa sin identificar').trim().slice(0,120);
+ $('resultCompany').textContent=String($('company').value||'Empresa no indicada').trim().slice(0,120);
  $('periodHelp').textContent=period==='FY'?'Utiliza las cifras del mismo año fiscal.':'Utiliza solo los tres meses de '+period+', no cifras acumuladas.';
  const factor=Math.max(100,Math.abs(r.ebitdaMargin??0),Math.abs(r.ebitMargin??0)),lo=Math.min(0,(r.ebitdaMargin??0)/factor,(r.ebitMargin??0)/factor),hi=Math.max(100/factor,(r.ebitdaMargin??0)/factor,(r.ebitMargin??0)/factor),range=hi-lo;const zero=-lo/range*100;
  for(const [k,v] of [['ebitda',r.ebitdaMargin],['ebit',r.ebitMargin]]){const bar=$(k+'Bar');$(k+'GraphLabel').textContent=pct(v);$(k+'Axis').style.left=zero+'%';bar.style.left=(v===null?zero:(Math.min(v/factor,0)-lo)/range*100)+'%';bar.style.width=(v===null?0:Math.abs(v/factor)/range*100)+'%';bar.style.background=v!==null&&v<0?'#B85656':k==='ebitda'?'#288c80':'#527dbe';}
@@ -47,7 +47,7 @@ function calc(){
  else if(revenue===0)warnings.push('Ingresos cero: los márgenes no están definidos.');
  if(Number.isFinite(ebit)&&Number.isFinite(da)&&da>=0&&!Number.isFinite(ebit+da))warnings.push('El EBITDA excede el rango numérico.');
  if(validYear&&validPeriod&&revenue>0&&Number.isFinite(revenue)&&((Number.isFinite(ebit)&&r.ebitMargin===null)||(r.ebitda!==null&&r.ebitdaMargin===null)))warnings.push('Un margen excede el rango numérico.');
- $('status').textContent=warnings.join(' ')||'Usa la misma moneda, escala y período para las tres cifras.';
+ $('status').textContent=keys.every(k=>$(k).value===''&&!$(k).validity?.badInput)?'Introduce las cifras para comenzar.':warnings.join(' ')||'Usa la misma moneda, escala y período para las tres cifras.';
 }
 function mode(on){AICalcCommon.setCSVMode($,on)}
 let csvRevision=0;function markManual(){AICalcCommon.markManual(document.querySelector('.intro .tag'));}document.addEventListener('input',e=>{if(['company','year',...keys].includes(e.target.id)){csvRevision++;markManual();calc();}});document.addEventListener('change',e=>{if(['period','currency','scale'].includes(e.target.id)){csvRevision++;markManual();calc();}});$('manualTab').onclick=()=>mode(false);$('importTab').onclick=()=>mode(true);

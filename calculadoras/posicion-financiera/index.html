@@ -36,7 +36,7 @@ function calc(){
  $('debtInline').textContent=$('debt').textContent=$('debtGraph').textContent=fmt(r.debt);$('cashInline').textContent=$('liquid').textContent=$('cashGraph').textContent=fmt(r.liquid);
  $('resultLabel').textContent=r.net===null?'Posición financiera neta':r.net<0?'Caja neta':r.net>0?'Deuda neta':'Posición financiera equilibrada';$('net').textContent=r.net===null?'—':fmt(Math.abs(r.net));$('positionResult').dataset.position=r.net===null||r.net===0?'neutral':r.net<0?'cash':'debt';
  $('unit').textContent=$('currency').value+' · '+$('scale').value+' · '+AICalcCommon.fiscalLabel('posicion-financiera',period,validYear?year:'—');$('periodHelp').textContent=period==='FY'?'Utiliza el balance al cierre del ejercicio.':'Utiliza el balance al cierre de '+period+', no un promedio.';
- $('resultCompany').textContent=String($('company').value).trim().slice(0,120)||'Empresa sin identificar';
+ $('resultCompany').textContent=String($('company').value).trim().slice(0,120)||'Empresa no indicada';
  const meaning=n=>n===null?'':n<0?'Caja neta: '+fmt(Math.abs(n)):n>0?'Deuda neta: '+fmt(n):'Posición equilibrada';
  $('f3Meaning').textContent=meaning(r.net);
  const scale=Math.max(r.debt??0,r.liquid??0)||1;$('debtBar').style.width=((r.debt??0)/scale*100)+'%';$('cashBar').style.width=((r.liquid??0)/scale*100)+'%';
@@ -47,7 +47,7 @@ function calc(){
  const labels=['Deuda CP','Deuda LP','Efectivo','Inversiones líquidas CP'];
  v.forEach((x,i)=>{if(!Number.isFinite(x))warnings.push(labels[i]+': cifra pendiente o inválida; usa 0 solo si confirmas que no existe.');else if(x<0)warnings.push(labels[i]+': no admite valores negativos.');});
  if(validContext&&v.every(x=>Number.isFinite(x)&&x>=0)&&r.net===null)warnings.push('Los subtotales exceden el rango numérico.');
- $('status').textContent=warnings.join(' ')||'Usa cifras del mismo balance, moneda y escala.';
+ $('status').textContent=keys.every(k=>$(k).value===''&&!$(k).validity?.badInput)?'Introduce las cifras para comenzar.':warnings.join(' ')||'Usa cifras del mismo balance, moneda y escala.';
 }
 function mode(on){AICalcCommon.setCSVMode($,on)}
 let csvRevision=0;function markManual(){AICalcCommon.markManual(document.querySelector('.intro .tag'));}

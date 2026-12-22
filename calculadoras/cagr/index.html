@@ -36,8 +36,8 @@ function calc(){
  $('years').textContent=$('yearsInline').textContent=r.years===null?'—':String(r.years);
  $('cagr').textContent=pct(r.cagr);$('totalGrowth').textContent=pct(r.total);
  $('growthResult').dataset.state=r.cagr===null||r.cagr===0?'neutral':r.cagr>0?'positive':'negative';
- $('resultCompany').textContent=String($('company').value).trim().slice(0,120)||'Empresa sin identificar';
- $('periodLabel').textContent=($('metric').value.trim().slice(0,120)||'Métrica sin identificar')+' · '+(r.years===null?'Período pendiente':AICalcCommon.fiscalLabel('cagr','FY',start+'–'+end));
+ $('resultCompany').textContent=String($('company').value).trim().slice(0,120)||'Empresa no indicada';
+ $('periodLabel').textContent=($('metric').value.trim().slice(0,120)||'Métrica no indicada')+' · '+(r.years===null?'Período pendiente':AICalcCommon.fiscalLabel('cagr','FY',start+'–'+end));
  const validInitial=Number.isFinite(initial)&&initial>0,validFinal=Number.isFinite(final)&&final>0,scale=Math.max(validInitial?initial:0,validFinal?final:0,Number.MIN_VALUE);
  for(const [k,v,y,valid] of [['initial',initial,start,validInitial],['final',final,end,validFinal]]){$(k+'Year').textContent=(k==='initial'?'Inicial':'Final')+(Number.isInteger(y)&&y>=1900&&y<=2200?' · '+y:'');$(k+'Graph').textContent=valid?fmt(v):'—';$(k+'Bar').style.width=(valid?v/scale*100:0)+'%';}
  $('unitLabel').textContent=$('currency').value+' · '+$('scale').value;
@@ -50,7 +50,7 @@ function calc(){
  if(!validInitial||!validFinal)warnings.push('Ambos valores deben ser mayores que cero. Si hay pérdidas o un valor cero, compara los importes directamente.');
  if(r.years!==null&&validInitial&&validFinal&&r.cagr===null)warnings.push('El CAGR excede el rango numérico.');
  if(r.years!==null&&validInitial&&validFinal&&r.total===null)warnings.push('El crecimiento acumulado excede el rango numérico.');
- $('status').textContent=warnings.join(' ')||'Usa la misma métrica, moneda y escala en ambos ejercicios.';
+ $('status').textContent=keys.every(k=>$(k).value===''&&!$(k).validity?.badInput)?'Introduce las cifras para comenzar.':warnings.join(' ')||'Usa la misma métrica, moneda y escala en ambos ejercicios.';
 }
 function mode(on){AICalcCommon.setCSVMode($,on)}
 let csvRevision=0;function markManual(){AICalcCommon.markManual(document.querySelector('.intro .tag'));}

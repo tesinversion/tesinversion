@@ -13,7 +13,7 @@ function update(){
  $('fcf-result').textContent=money(r.value);$('net-result').textContent=money(r.netIncome);$('conversion-result').textContent=Number.isFinite(r.conversion)?money(r.conversion)+' %':'—';$('capex-result').textContent=money(r.capex.selected);
  $('capex-label').textContent=r.capex.method==='reported'?'Mantenimiento reportado':r.capex.method==='proxy'?'Mantenimiento estimado':r.capex.method==='fallback'?'CAPEX total (sin D&A)':'CAPEX pendiente';
  $('delta-block').hidden=withWC===false;$('delta-result').textContent=withWC===false?'No aplica':money(r.delta); $('ai-report-download').disabled=r.value===null;$('ai-report-add').disabled=r.value===null;
- $('fcf-status').textContent=r.missing.length?'Completa o revisa: '+r.missing.join(' · '):'Resultado calculado con la metodología de Arquitectura de la Inversión.';
+ $('fcf-status').textContent=ids.every(id=>$(id).value===''&&!$(id).validity?.badInput)?'Introduce las cifras del ejercicio y selecciona el modelo de negocio.':r.missing.length?'Completa o revisa: '+r.missing.join(' · '):'Resultado calculado con la metodología de Arquitectura de la Inversión.';
 }
 function mark(text){$('ai-origin-label').textContent=text;}
 function clear(){

@@ -68,7 +68,7 @@ function calc(){
  $('wc').textContent=fmt(r.wc);$('ratio').textContent=pct(r.ratio);$('assets').textContent=$('assetsGraph').textContent=fmt(r.assets);
  const financing=pay+deferred,validPay=validYear&&Number.isFinite(financing)&&pay>=0&&deferred>=0;$('payablesGraph').textContent=validPay?fmt(financing):'—';
  const scale=Math.max(r.assets??0,validPay?financing:0)||1;$('assetsBar').style.width=((r.assets??0)/scale*100)+'%';$('payablesBar').style.width=((validPay?financing:0)/scale*100)+'%';
- $('resultCompany').textContent=String($('company').value).trim().slice(0,120)||'Empresa sin identificar';
+ $('resultCompany').textContent=String($('company').value).trim().slice(0,120)||'Empresa no indicada';
  $('unit').textContent=$('currency').value+' · '+$('scale').value+' · '+AICalcCommon.fiscalLabel('working-capital','FY',validYear?year:'—');
  $('f1').textContent=r.wc===null?'':fmt(inv)+' + '+fmt(rec)+' − '+fmt(pay)+' − '+fmt(deferred)+' = '+fmt(r.wc);
  $('f2').textContent=r.ratio===null?'':fmt(r.wc)+' ÷ '+fmt(sales)+' × 100 = '+pct(r.ratio);
@@ -83,7 +83,7 @@ function calc(){
  else if(sales<0)warnings.push('Ventas negativas: revisa la partida; no se calcula el porcentaje.');
  else if(sales===0)warnings.push('Con ventas cero no se calcula el porcentaje.');
  else if(r.wc!==null&&r.ratio===null)warnings.push('El porcentaje excede el rango numérico.');
- $('status').textContent=warnings.join(' ')||'Usa la misma moneda, escala y ejercicio.';
+ $('status').textContent=['inventory','receivables','payables','sales','deferredRevenue'].every(k=>$(k).value===''&&!$(k).validity?.badInput)?'Introduce las cifras para comenzar.':warnings.join(' ')||'Usa la misma moneda, escala y ejercicio.';
 }
 function mode(on){AICalcCommon.setCSVMode($,on)}
 let csvRevision=0;function markManual(){AICalcCommon.markManual(document.querySelector('.intro .tag'));}
