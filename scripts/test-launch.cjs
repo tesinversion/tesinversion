@@ -47,15 +47,11 @@ for(route of routes){
 }
 await page.goto(base+'/');
 if(width<=375){await page.locator('.ai-menu-toggle').click({timeout:3000});if(!await page.locator('.ai-site-nav a[href="/diccionario/"]').isVisible())fail('menu');}
-// Check the real FCF calculation, incomplete WC and CSV import in the public build.
+// Check the real FCF calculation, incomplete WC and manual input in the public build.
 await page.goto(base+'/calculadoras/free-cash-flow/');
 if((await page.locator('#fcf-result').textContent())!=='—'||await page.locator('#company').inputValue()!=='')fail('FCF inicial sin ejemplo');
 if(!await page.locator('#tus-datos').isVisible()||!await page.locator('#resultados').isVisible())fail('FCF plantilla común');
-if(await page.locator('#importBox').isVisible())fail('FCF importación visible inicialmente');
-await page.locator('#importTab').click();
-if(!await page.locator('#importBox').isVisible()||!(await page.locator('#importTab').getAttribute('aria-pressed')==='true'))fail('FCF pestaña CSV');
-await page.locator('#manualTab').click();
-if(await page.locator('#importBox').isVisible())fail('FCF pestaña manual');
+if(await page.locator('#importBox,#importTab,#manualTab,#fcf-csv').count())fail('FCF no es exclusivamente manual');
 await fillManual(page,'free-cash-flow');
 if((await page.locator('#fcf-result').textContent())!=='75')fail('FCF manual');
 if((await page.locator('#conversion-result').textContent())!=='93,75 %')fail('FCF conversion reported');
@@ -65,10 +61,8 @@ if(await page.locator('#delta-block').isVisible())fail('FCF WC no aplicable visi
 await page.locator('#wc-mode').selectOption('yes');
 if(!await page.locator('#wc-fields').isVisible()||!await page.locator('#delta-block').isVisible())fail('FCF WC aplicable oculto');
 if((await page.locator('#fcf-result').textContent())!=='—')fail('FCF missing WC');
-await page.locator('#fcf-csv').setInputFiles({name:'fcf.csv',mimeType:'text/csv',buffer:Buffer.from('campo,valor\nebit,100\nda,20\ntotal,30\ninterest,-5\ntax,20\nreportedNetIncome,80\nscale,1000000\nwithWC,0\nreportedSplit,0\n')});
-await page.waitForFunction(()=>document.getElementById('fcf-result').textContent==='75');
-await page.locator('#company').fill('Empresa de prueba CSV');
-await page.locator('#year').fill('2025');
+await fillManual(page,'free-cash-flow');
+if((await page.locator('#fcf-result').textContent())!=='75')fail('FCF restauración manual');
 await page.locator('#ai-report-add').click();
 if(!await page.locator('#ai-report-status').textContent().then(x=>x.includes('añadido')||x.includes('actualizado')))fail('FCF basket');
 await page.goto(base+'/calculadoras/');
@@ -83,12 +77,8 @@ for(const r of routes.filter(x=>/^\/calculadoras\/.+\/$/.test(x))){
  if(await page.locator('#reset,#fcf-example,#wc-add-year').count())fail('Control de ejemplo',r);
  if(/cargar ejemplo|cargar año de apple|cifras de ejemplo/i.test(await page.locator('main').innerText()))fail('Texto de ejemplo',r);
  const slug=r.split('/')[2];
- await page.locator('#importTab').click();
- const [csvFile]=await Promise.all([page.waitForEvent('download',{timeout:15000}),page.locator(slug==='free-cash-flow'?'#fcf-csv-template':'#download').click({timeout:5000})]);
- const rows=fs.readFileSync(await csvFile.path(),'utf8').trim().split(/\r?\n/);
- if(rows.shift()!=='campo,valor'||rows.some(row=>{const [k,v]=row.split(',');return !['scale','withWC','reportedSplit'].includes(k)&&v!=='';}))fail('Plantilla CSV con datos',r);
- console.log('CSV vacío',width,r);
- await page.locator('#manualTab').click();
+ if(await page.locator('#manualTab,#importTab,#importBox,#file,#fcf-csv,#pickCsv,#download,#fcf-csv-template,input[type=file]').count())fail('Control de importación',r);
+ if(/importar CSV|cargar CSV|plantilla CSV|archivos CSV/i.test(await page.locator('body').innerText()))fail('Texto de importación',r);
  await fillManual(page,slug);
  if(await button.isEnabled({timeout:2500})){
  const download=page.waitForEvent('download',{timeout:5000});await button.click({timeout:3000});

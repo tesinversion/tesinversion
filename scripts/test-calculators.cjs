@@ -18,7 +18,7 @@ r=g(134902,200966,2023,2025);check('años',r.years,2);check('CAGR',r.cagr,((2009
 const {wcMetrics:wc}=api('working-capital',['wcMetrics']);
 r=wc(5718,39777,69860,416161,9055);check('activos comerciales',r.assets,45495);check('WC operativo',r.wc,-33420);check('WC/ventas',r.ratio,-33420/416161*100);check('WC negativo',r.band,'negative');check('ventas cero',wc(2,3,1,0,0).ratio,null);check('saldo inválido',wc(-1,3,1,10,0).wc,null);
 const s=inline('roic'),dom=new Map();const doc={getElementById(id){if(!dom.has(id))dom.set(id,{value:'',textContent:'',style:{}});return dom.get(id);}};
-const roic=new Function('document','AICalcCommon',s.slice(0,s.indexOf('function mode('))+';return {calc,items,roicMetrics,roicCSV};')(doc,AICalcCommon);
+const roic=new Function('document','AICalcCommon',s.slice(0,s.indexOf('// Public manual form'))+';return {calc,items,roicMetrics,roicCSV};')(doc,AICalcCommon);
 function setRoic(overrides={}){for(const [k,v] of Object.entries({...{company:'Empresa de prueba',period:'FY',year:2025,currency:'USD',scale:'m',ebit:200,tax:25},...Object.fromEntries(roic.items.map(([k,l,h,v])=>[k,v])),...overrides}))doc.getElementById(k).value=String(v);roic.calc();}
 const get=id=>doc.getElementById(id).textContent;
 const pf=new Intl.NumberFormat('es-ES',{minimumFractionDigits:1,maximumFractionDigits:2});
@@ -86,7 +86,7 @@ check('ROIC capital empieza en cero',Number.parseFloat(capStyle.left),axis);
 setRoic({ebit:20000});check('ROIC mayor al 100 conserva escala',Number.parseFloat(doc.getElementById('returnBar').style.width),100);
 setRoic({ebit:''});check('ROIC sin datos limpia barra',doc.getElementById('returnBar').style.width,'0%');
 const graphDom=new Map(),graphDoc={getElementById(id){if(!graphDom.has(id))graphDom.set(id,{value:'',textContent:'',style:{}});return graphDom.get(id);}};
-const eb=inline('ebitda'),ebGraph=new Function('document','AICalcCommon',eb.slice(0,eb.indexOf('function mode('))+';return {calc};')(graphDoc,AICalcCommon);
+const eb=inline('ebitda'),ebGraph=new Function('document','AICalcCommon',eb.slice(0,eb.indexOf('// Public manual form'))+';return {calc};')(graphDoc,AICalcCommon);
 for(const [k,v] of Object.entries({...{company:'Empresa de prueba',period:'FY',year:2025,currency:'USD',scale:'millones'},revenue:10,ebit:-1e307,da:2e307}))graphDoc.getElementById(k).value=String(v);
 ebGraph.calc();
 check('EBITDA escala extrema: cero',Number.parseFloat(graphDoc.getElementById('ebitAxis').style.left),50);
