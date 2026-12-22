@@ -3,12 +3,13 @@
 const PDF=window.AIReportPDF;if(!PDF)return;
 const $=id=>document.getElementById(id),mode=location.pathname.split('/').filter(Boolean)[1],KEY='ai-financial-reports-session-v1';
 const configs={
+ 'free-cash-flow':{title:'Free Cash Flow (FCF)',main:['Free Cash Flow','fcf-result'],inputs:[['EBIT','ebit'],['D&A del flujo operativo','da'],['Intereses netos P&L','interest'],['Impuestos P&L','tax'],['CAPEX total','total']],metrics:[['Beneficio neto metodológico','net-result'],['Conversión FCF','conversion-result']],formula:'FCF = EBIT + D&A - CAPEX mantenimiento + intereses netos - impuestos - variación WC aplicable',equation:'fcf-status'},
  roic:{title:'Retorno sobre capital invertido (ROIC)',main:['ROIC','roic'],inputs:[['EBIT','ebit'],['Tasa impositiva (%)','tax'],['Patrimonio neto','equity'],['Deuda financiera CP','short'],['Deuda financiera LP','long'],['Valores negociables CP','invest']],metrics:[['NOPAT','nopat'],['Capital invertido','average']],formula:'ROIC = NOPAT / capital invertido x 100',equation:'formulaROIC'},
  ebitda:{title:'EBITDA y margen operativo',main:['EBITDA','ebitda'],inputs:[['Ingresos','revenue'],['EBIT','ebit'],['Depreciación y amortización','da']],metrics:[['Margen EBITDA','ebitdaMargin'],['Margen operativo','ebitMargin']],formula:'EBITDA = EBIT + D&A',equation:'f1'},
  'posicion-financiera':{title:'Posición financiera',main:['Posición financiera neta','net'],inputs:[['Deuda financiera CP','short'],['Deuda financiera LP','long'],['Efectivo y equivalentes','cash'],['Inversiones líquidas CP','securities']],metrics:[['Deuda financiera total','debt'],['Caja total','liquid']],formula:'Posición financiera = deuda financiera total - caja total',equation:'f3'},
- 'beneficio-neto':{title:'Beneficio neto y margen neto',main:['Beneficio neto calculado','net'],inputs:[['Ingresos','revenue'],['EBIT','ebit'],['Resultado no operativo','nonoperating'],['Impuesto sobre beneficios','tax'],['Operaciones discontinuadas','discontinued'],['Beneficio neto reportado','reported']],metrics:[['Margen neto','netMargin'],['Beneficio antes de impuestos','pretax']],formula:'Beneficio neto = EBT - impuestos + operaciones discontinuadas',equation:'f1'},
+ 'beneficio-neto':{title:'Beneficio neto y margen neto',main:['Beneficio neto metodológico','net'],inputs:[['Ingresos','revenue'],['EBIT','ebit'],['Intereses netos P&L','interestNet'],['Impuesto sobre beneficios','tax'],['D&A del flujo operativo','da'],['Beneficio neto reportado','reported']],metrics:[['Margen neto','netMargin'],['Beneficio metodológico antes de impuestos','pretax']],formula:'Beneficio neto metodológico = EBITDA - D&A + intereses netos - impuestos',equation:'f1'},
  cagr:{title:'Crecimiento anual compuesto (CAGR)',main:['CAGR','cagr'],inputs:[['Valor inicial','initial'],['Valor final','final'],['Ejercicio inicial','startYear'],['Ejercicio final','endYear']],metrics:[['Crecimiento acumulado','totalGrowth'],['Años transcurridos','years']],formula:'CAGR = [(valor final / valor inicial)^(1/n) - 1] x 100',equation:'f1'},
- 'working-capital':{title:'Working Capital operativo',main:['Working Capital operativo','wc'],inputs:[['Inventarios','inventory'],['Cuentas por cobrar','receivables'],['Cuentas por pagar','payables'],['Ventas anuales','sales']],metrics:[['Working Capital / ventas','ratio'],['Inventarios + cuentas por cobrar','assets']],formula:'Working Capital = inventarios + cuentas por cobrar - cuentas por pagar',equation:'f1'}
+ 'working-capital':{title:'Working Capital operativo',main:['Working Capital operativo','wc'],inputs:[['Inventarios','inventory'],['Cuentas por cobrar','receivables'],['Cuentas por pagar','payables'],['Ingresos diferidos corrientes (0 si no reportados)','deferredRevenue'],['Ventas anuales','sales']],metrics:[['Working Capital / ventas','ratio'],['Inventarios + cuentas por cobrar','assets']],formula:'Working Capital = inventarios + cuentas por cobrar - cuentas por pagar - ingresos diferidos corrientes',equation:'f1'}
 };
 const config=configs[mode],panel=$('ai-report-panel'),basket=$('ai-report-basket');if(!panel&&!basket)return;
 const trim=(s,n=120)=>String(s??'').trim().replace(/\s+/g,' ').slice(0,n);
@@ -23,6 +24,7 @@ function snapshot(){
  if(!company||company.length>120)throw Error('Indica el nombre de la empresa.');
  const year=mode==='cagr'?val('startYear')+'–'+val('endYear'):val('year'),period=mode==='cagr'?'Ejercicios fiscales':val('period')||'FY';
  if(mode==='cagr'&&!val('metric'))throw Error('Indica la métrica del CAGR.');
+ if(mode==='free-cash-flow'&&(!/^\d{4}$/.test(year)||Number(year)<1900||Number(year)>2100))throw Error('Indica un ejercicio fiscal válido.');
  const currency=val('currency'),scale=trim($('scale')?.selectedOptions?.[0]?.textContent||val('scale'));
  const context=[mode==='cagr'?val('metric'):'',window.AICalcCommon.fiscalLabel(mode,period,year),currency,scale].filter(Boolean).join(' · ');
  const origin=out('ai-origin-label')||trim(document.querySelector('.intro .tag')?.textContent||'Datos del formulario');
@@ -31,6 +33,12 @@ function snapshot(){
  const exampleLink=$('ai-result-origin')?.querySelector('a[href]');
  if(!sources.length&&exampleLink&&/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\//.test(exampleLink.href))sources.push(exampleLink.href);
  const r={mode,key:JSON.stringify([mode,company.toLowerCase(),year,period,currency,scale,mode==='cagr'?val('metric').toLowerCase():'']),title:config.title,company,context,origin,primary:[label,primary],inputs:config.inputs.map(([label,id])=>[label,inputValue(id)]),metrics:config.metrics.map(([label,id])=>[label,pending(out(id))]),formulas:[config.formula,out(config.equation)].filter(Boolean),interpretation:out('interpretation'),check:mode==='beneficio-neto'?out('checkText'):'',sources};
+ if(mode==='free-cash-flow'){
+  r.inputs.push([out('capex-label'),pending(out('capex-result'))],['Variación WC',pending(out('delta-result'))]);
+  if(val('wc-mode')==='yes')r.check='WC = inventarios + clientes - proveedores - ingresos diferidos. Variación entre cierres consecutivos.';
+  r.formulas=[config.formula];
+  r.interpretation='Estimación con la metodología de Arquitectura de la Inversión. El FCF no es una cifra reportada.';
+ }
  if(!PDF.validReport(r))throw Error('Revisa el nombre, las cifras y la longitud de los campos.');
  // Verify layout before saving; a stored report is an immutable snapshot of the click.
  PDF.makePDF([r]);return r;

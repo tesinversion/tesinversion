@@ -1,23 +1,24 @@
 // F06 fase 5: pruebas sobre el código real de las seis calculadoras.
 const fs=require('node:fs');
 const AICalcCommon=require('../assets/calculators-common.js');
+const AIFCF=require('../assets/fcf-rule.js');
 let passed=0;
 function check(label,actual,expected){
  if(typeof expected==='number'?(typeof actual!=='number'||!Number.isFinite(actual)||Math.abs(actual-expected)>1e-8*Math.max(1,Math.abs(expected))):actual!==expected)throw Error(label+': esperado '+expected+', obtenido '+actual);
  passed++;
 }
 function inline(name){return [...fs.readFileSync('calculadoras/'+name+'/index.html','utf8').matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m=>m[1]).find(s=>s.includes('function calc(){'));}
-function api(name,functions){const s=inline(name);return new Function('AICalcCommon',s.slice(0,s.indexOf('const $='))+';return {'+functions.join(',')+'}')(AICalcCommon);}
+function api(name,functions){const s=inline(name);return new Function('AICalcCommon','AIFCF',s.slice(0,s.indexOf('const $='))+';return {'+functions.join(',')+'}')(AICalcCommon,AIFCF);}
 const {operatingMetrics:op}=api('ebitda',['operatingMetrics']);
 let r=op(200966,83276,18616);check('EBITDA',r.ebitda,101892);check('margen EBITDA',r.ebitdaMargin,101892/200966*100);check('margen EBIT',r.ebitMargin,83276/200966*100);check('EBIT negativo',op(100,-20,10).ebitda,-10);check('ingresos cero',op(0,10,2).ebitMargin,null);check('D&A negativa',op(100,10,-2).ebitda,null);
 const {netPosition:pos}=api('posicion-financiera',['netPosition']);
 r=pos(2248,3914,20207,1094);check('deuda',r.debt,6162);check('liquidez',r.liquid,21301);check('caja neta',r.net,-15139);check('deuda negativa inválida',pos(-1,20,5,2).net,null);
 const {netMetrics:net}=api('beneficio-neto',['netMetrics']);
-r=net(200966,83276,2656,25474,0,60458);check('antes de impuestos',r.pretax,85932);check('beneficio neto',r.net,60458);check('margen neto',r.margin,60458/200966*100);check('conciliación',r.diff,0);check('beneficio fiscal',net(100,10,0,-2,0,12).net,12);check('ingresos cero',net(0,10,0,2,0,8).margin,null);
+r=net(200966,83276,958,25474,18616,60458);check('antes de impuestos metodológico',r.pretax,84234);check('beneficio neto metodológico',r.net,58760);check('margen neto',r.margin,58760/200966*100);check('diferencia respecto al reportado',r.diff,-1698);check('beneficio fiscal',net(100,10,0,-2,0,12).net,12);check('ingresos cero',net(0,10,0,2,0,8).margin,null);
 const {growthMetrics:g}=api('cagr',['growthMetrics']);
 r=g(134902,200966,2023,2025);check('años',r.years,2);check('CAGR',r.cagr,((200966/134902)**.5-1)*100);check('crecimiento total',r.total,(200966/134902-1)*100);check('caída',g(100,81,2020,2022).cagr,-10);check('cero inválido',g(0,100,2020,2022).cagr,null);check('años iguales',g(100,100,2022,2022).cagr,null);
 const {wcMetrics:wc}=api('working-capital',['wcMetrics']);
-r=wc(5718,39777,69860,416161);check('activos comerciales',r.assets,45495);check('WC operativo',r.wc,-24365);check('WC/ventas',r.ratio,-24365/416161*100);check('WC negativo',r.band,'negative');check('ventas cero',wc(2,3,1,0).ratio,null);check('saldo inválido',wc(-1,3,1,10).wc,null);
+r=wc(5718,39777,69860,416161,9055);check('activos comerciales',r.assets,45495);check('WC operativo',r.wc,-33420);check('WC/ventas',r.ratio,-33420/416161*100);check('WC negativo',r.band,'negative');check('ventas cero',wc(2,3,1,0,0).ratio,null);check('saldo inválido',wc(-1,3,1,10,0).wc,null);
 const s=inline('roic'),dom=new Map();const doc={getElementById(id){if(!dom.has(id))dom.set(id,{value:'',textContent:'',style:{}});return dom.get(id);}};
 const roic=new Function('document','AICalcCommon',s.slice(0,s.indexOf('function mode('))+';return {calc,items,sample,roicMetrics,roicCSV};')(doc,AICalcCommon);
 function setRoic(overrides={}){for(const [k,v] of Object.entries({...roic.sample,...Object.fromEntries(roic.items.map(([k,l,h,v])=>[k,v])),...overrides}))doc.getElementById(k).value=String(v);roic.calc();}
@@ -111,8 +112,8 @@ throws('CSV posición partida faltante',()=>parsePositionCSV(pcsv.replace('\nsec
 throws('CSV posición desbordamiento',()=>parsePositionCSV(pcsv.replace('short,10','short,1e308').replace('long,20','long,1e308')));
 const {parseNetCSV}=api('beneficio-neto',['parseNetCSV']);
 check('Neto: pérdida operativa y no operativa',net(100,-20,-5,0,0,-25).net,-25);
-check('Neto: operaciones discontinuadas positivas',net(100,20,0,5,10,25).net,25);
-check('Neto: operaciones discontinuadas negativas',net(100,20,0,5,-10,5).net,5);
+check('Neto: D&A se cancela',net(100,20,0,5,10,25).net,15);
+check('Neto: D&A negativa inválida',net(100,20,0,5,-10,5).net,null);check('Neto: interés ingreso',net(100,20,5,5,10,20).net,20);check('Neto: interés gasto',net(100,20,-5,5,10,10).net,10);
 check('Neto: impuesto negativo',net(100,20,0,-5,0,25).margin,25);
 check('Neto: ingreso cero conserva resultado',net(0,20,0,5,0,15).net,15);
 check('Neto: ingreso negativo sin margen',net(-100,20,0,5,0,15).margin,null);
@@ -122,13 +123,13 @@ check('Neto: ausencia de reportado',net(100,20,0,5,0,NaN).diff,null);
 check('Neto: conciliación distinta',net(100,20,0,5,0,14).diff,1);
 check('Neto: desbordamiento EBT',net(100,1e308,1e308,0,0,0).net,null);
 check('Neto: desbordamiento margen',net(1e-300,1e308,0,0,0,0).margin,null);
-const ncsv='campo,valor\nrevenue,100\nebit,-20\nnonoperating,-5\ntax,-2\ndiscontinued,0';
+const ncsv='campo,valor\nrevenue,100\nebit,-20\ninterestNet,-5\ntax,-2\nda,0';
 check('CSV neto válido sin reportado',parseNetCSV(ncsv).tax,-2);
 check('CSV neto reportado negativo',parseNetCSV(ncsv+'\nreported,-23').reported,-23);
 throws('CSV neto hexadecimal',()=>parseNetCSV(ncsv.replace('revenue,100','revenue,0x64')));
 throws('CSV neto ingreso negativo',()=>parseNetCSV(ncsv.replace('revenue,100','revenue,-100')));
-throws('CSV neto falta discontinuadas',()=>parseNetCSV(ncsv.replace('\ndiscontinued,0','')));
-throws('CSV neto desbordamiento',()=>parseNetCSV(ncsv.replace('ebit,-20','ebit,1e308').replace('nonoperating,-5','nonoperating,1e308')));
+throws('CSV neto falta D&A',()=>parseNetCSV(ncsv.replace('\nda,0','')));
+throws('CSV neto desbordamiento',()=>parseNetCSV(ncsv.replace('ebit,-20','ebit,1e308').replace('interestNet,-5','interestNet,1e308')));
 const {parseGrowthCSV}=api('cagr',['parseGrowthCSV']);
 check('CAGR sin cambios',g(100,100,2020,2025).cagr,0);
 check('CAGR un año',g(100,125,2024,2025).cagr,25);
@@ -153,23 +154,23 @@ throws('CSV CAGR año fraccionario',()=>parseGrowthCSV(gcsv.replace('startYear,2
 throws('CSV CAGR cero final',()=>parseGrowthCSV(gcsv.replace('final,81','final,0')));
 throws('CSV CAGR falta año',()=>parseGrowthCSV(gcsv.replace('\nendYear,2022','')));
 const {parseWCCSV}=api('working-capital',['parseWCCSV']);
-check('WC positivo',wc(20,30,10,100).wc,40);
-check('WC cero',wc(20,30,50,100).band,'reference');
-check('WC ventas cero conserva saldo',wc(20,30,10,0).wc,40);
-check('WC ventas negativas sin ratio',wc(20,30,10,-100).ratio,null);
-check('WC ventas ausentes conserva saldo',wc(20,30,10,NaN).wc,40);
-check('WC proveedores ausentes conserva activos',wc(20,30,NaN,100).assets,50);
-check('WC proveedores ausentes sin saldo',wc(20,30,NaN,100).wc,null);
-check('WC proveedores negativos',wc(20,30,-10,100).wc,null);
-check('WC inventarios ausentes',wc(NaN,30,10,100).wc,null);
-check('WC activos desbordados',wc(1e308,1e308,0,100).wc,null);
-check('WC ratio desbordado',wc(1e308,0,0,1e-300).ratio,null);
-check('WC inferior a 5%',wc(4,0,0,100).band,'reference');
-check('WC límite 5%',wc(5,0,0,100).band,'reference');
-check('WC límite 15%',wc(15,0,0,100).band,'reference');
-check('WC límite 25%',wc(25,0,0,100).band,'elevated');
-check('WC superior a 25%',wc(26,0,0,100).band,'elevated');
-const wcsv='campo,valor\ninventory,20\nreceivables,30\npayables,60\nsales,100';
+check('WC positivo',wc(20,30,10,100,0).wc,40);
+check('WC cero',wc(20,30,50,100,0).band,'reference');
+check('WC ventas cero conserva saldo',wc(20,30,10,0,0).wc,40);
+check('WC ventas negativas sin ratio',wc(20,30,10,-100,0).ratio,null);
+check('WC ventas ausentes conserva saldo',wc(20,30,10,NaN,0).wc,40);
+check('WC proveedores ausentes conserva activos',wc(20,30,NaN,100,0).assets,50);
+check('WC proveedores ausentes sin saldo',wc(20,30,NaN,100,0).wc,null);
+check('WC proveedores negativos',wc(20,30,-10,100,0).wc,null);
+check('WC inventarios ausentes',wc(NaN,30,10,100,0).wc,null);
+check('WC activos desbordados',wc(1e308,1e308,0,100,0).wc,null);
+check('WC ratio desbordado',wc(1e308,0,0,1e-300,0).ratio,null);
+check('WC inferior a 5%',wc(4,0,0,100,0).band,'reference');
+check('WC límite 5%',wc(5,0,0,100,0).band,'reference');
+check('WC límite 15%',wc(15,0,0,100,0).band,'reference');
+check('WC límite 25%',wc(25,0,0,100,0).band,'elevated');
+check('WC superior a 25%',wc(26,0,0,100,0).band,'elevated');
+const wcsv='campo,valor\ninventory,20\nreceivables,30\npayables,60\nsales,100\ndeferredRevenue,0';
 check('CSV WC válido',parseWCCSV(wcsv).payables,60);
 check('CSV WC ventas cero',parseWCCSV(wcsv.replace('sales,100','sales,0')).sales,0);
 throws('CSV WC hexadecimal',()=>parseWCCSV(wcsv.replace('inventory,20','inventory,0x14')));
@@ -180,8 +181,8 @@ console.log('CALCULADORAS '+passed+' pruebas financieras superadas');
 
 
 const {wcHistory,wcIndexed}=api('working-capital',['wcHistory','wcIndexed']);
-const years=[{year:2024,inventory:7286,receivables:33410,payables:68960,sales:391035,cost:210352},{year:2025,inventory:5718,receivables:39777,payables:69860,sales:416161,cost:220960}];
-let hist=wcHistory([...years].reverse());check('Histórico 2024',hist[0].wc,-28264);check('Histórico 2025',hist[1].wc,-24365);check('Variación anual',hist[1].delta,3899);check('Ratio 2024',hist[0].ratio,-28264/391035*100);check('Sin año previo',hist[0].delta,null);check('CCC con saldos medios',hist[1].ccc,365*((7286+5718)/2/220960+(33410+39777)/2/416161-(68960+69860)/2/220960));
+const years=[{year:2024,deferredRevenue:8249,inventory:7286,receivables:33410,payables:68960,sales:391035,cost:210352},{year:2025,deferredRevenue:9055,inventory:5718,receivables:39777,payables:69860,sales:416161,cost:220960}];
+let hist=wcHistory([...years].reverse());check('Histórico 2024',hist[0].wc,-36513);check('Histórico 2025',hist[1].wc,-33420);check('Variación anual',hist[1].delta,3093);check('Ratio 2024',hist[0].ratio,-36513/391035*100);check('Sin año previo',hist[0].delta,null);check('CCC con saldos medios',hist[1].ccc,365*((7286+5718)/2/220960+(33410+39777)/2/416161-(68960+69860)/2/220960));
 check('Sin coste, sin CCC',wcHistory([years[0],{...years[1],cost:NaN}])[1].ccc,null);
 check('Sin ventas, sin ratio ni CCC',wcHistory([years[0],{...years[1],sales:0}])[1].ccc,null);
 check('Sin año consecutivo',wcHistory([years[0],{...years[1],year:2026}])[1].delta,null);
@@ -189,8 +190,21 @@ check('Sin saldo previo',wcHistory([{...years[0],payables:NaN},years[1]])[1].del
 check('Años duplicados',wcHistory([years[0],years[0]])[0].wc,null);
 check('Sin inventarios no se supone cero',wcHistory([years[0],{...years[1],inventory:NaN}])[1].wc,null);
 
-check('WC límite 20%',wc(20,0,0,100).band,'reference');check('WC superior al 20%',wc(20.01,0,0,100).band,'elevated');
-check('Aporte inventarios',hist[1].contributions.inventory,-1568);check('Aporte clientes',hist[1].contributions.receivables,6367);check('Aporte proveedores',hist[1].contributions.payables,-900);check('Impacto caja',hist[1].cashImpact,-3899);check('Variación pp',hist[1].ratioDelta,hist[1].ratio-hist[0].ratio);check('Sin comparativo',hist[0].contributions,null);check('Sin año consecutivo, sin impacto',wcHistory([years[0],{...years[1],year:2026}])[1].cashImpact,null);check('Sin ventas, conserva impacto',wcHistory([years[0],{...years[1],sales:NaN}])[1].cashImpact,-3899);check('Sin ventas, sin pp',wcHistory([years[0],{...years[1],sales:NaN}])[1].ratioDelta,null);let indexed=wcIndexed(hist);check('Base común',indexed.baseYear,2024);check('Base 100 ventas',indexed.rows[0].sales,100);check('Índice inventarios',indexed.rows[1].inventory,5718/7286*100);check('Base cero se omite',wcIndexed(wcHistory([{...years[0],inventory:0},years[1]])).baseYear,2025);check('Base ausente',wcIndexed(wcHistory(years.map(r=>({...r,inventory:0})))).baseYear,null);check('Sin dato no es cero',wcIndexed(wcHistory([years[0],{...years[1],inventory:NaN}])).rows[1].inventory,null);check('Inventario cero posterior',wcIndexed(wcHistory([years[0],{...years[1],inventory:0}])).rows[1].inventory,0);console.log('WC histórico y diagnóstico: '+passed+' pruebas acumuladas');
+check('WC límite 20%',wc(20,0,0,100,0).band,'reference');check('WC superior al 20%',wc(20.01,0,0,100,0).band,'elevated');
+check('Aporte inventarios',hist[1].contributions.inventory,-1568);check('Aporte clientes',hist[1].contributions.receivables,6367);check('Aporte proveedores',hist[1].contributions.payables,-900);check('Aporte ingresos diferidos',hist[1].contributions.deferredRevenue,-806);check('WC sin dato diferido',wc(20,30,10,100,NaN).wc,null);check('WC con saldo diferido',wc(20,30,10,100,5).wc,35);check('WC diferido negativo inválido',wc(20,30,10,100,-1).wc,null);check('Histórico sin diferidos pendientes',wcHistory([years[0],{...years[1],deferredRevenue:NaN}])[1].wc,null);check('Impacto caja',hist[1].cashImpact,-3093);check('Variación pp',hist[1].ratioDelta,hist[1].ratio-hist[0].ratio);check('Sin comparativo',hist[0].contributions,null);check('Sin año consecutivo, sin impacto',wcHistory([years[0],{...years[1],year:2026}])[1].cashImpact,null);check('Sin ventas, conserva impacto',wcHistory([years[0],{...years[1],sales:NaN}])[1].cashImpact,-3093);check('Sin ventas, sin pp',wcHistory([years[0],{...years[1],sales:NaN}])[1].ratioDelta,null);let indexed=wcIndexed(hist);check('Base común',indexed.baseYear,2024);check('Base 100 ventas',indexed.rows[0].sales,100);check('Índice inventarios',indexed.rows[1].inventory,5718/7286*100);check('Base cero se omite',wcIndexed(wcHistory([{...years[0],inventory:0},years[1]])).baseYear,2025);check('Base ausente',wcIndexed(wcHistory(years.map(r=>({...r,inventory:0})))).baseYear,null);check('Sin dato no es cero',wcIndexed(wcHistory([years[0],{...years[1],inventory:NaN}])).rows[1].inventory,null);check('Inventario cero posterior',wcIndexed(wcHistory([years[0],{...years[1],inventory:0}])).rows[1].inventory,0);console.log('WC histórico y diagnóstico: '+passed+' pruebas acumuladas');
 
 // CCC year-over-year and 10-year bound.
 check('CCC inicial sin variación',hist[1].cccDelta,null);const three=wcHistory([...years,{...years[1],year:2026,inventory:6000}]);check('CCC variación consecutiva',three[2].cccDelta,three[2].ccc-three[1].ccc);check('CCC variación sin coste previo',wcHistory([years[0],{...years[1],cost:NaN},{...years[1],year:2026}])[2].cccDelta,null);check('CCC variación sin cierre consecutivo',wcHistory([...years,{...years[1],year:2027}])[2].cccDelta,null);const decade=Array.from({length:10},(_,i)=>({...years[0],year:2016+i}));check('10 años admitidos',wcHistory(decade.reverse()).length,10);check('Años ordenados',wcHistory(decade)[0].year,2016);throws('11 años exceden límite',()=>wcHistory([...decade,{...years[0],year:2026}]));console.log('WC histórico completo: '+passed+' pruebas acumuladas');
+
+const fcfExample={ebit:100,da:20,total:30,interest:-5,tax:20,withWC:false,scale:1e6};
+check('FCF ilustrativo',AIFCF.calculate(fcfExample).value,75);
+check('FCF beneficio neto',AIFCF.calculate(fcfExample).netIncome,75);
+check('FCF conversión',AIFCF.calculate(fcfExample).conversion,100);
+check('FCF sin dato',AIFCF.calculate({...fcfExample,interest:null}).value,null);
+check('FCF mantenimiento reportado',AIFCF.calculate({...fcfExample,reportedSplit:true,maintenance:15,growth:15}).value,80);
+check('FCF desglose inconsistente',AIFCF.calculate({...fcfExample,reportedSplit:true,maintenance:15,growth:25}).value,null);
+const currentFCF={inventory:30,receivables:20,payables:25,deferredRevenue:5,deferredRevenueState:'imported'},previousFCF={inventory:24,receivables:19,payables:23,deferredRevenue:4,deferredRevenueState:'imported'};
+check('FCF variación WC físico',AIFCF.calculate({...fcfExample,withWC:true,current:currentFCF,previous:previousFCF}).delta,4);
+check('FCF físico',AIFCF.calculate({...fcfExample,withWC:true,current:currentFCF,previous:previousFCF}).value,71);
+check('FCF WC diferido desconocido',AIFCF.calculate({...fcfExample,withWC:true,current:{...currentFCF,deferredRevenue:null},previous:previousFCF}).value,null);
+console.log('FCF manual: '+passed+' pruebas acumuladas');

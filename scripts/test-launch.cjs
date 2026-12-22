@@ -33,6 +33,19 @@ for(route of routes){
 }
 await page.goto(base+'/');
 if(width<=375){await page.locator('.ai-menu-toggle').click({timeout:3000});if(!await page.locator('.ai-site-nav a[href="/diccionario/"]').isVisible())fail('menu');}
+// Check the real FCF calculation, incomplete WC and CSV import in the public build.
+await page.goto(base+'/calculadoras/free-cash-flow/');
+if((await page.locator('#fcf-result').textContent())!=='75')fail('FCF example');
+await page.locator('#wc-mode').selectOption('yes');
+if((await page.locator('#fcf-result').textContent())!=='—')fail('FCF missing WC');
+await page.locator('#fcf-csv').setInputFiles({name:'fcf.csv',mimeType:'text/csv',buffer:Buffer.from('campo,valor\nebit,100\nda,20\ntotal,30\ninterest,-5\ntax,20\nscale,1000000\nwithWC,0\nreportedSplit,0\n')});
+await page.waitForFunction(()=>document.getElementById('fcf-result').textContent==='75');
+await page.locator('#company').fill('Empresa de prueba CSV');
+await page.locator('#year').fill('2025');
+await page.locator('#ai-report-add').click();
+if(!await page.locator('#ai-report-status').textContent().then(x=>x.includes('añadido')||x.includes('actualizado')))fail('FCF basket');
+await page.goto(base+'/calculadoras/');
+if(!await page.locator('#ai-report-list').innerText().then(x=>x.includes('Free Cash Flow')))fail('FCF consolidated');
 for(const r of routes.filter(x=>/^\/calculadoras\/.+\/$/.test(x))){
  await page.goto(base+r);
  if(await page.locator('#secTab:visible,#secBox:visible').count())fail('SEC',r);
