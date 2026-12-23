@@ -67,7 +67,6 @@ for(const [i,p] of pages.entries()){
  .replace(/<section class="ai-premium-teaser"[\s\S]*?<\/section>/g,'')
  .replace('Acceso libre: introduce las cifras o importa un CSV. La conexión SEC está en pruebas.','Introduce las cifras manualmente y descarga tus resultados en PDF.')
  .replace('Vista de prueba: al pulsar Enviar se abre tu aplicación de correo. Debes confirmar el envío allí; la web no guarda estos datos.','Se abrirá tu aplicación de correo para que revises y envíes el mensaje. La web no guarda estos datos.')
- .replace('disabled>Enviar</button>','disabled>Preparar correo</button>')
  .replace(/<script[^>]*src="\/assets\/sec-pilot\.js(?:\?[^"]*)?"[^>]*><\/script>|<link[^>]*href="\/assets\/sec-pilot\.css(?:\?[^"]*)?"[^>]*>/g,'')
  .replace(/<button[^>]*id="secTab"[^>]*>.*?<\/button>/g,'')
  .replace(/<div class="ai-sec-panel" id="secBox"([^>]+)>[\s\S]*?(?=<div id="secSummary")/g,'<div id="secBox"$1></div>')
