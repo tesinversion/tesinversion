@@ -1,0 +1,22 @@
+{
+  "roic": {
+    "example": "Una empresa genera $150 de NOPAT y tiene $1.000 de capital invertido. Su ROIC es 15%.",
+    "formula": "ROIC = NOPAT / Capital invertido"
+  },
+  "wacc": {
+    "example": "Supongamos que los accionistas aportan el 60% del financiamiento y esperan un rendimiento del 10%. El 40% restante corresponde a deuda con un costo del 4% después de impuestos.\n\nEl WACC es del 7,6% (0,60 × 10% + 0,40 × 4%). Como el 4% ya incluye el efecto fiscal, lo usamos directamente.",
+    "formula": "WACC = (E / V × Re) + (D / V × Rd × (1 − T))\n\nDonde:\nE = Valor de mercado del equity, o sea, capitalización bursátil\nD = Valor de mercado de la deuda\nV = Valor total de financiamiento, es decir, E + D\nRe = Costo del equity\nRd = Costo de la deuda\nT = Tasa impositiva"
+  },
+  "dcf": {
+    "example": "Si esperas recibir $110 dentro de un año y utilizas una tasa de descuento del 10%, ese pago vale $100 hoy ($110 / 1,10).\n\n¿Qué pasa si subes la tasa al 12%? El mismo pago vale $98,21 hoy ($110 / 1,12). En una valoración repites el cálculo para cada flujo, teniendo en cuenta cuántos años faltan para recibirlo.",
+    "formula": null
+  },
+  "flujo-de-caja-libre": {
+    "example": "Una empresa de servicios digitales genera 100 de EBIT y reporta 20 de D&A. Su CAPEX total es 30, sin desglose de mantenimiento; uso 20 como estimación. Tiene gastos netos por intereses de 5 e impuestos de 20. El FCF estimado es 75 (100 + 20 − 20 − 5 − 20). No se aplica variación del Working Capital.",
+    "formula": "FCF = EBIT + D&A − CAPEX de mantenimiento + intereses netos − impuestos − variación del Working Capital aplicable"
+  },
+  "margen-de-seguridad": {
+    "example": "Si estimas que una acción vale $100 y cotiza a $65, el margen de seguridad es del 35%.\n\nAhora supongamos que revisas las perspectivas del negocio y ajustas tu valoración a $80 por acción. Aunque el precio sigue en $65, el margen baja al 18,75% ($15 / $80).",
+    "formula": "Margen de seguridad (%) = [(Valor intrínseco − Precio) / Valor intrínseco] × 100"
+  }
+}

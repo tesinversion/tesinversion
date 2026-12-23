@@ -1,0 +1,55 @@
+/* Manual per-share valuation. Compound projections use only the entered growth assumption. No network requests or market recommendations. */
+(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else{root.AIPER=api;api.mount();}})(typeof globalThis==='object'?globalThis:this,function(){
+'use strict';
+const positive=x=>typeof x==='number'&&Number.isFinite(x)&&x>0;
+const finite=x=>positive(x)?x:null;
+function evaluate(price,eps,multiple){return {marketPER:positive(price)&&positive(eps)?finite(price/eps):null,estimatedPrice:positive(eps)&&positive(multiple)?finite(eps*multiple):null};}
+function projectEPS(eps,rate,n){
+ if(!positive(eps)||typeof rate!=='number'||!Number.isFinite(rate)||rate< -100||!Number.isInteger(n)||n<0||n>5)return null;
+ const value=eps*Math.pow(1+rate/100,n);return Number.isFinite(value)?value:null;
+}
+function mount(){
+ const $=id=>document.getElementById(id),ids=['marketPrice','eps0','targetPER','eps1','eps2','eps3','eps4','eps5','eps-growth'];
+ if(!$('perResult'))return;
+ const read=id=>AICalcCommon.readNumber($(id)),nf=new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});
+ const fmt=x=>x===null||!Number.isFinite(x)?'—':x>0&&(x<0.005||x>=1e12)?x.toExponential(4):nf.format(x);
+ const mult=x=>x===null?'—':fmt(x)+'x';
+ const epsFmt=new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:6});
+ const formatEPS=x=>x===null||!Number.isFinite(x)?'—':x!==0&&(Math.abs(x)<0.000001||Math.abs(x)>=1e12)?x.toExponential(6):epsFmt.format(x);
+ function calc(){
+  const price=read('marketPrice'),eps=read('eps0'),target=read('targetPER'),year=new Date().getFullYear(),currency=$('currency').value;
+  $('year').value=String(year);$('per-base-label').textContent=String(year);
+  const growth=$('eps-mode-growth').checked,rate=read('eps-growth');
+  $('manual-projection').hidden=growth;$('growth-projection').hidden=!growth;
+  const now=evaluate(price,eps,target);
+  $('result-year-0').textContent=String(year);$('projected-eps-0').textContent=formatEPS(eps);$('forward-0').textContent=mult(now.marketPER);$('price-0').textContent=fmt(now.estimatedPrice);
+  $('per-value').textContent=fmt(now.estimatedPrice);
+  $('actual-per').textContent=mult(now.marketPER);$('target-per-display').textContent=mult(positive(target)?target:null);
+  $('resultCompany').textContent=$('company').value.trim().slice(0,120);$('per-unit').textContent=currency+' · por acción';
+  $('f1').textContent=now.estimatedPrice===null?'':fmt(eps)+' × '+fmt(target)+' = '+fmt(now.estimatedPrice)+' '+currency;
+  for(let i=1;i<=5;i++){
+   const label=String(year+i);
+   $('eps-year-'+i).textContent=label;
+   $('result-year-'+i).textContent=label;
+   const projected=growth?projectEPS(eps,rate,i):read('eps'+i);
+   $('projected-eps-'+i).textContent=formatEPS(projected);
+   const r=evaluate(price,projected,target);
+   $('forward-'+i).textContent=mult(r.marketPER);$('price-'+i).textContent=fmt(r.estimatedPrice);
+  }
+  const warnings=[];
+  if($('marketPrice').value!==''&&!positive(price))warnings.push('Introduce un precio actual positivo.');
+  if($('targetPER').value!==''&&!positive(target))warnings.push('Introduce un PER objetivo positivo.');
+  if(growth&&$('eps-growth').value!==''&&(!Number.isFinite(rate)||rate< -100))warnings.push('Introduce una tasa igual o superior a −100%.');
+  if(($('eps0').value!==''&&eps<=0)||(!growth&&[1,2,3,4,5].some(i=>$('eps'+i).value!==''&&read('eps'+i)<=0)))warnings.push('Un EPS igual a cero o negativo no admite valoración por PER.');
+  $('status').textContent=warnings.join(' ');
+ }
+ window.calc=calc;
+ document.addEventListener('input',e=>{if(['company',...ids].includes(e.target.id))calc();});
+ $('currency').addEventListener('change',calc);
+ $('eps-mode-manual').addEventListener('change',calc);$('eps-mode-growth').addEventListener('change',calc);
+ window.addEventListener('pageshow',calc);document.addEventListener('visibilitychange',()=>{if(!document.hidden)calc();});
+ $('clear').addEventListener('click',()=>{ids.forEach(id=>$(id).value='');calc();});
+ calc();
+}
+return Object.freeze({evaluate,projectEPS,mount});
+});

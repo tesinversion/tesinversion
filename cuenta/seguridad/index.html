@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Prueba de seguridad · Arquitectura de la Inversión</title>
+<link rel="icon" href="/assets/optimized/favicon.png">
+<link rel="stylesheet" href="/assets/ecosistema.css">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--ai-bg,#f5f7fa);color:var(--ai-navy,#173954);font:15px/1.6 Arial,sans-serif}main{max-width:520px;margin:0 auto;padding:40px 16px}article{background:#fff;border:1px solid #e2e8f0;border-radius:20px;padding:clamp(16px,5vw,32px);box-shadow:0 12px 36px #1739540c}h1{font-size:28px;line-height:1.2;letter-spacing:-.03em}p{color:#475569}a{color:#173954}button{border:1px solid #b8c3d4;background:white;color:#173954;border-radius:10px;padding:10px 16px;font:inherit;cursor:pointer}button:focus-visible,a:focus-visible{outline:3px solid #4679a5;outline-offset:3px}button[hidden]{display:none}.brand{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}#challenge{min-height:70px;margin:20px 0;max-width:100%}#status{min-height:48px;overflow-wrap:anywhere}.note{font-size:13px}#status[data-state="passed"]{color:#166534}#status[data-state="error"]{color:#9f2929}
+</style>
+</head>
+<body>
+<main>
+<a href="/cuenta/">← Mi cuenta</a>
+<article>
+<p class="brand">Arquitectura de la Inversión</p>
+<h1>Prueba de verificación de seguridad</h1>
+<p>Entorno de desarrollo · Prueba v2. Esta página comprueba que Cloudflare Turnstile puede mostrar y completar una verificación en el navegador.</p>
+<div id="challenge"></div>
+<p id="status" role="status" aria-live="polite" data-state="loading">Preparando la verificación…</p>
+<button type="button" id="retry" hidden>Volver a verificar</button>
+<p class="note">No solicita tu correo, no crea cuentas ni inicia sesiones. Esta prueba no valida el token en Supabase; la protección del servidor se habilitará después de integrar el formulario real.</p>
+<noscript><p>Activa JavaScript para realizar la prueba.</p></noscript>
+</article>
+</main>
+<script>
+(() => {
+  'use strict';
+  const hostname = 'deploy-preview-7--fabulous-tulumba-30323b.netlify.app';
+  const status = document.getElementById('status');
+  const retry = document.getElementById('retry');
+  let widgetId = null;
+  let loading = false;
+  let generation = 0;
+  function report(state, message, retryable = false) {
+    status.dataset.state = state;
+    status.textContent = message;
+    retry.hidden = !retryable;
+  }
+  if (location.hostname !== hostname) {
+    report('error', 'La prueba solo está disponible en el entorno de desarrollo autorizado.');
+    return;
+  }
+  function render() {
+    try {
+      if (widgetId !== null) window.turnstile.remove(widgetId);
+      const current = ++generation;
+      widgetId = window.turnstile.render('#challenge', {
+        sitekey: '0x4AAAAAAGqIEOfzrt2PKqSE',
+        theme: 'light',
+        size: 'flexible',
+        language: 'es',
+        action: 'account_access',
+        'response-field': false,
+        'refresh-expired': 'manual',
+        'refresh-timeout': 'manual',
+        retry: 'never',
+        callback: function () {
+          if (current !== generation) return;
+          report('passed', 'Verificación completada en el navegador. Falta validarla en Supabase.', true);
+        },
+        'expired-callback': function () {
+          if (current !== generation) return;
+          report('error', 'La verificación ha caducado. Puedes realizarla nuevamente.', true);
+        },
+        'timeout-callback': function () {
+          if (current !== generation) return;
+          report('error', 'La verificación tardó demasiado. Inténtalo nuevamente.', true);
+        },
+        'error-callback': function (code) {
+          if (current !== generation) return true;
+          report('error', 'Cloudflare no pudo completar la verificación. Código: ' + String(code || 'desconocido'), true);
+          return true;
+        },
+        'unsupported-callback': function () {
+          if (current !== generation) return;
+          report('error', 'El navegador no admite la verificación. Prueba con un navegador actualizado.');
+        }
+      });
+    } catch {
+      widgetId = null;
+      report('error', 'No se pudo mostrar la verificación. (CF-RENDER)', true);
+    }
+  }
+  function start() {
+    if (loading) return;
+    report('loading', 'Preparando la verificación…');
+    if (window.turnstile && typeof window.turnstile.render === 'function') { render(); return; }
+    loading = true;
+    const script = document.createElement('script');
+    let settled = false;
+    const timer = setTimeout(() => fail('CF-LOAD-TIMEOUT', 'Cloudflare no respondió en 30 segundos.'), 30000);
+    function cleanup() {
+      clearTimeout(timer);
+      loading = false;
+      document.removeEventListener('securitypolicyviolation', onPolicy);
+    }
+    function fail(code, message) {
+      if (settled) return;
+      settled = true; cleanup(); script.remove();
+      report('error', message + ' (' + code + ')', true);
+    }
+    function onPolicy(event) {
+      if (String(event.blockedURI || '').includes('challenges.cloudflare.com')) {
+        fail('CF-CSP', 'La política de seguridad de esta página bloqueó Cloudflare.');
+      }
+    }
+    window.aiTurnstileLoaded = function () {
+      if (settled) return;
+      settled = true; cleanup();
+      if (!window.turnstile || typeof window.turnstile.render !== 'function') {
+        report('error', 'Cloudflare no inicializó el widget. (CF-API)', true);
+        return;
+      }
+      render();
+    };
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=aiTurnstileLoaded';
+    script.async = true;
+    script.onerror = () => fail('CF-SCRIPT', 'El navegador no pudo descargar el script de Cloudflare.');
+    document.addEventListener('securitypolicyviolation', onPolicy);
+    document.head.append(script);
+  }
+  retry.addEventListener('click', start);
+  start();
+})();
+</script>
+</body>
+</html>
