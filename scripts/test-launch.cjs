@@ -1,3 +1,4 @@
+require('node:child_process').execFileSync(process.execPath,['scripts/test-contact.mjs'],{stdio:'inherit'});
 const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),path=require('path');
 const assert=require('node:assert/strict'),{evaluate:perEvaluate,projectEPS}=require('../assets/per-calculator.js');
 assert.deepEqual(perEvaluate(100,5,25),{marketPER:20,estimatedPrice:125});
@@ -142,6 +143,26 @@ for(const level of ['basico','intermedio','avanzado']){
 }
 await page.goto(base+'/contacto/');
 if(!await page.locator('#contact-send').isEnabled()||!await page.locator('a[href="mailto:info@tesinversion.com"]').count())fail('contacto');
+let contactRequests=0,firstId;
+await page.route('**/api/contacto',async route=>{
+ const body=route.request().postDataJSON();
+ contactRequests++;
+ if(body.name!=='Persona de prueba'||body.email!=='test@example.com'||body.message!=='Mensaje de prueba'||body.website!=='')fail('datos contacto');
+ if(contactRequests===1){firstId=body.id;return route.fulfill({status:502,json:{ok:false,code:'delivery'}});}
+ if(body.id!==firstId)fail('reintento sin idempotencia');
+ return route.fulfill({status:200,json:{ok:true,code:'accepted'}});
+});
+await page.locator('#contact-name').fill('Persona de prueba');
+await page.locator('#contact-email').fill('test@example.com');
+await page.locator('#contact-message').fill('Mensaje de prueba');
+await page.locator('#contact-send').click();
+await page.locator('#contact-status[data-state=error]').waitFor({timeout:5000});
+if(await page.locator('#contact-message').inputValue()!=='Mensaje de prueba')fail('mensaje perdido tras error');
+await page.locator('#contact-send').click();
+await page.locator('#contact-status[data-state=success]').waitFor({timeout:5000});
+if(await page.locator('#contact-message').inputValue()!==''||contactRequests!==2||!page.url().endsWith('/contacto/'))fail('contacto submit');
+await page.unroute('**/api/contacto');
+
 await page.locator('.ai-cookie-manage').first().click({timeout:3000});
 if(!await page.locator('#ai-cookie-settings').isVisible())fail('cookies');
 await page.close();console.log('checked',width,routes.length)
