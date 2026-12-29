@@ -1,0 +1,37 @@
+name: SEC · prueba controlada de datos reales
+on:
+  push:
+    branches:
+      - test/f06-integracion-imagenes-20261210
+      - test/home-calculadoras-f06-20261209
+    paths:
+      - 'lib/sec-client.cjs'
+      - 'lib/sec-facts.cjs'
+      - 'lib/sec-calculator-extra.cjs'
+      - 'lib/financial-labels.cjs'
+      - 'scripts/sec-live-pilot.cjs'
+      - '.github/workflows/sec-live-pilot.yml'
+permissions:
+  contents: read
+concurrency:
+  group: sec-live-pilot
+  cancel-in-progress: false
+jobs:
+  pilot:
+    if: github.ref == 'refs/heads/test/f06-integracion-imagenes-20261210' || github.ref == 'refs/heads/test/home-calculadoras-f06-20261209'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Auditar dieciséis recursos EDGAR y un catálogo oficial
+        run: node scripts/sec-live-pilot.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sec-pilot-report
+          path: sec-pilot-report/
+          if-no-files-found: ignore
+          retention-days: 7

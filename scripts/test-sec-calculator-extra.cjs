@@ -1,0 +1,33 @@
+const assert=require('node:assert/strict');
+const {extractExtra,extractWCHistory,createAccountService,CALCULATORS}=require('../lib/sec-calculator-extra.cjs');
+const acc='0000320193-25-000079',first='0000320193-23-000106';
+const sub={cik:320193,name:'Apple Inc.',filings:{recent:{form:['10-K','10-K'],accessionNumber:[acc,first],reportDate:['2025-09-27','2023-09-30'],filingDate:['2025-10-31','2023-11-03'],primaryDocument:['aapl-20250927.htm','aapl-20230930.htm']}}};
+const facts={cik:320193,entityName:'Apple Inc.',facts:{'us-gaap':{}}};
+function add(tag,v,kind='instant',old=false){const row={end:old?'2023-09-30':'2025-09-27',val:v*1e6,accn:old?first:acc,form:'10-K'};if(kind==='duration')row.start=old?'2022-09-25':'2024-09-29';const o=facts.facts['us-gaap'];(o[tag]||=( {units:{USD:[]}} )).units.USD.push(row);}
+add('CashAndCashEquivalentsAtCarryingValue',35934);add('MarketableSecuritiesCurrent',18763);add('OperatingLeaseLiabilityCurrent',1579);add('OperatingLeaseLiabilityNoncurrent',10911);add('LongTermDebtCurrent',12000);add('InventoryNet',5718);add('AccountsReceivableNetCurrent',39777);add('AccountsPayableCurrent',69860);add('RevenueFromContractWithCustomerExcludingAssessedTax',416161,'duration');add('RevenueFromContractWithCustomerExcludingAssessedTax',383285,'duration',true);add('OperatingIncomeLoss',133050,'duration');add('IncomeTaxExpenseBenefit',20000,'duration');add('NetIncomeLoss',90000,'duration');
+const get=(mode)=>extractExtra(mode,sub,facts,acc,first);
+let n=0;function eq(a,b){assert.equal(a,b);n++;}
+const pos=get('posicion-financiera').fields;eq(pos.cash.value,35934);eq(pos.securities.value,18763);eq(pos.short.value,null);eq(pos.long.value,null);eq(Object.keys(pos).sort().join(','),'cash,long,securities,short');eq(Object.hasOwn(pos,'opShort'),false);eq(Object.hasOwn(pos,'opLong'),false);
+add('CostOfRevenue',220960,'duration');add('CostOfRevenue',214137,'duration',true);
+add('ContractWithCustomerLiabilityCurrent',9055);add('ContractWithCustomerLiabilityCurrent',8061,'instant',true);
+const wc=get('working-capital').fields;eq(wc.inventory.value+wc.receivables.value-wc.payables.value-wc.deferredRevenue.value,-33420);eq(wc.sales.value,416161);eq(wc.deferredRevenue.value,9055);eq(wc.deferredRevenue.state,'imported');
+const historical=extractWCHistory(sub,facts,acc);eq(historical.length,2);eq(historical[0].report.accession,acc);eq(historical[0].cost.value,220960);eq(historical[1].report.accession,first);eq(historical[1].fields.sales.value,383285);eq(historical[1].fields.deferredRevenue.value,8061);eq(historical[1].fields.inventory.value,null);eq(historical[1].cost.value,214137);
+const g=get('cagr');eq(g.fields.initial.value,383285);eq(g.fields.final.value,416161);eq(g.fields.initial.accession,first);eq(g.fields.final.accession,acc);eq(g.metric,'Ingresos');assert.throws(()=>extractExtra('cagr',sub,facts,first,acc));n++;assert.throws(()=>extractExtra('cagr',sub,facts,acc,acc));n++;
+add('InventoryNet',99);eq(get('working-capital').fields.inventory.value,null);eq(CALCULATORS.length,5);eq(CALCULATORS.includes('beneficio-neto'),false);
+const amended=structuredClone(sub);const r=amended.filings.recent;r.form.push('10-K/A');r.accessionNumber.push('0000320193-25-000080');r.reportDate.push('2025-09-27');r.filingDate.push('2025-11-10');r.primaryDocument.push('amended.htm');eq(extractExtra('working-capital',amended,facts,acc).fields.sales.value,null);
+(async()=>{let calls=0;const service=createAccountService({submissions:async()=>{calls++;return sub},facts:async()=>facts});
+ eq((await service({action:'import',calculator:'cagr',cik:'320193',accession:acc,startAccession:first})).fields.initial.value,383285);
+ await assert.rejects(service({action:'import',calculator:'cagr',cik:'320193',accession:acc}));n++;eq(calls,1);
+ await assert.rejects(service({action:'import',calculator:'working-capital',cik:'320193',accession:acc,startAccession:first}));n++;eq(calls,1);
+ const absent=structuredClone(facts);delete absent.facts['us-gaap'].ContractWithCustomerLiabilityCurrent;
+ const instant=(tag,value)=>{absent.facts['us-gaap'][tag]={units:{USD:[{end:'2025-09-27',val:value*1e6,accn:acc,form:'10-K'}]}};};
+ instant('LiabilitiesCurrent',69860);instant('AssetsCurrent',100000);
+ const ctx='<xbrli:context id="c"><xbrli:entity><xbrli:identifier>320193</xbrli:identifier></xbrli:entity><xbrli:period><xbrli:instant>2025-09-27</xbrli:instant></xbrli:period></xbrli:context><xbrli:unit id="u"><xbrli:measure>iso4217:USD</xbrli:measure></xbrli:unit>';
+ const line=(tag,label,val)=>'<tr><td>'+label+'</td><td><ix:nonfraction name="us-gaap:'+tag+'" contextref="c" unitref="u" scale="6">'+val+'</ix:nonfraction></td></tr>';
+ const html=ctx+'<table>'+line('AssetsCurrent','Total current assets',100000)+'<tr><td>Current liabilities:</td></tr>'+line('AccountsPayableCurrent','Accounts payable',69860)+line('LiabilitiesCurrent','Total current liabilities',69860)+'</table>';
+ const input={action:'import',calculator:'working-capital',cik:'320193',accession:acc};
+ const checked=await createAccountService({submissions:async()=>sub,facts:async()=>absent,statement:async()=>html})(input);eq(checked.fields.deferredRevenue.state,'not_reported');eq(checked.fields.deferredRevenue.balanceVerified,true);eq(checked.fields.deferredRevenue.value,null);
+ const pending=await createAccountService({submissions:async()=>sub,facts:async()=>absent})(input);eq(pending.fields.deferredRevenue.state,'review');eq(pending.fields.deferredRevenue.value,null);
+ let requested=false;await assert.rejects(createAccountService({submissions:async()=>({...sub,sic:'7372',cik:789019}),facts:async()=>{requested=true;return facts;}})({...input,cik:'789019'}),/no aplica/);eq(requested,false);
+ console.log('SEC EXTRA '+n+' verificaciones superadas (fixtures sintéticos)');
+})().catch(e=>{console.error(e);process.exitCode=1});

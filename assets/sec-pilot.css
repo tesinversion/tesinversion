@@ -1,0 +1,58 @@
+/* SEC pilot panel, inherits approved calculator palette. */
+body .ai-sec-panel{margin:12px 0 20px;padding:16px;border:1px solid var(--ai-border);border-radius:12px;background:var(--ai-paper);color:var(--ai-ink)}
+body .ai-sec-panel[hidden],body #secTab[hidden]{display:none!important}
+body .ai-sec-panel h3{margin:0 0 8px}
+body .ai-sec-panel p,body .ai-sec-panel small{color:var(--ai-muted);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+body .ai-sec-panel label{display:block;margin-top:12px}
+body .ai-sec-panel input,body .ai-sec-panel select{width:100%;max-width:100%;margin:5px 0 8px;box-sizing:border-box}
+body .ai-sec-panel a{color:var(--ai-dictionary-dark);text-decoration:underline;overflow-wrap:anywhere}
+body .ai-sec-panel button{max-width:100%;white-space:normal}
+body .ai-sec-panel .ai-sec-field{display:grid;gap:4px;padding:10px 0;border-top:1px solid var(--ai-border);list-style:none;min-width:0}
+body .ai-sec-panel ul{padding:0;margin:0}
+body .ai-sec-panel .ai-sec-state{font-size:12px;color:var(--ai-muted)}
+body .ai-sec-panel .ai-sec-restore{justify-self:start;font-size:12px}
+body .ai-sec-panel button:disabled{opacity:1;background:var(--ai-bg);color:var(--ai-muted)}
+
+body .ai-sec-marker{display:block;grid-column:1/-1;font-size:12px!important;line-height:1.45;margin-top:4px;color:var(--ai-muted)}
+body .ai-sec-marker[data-state="review"]{color:#875415;font-weight:600}
+body input[data-sec-state="review"]{outline:1px solid #aa772f;outline-offset:1px}
+body .ai-sec-summary{margin:8px 0;padding:12px;border:1px solid var(--ai-border);border-radius:8px;color:var(--ai-ink);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+body #secJump[hidden],body #secUndo[hidden],body #secSummary[hidden]{display:none!important}
+body .ai-sec-panel .ai-sec-actions{display:flex;flex-wrap:wrap;gap:8px}
+
+body .ai-sec-panel p:empty{display:none}
+body .ai-sec-panel .ai-sec-actions{margin-top:10px}
+body .ai-sec-sources[hidden]{display:none!important}
+body .ai-sec-sources{margin:12px 0;border:1px solid var(--ai-border);padding:10px 12px;border-radius:8px;color:var(--ai-ink)}
+body .ai-sec-sources summary{cursor:pointer;font-weight:600;line-height:1.5;padding:5px 0}
+body .ai-sec-sources ul{padding:0;margin:8px 0 0;list-style:none}
+body .ai-sec-sources .ai-sec-field{display:grid;gap:5px;padding:10px 0;border-top:1px solid var(--ai-border);min-width:0;overflow-wrap:anywhere}
+body .ai-sec-sources .ai-sec-restore{justify-self:start}
+body .ai-sec-sources small,body .ai-sec-sources .ai-sec-state{font-size:12px;color:var(--ai-muted)}
+
+/* C08.2 unified search and import. */
+body .ai-sec-panel .ai-sec-search{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin:5px 0 8px}
+body .ai-sec-panel .ai-sec-search input{margin:0;min-width:0}
+body .ai-sec-panel .ai-sec-search button{white-space:nowrap;margin:0}
+body .ai-sec-panel button.ai-sec-primary:not(:disabled){background:#286b58;border:1px solid #286b58;color:#fff;border-radius:9px;padding:10px 16px;font-weight:650}
+body .ai-sec-panel button.ai-sec-primary:disabled{border:1px solid var(--ai-border);border-radius:9px;padding:10px 16px}
+body .ai-sec-panel #secLivePreview:not([hidden]){margin:12px 0;padding:12px;border:1px solid var(--ai-border);border-radius:8px;font-size:13px;overflow-wrap:anywhere}
+body .ai-sec-panel #secLivePreview ul{padding-left:18px;margin:6px 0 0;line-height:1.5}
+body .ai-sec-panel #secReport[hidden],body .ai-sec-panel #secLivePreview[hidden]{display:none!important}
+
+body .ai-sec-panel .ai-sec-report-date{display:block;margin-top:3px;line-height:1.5}
+
+/* Single search field; list is anchored below the input, never a second selector. */
+body .ai-sec-panel .ai-sec-autocomplete{display:block;position:relative;min-width:0}
+body .ai-sec-panel .ai-sec-autocomplete input{width:100%;min-width:0}
+body .ai-sec-panel .ai-sec-suggestions[hidden]{display:none!important}
+body .ai-sec-panel .ai-sec-suggestions{position:absolute;top:calc(100% + 5px);left:0;right:0;z-index:20;max-height:260px;overflow:auto;overscroll-behavior:contain;list-style:none;margin:0;padding:4px;border:1px solid var(--ai-border);border-radius:10px;background:var(--ai-paper);box-shadow:0 6px 20px rgba(21,35,31,.10)}
+body .ai-sec-panel .ai-sec-suggestions li{display:flex;align-items:baseline;gap:10px;padding:11px 10px;min-height:44px;border-radius:6px;cursor:pointer;line-height:1.4;box-sizing:border-box;color:var(--ai-ink);overflow-wrap:anywhere}
+body .ai-sec-panel .ai-sec-suggestions li strong{flex:0 0 auto;font-size:13px;color:#286b58}
+body .ai-sec-panel .ai-sec-suggestions li span{font-size:13px;min-width:0}
+body .ai-sec-panel .ai-sec-suggestions li:hover,body .ai-sec-panel .ai-sec-suggestions li[aria-selected="true"]{background:#e4f0eb;color:#173e32}
+
+body .ai-sec-panel .ai-sec-quota{display:grid;grid-template-columns:1fr auto;gap:5px 8px;align-items:center;margin:12px 0;padding:10px 0;border-bottom:1px solid var(--ai-border);font-size:13px}
+body .ai-sec-panel .ai-sec-quota[hidden],body .ai-sec-panel .ai-sec-quota button[hidden]{display:none!important}
+body .ai-sec-panel .ai-sec-quota small{grid-column:1/-1}
+body .ai-sec-panel .ai-sec-quota button{grid-column:1/-1;justify-self:start}

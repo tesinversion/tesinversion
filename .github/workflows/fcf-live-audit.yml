@@ -1,0 +1,22 @@
+name: FCF · validación SEC real
+on:
+  push:
+    branches: ['test/home-calculadoras-f06-20261209']
+    paths: ['scripts/audit-fcf-live.cjs','lib/scanner-fcf-source.cjs','lib/sec-service.cjs','.github/workflows/fcf-live-audit.yml']
+permissions:
+  contents: read
+concurrency:
+  group: sec-live-pilot
+  cancel-in-progress: false
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/audit-fcf-live.cjs --capture-backup
