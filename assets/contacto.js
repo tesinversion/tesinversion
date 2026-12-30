@@ -2,7 +2,8 @@
 (()=>{
   'use strict';
   const form=document.getElementById('contacto-form'),button=document.getElementById('contact-send'),status=document.getElementById('contact-status');
-  if(!form||!button||!status)return;
+  const consent=document.getElementById('contact-consent');
+  if(!form||!button||!status||!consent)return;
   let pending=false,requestId=null,lastPayload=null;
   const get=id=>document.getElementById(id).value.trim();
   const show=(text,state)=>{status.textContent=text;status.dataset.state=state;};
@@ -10,7 +11,8 @@
   form.addEventListener('submit',async e=>{
     e.preventDefault();
     if(pending||!form.reportValidity())return;
-    const payload={name:get('contact-name'),email:get('contact-email'),message:get('contact-message'),website:get('contact-website')};
+    const payload={name:get('contact-name'),email:get('contact-email'),message:get('contact-message'),website:get('contact-website'),consent:consent.checked,consentVersion:consent.dataset.version};
+    if(!payload.consent||!payload.consentVersion){show('Autoriza el tratamiento para enviar tu consulta.','error');return;}
     if(!payload.name||!payload.email||!payload.message){show('Completa todos los campos para enviar tu consulta.','error');return;}
     const serialized=JSON.stringify(payload);
     if(serialized!==lastPayload||!requestId){requestId=crypto.randomUUID();lastPayload=serialized;}
@@ -19,7 +21,7 @@
       const result=await fetch('/api/contacto',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,id:requestId}),signal:AbortSignal.timeout(15000)});
       let data={};try{data=await result.json();}catch{}
       if(result.ok&&data.ok===true&&data.code==='accepted'){
-        if(JSON.stringify({name:get('contact-name'),email:get('contact-email'),message:get('contact-message'),website:get('contact-website')})===serialized)form.reset();
+        if(JSON.stringify({name:get('contact-name'),email:get('contact-email'),message:get('contact-message'),website:get('contact-website'),consent:consent.checked,consentVersion:consent.dataset.version})===serialized)form.reset();
         requestId=null;lastPayload=null;show('Mensaje enviado correctamente. Gracias por escribirme.','success');
       }else if(result.status===429){
         show('Has enviado varias solicitudes. Espera un minuto antes de volver a intentarlo.','error');

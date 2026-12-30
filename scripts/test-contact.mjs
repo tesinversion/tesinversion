@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import contact,{config} from "../launch-functions/contact.mjs";
 const origin="https://deploy-preview-8--fabulous-tulumba-30323b.netlify.app";
-const valid={name:"Persona de prueba",email:"test@example.com",message:"Consulta de prueba",website:"",id:"f2f53787-cdce-48cd-8591-fab469292fb8"};
+const valid={name:"Persona de prueba",email:"test@example.com",message:"Consulta de prueba",website:"",consent:true,consentVersion:"contacto-2026-12-30-v1",id:"f2f53787-cdce-48cd-8591-fab469292fb8"};
 const req=(data=valid,options={})=>new Request(origin+"/api/contacto",{method:"POST",headers:{origin,"content-type":"application/json",...options.headers},body:JSON.stringify(data),...Object.fromEntries(Object.entries(options).filter(([k])=>k!=="headers"))});
 assert.equal(config.path,"/api/contacto");assert.equal(config.rateLimit.windowLimit,3);
 const saved=globalThis.fetch,previous=process.env.CONTACT_RESEND_API_KEY,previousFallback=process.env.RESEND_API_KEY;
@@ -17,12 +17,12 @@ try {
     assert.deepEqual(b.to,["info@tesinversion.com"]);
     assert.equal(b.from,"Arquitectura de la Inversión <contacto@auth.tesinversion.com>");
     assert.equal(b.reply_to,valid.email);assert.equal(b.subject,"Consulta desde Arquitectura de la Inversión");
-    assert.equal(b.text,"Nombre: "+valid.name+"\nCorreo: "+valid.email+"\n\n"+valid.message);
+    assert.equal(b.text,"Nombre: "+valid.name+"\nCorreo: "+valid.email+"\nConsentimiento: Autorizo el tratamiento de mi nombre, correo y mensaje para responder y dar seguimiento a mi consulta.\nVersión: "+valid.consentVersion+"\nReferencia: "+valid.id+"\n\nMensaje:\n"+valid.message);
     assert.equal(options.headers["Idempotency-Key"],"contact/"+valid.id);
     return new Response(JSON.stringify({id:"mock-id"}),{status:200});
   };
   for(const [data,status] of [
-    [null,400], [[],400],[{...valid,name:" "},400],[{...valid,email:"x@example.com\nBcc:other@example.com"},400],
+    [null,400], [[],400],[{...valid,consent:undefined},400],[{...valid,consent:false},400],[{...valid,consent:"true"},400],[{...valid,consentVersion:"antigua"},400],[{...valid,consentVersion:undefined},400],[{...valid,name:" "},400],[{...valid,email:"x@example.com\nBcc:other@example.com"},400],
     [{...valid,email:"no-email"},400],[{...valid,message:"x".repeat(2001)},400],[{...valid,website:"spam"},400],
     [{...valid,id:"fake"},400],[{...valid,message:"\u0000"},400],[{...valid,message:"x".repeat(17000)},413]
   ]) assert.equal((await contact(req(data))).status,status);

@@ -3,6 +3,8 @@ export const config = {
   path: "/api/contacto",
   rateLimit: { windowLimit: 3, windowSize: 60, aggregateBy: ["ip", "domain"] }
 };
+const consentVersion = "contacto-2026-12-30-v1";
+const consentText = "Autorizo el tratamiento de mi nombre, correo y mensaje para responder y dar seguimiento a mi consulta.";
 const endpoint = "https://api.resend.com/emails";
 const hosts = new Set(["tesinversion.com", "www.tesinversion.com", "deploy-preview-8--fabulous-tulumba-30323b.netlify.app"]);
 const json = (status, ok, code) => new Response(JSON.stringify({ok, code}), {
@@ -29,6 +31,7 @@ export default async function contact(request) {
   } catch {return json(400,false,"invalid");}
   if (!data || typeof data!=="object" || Array.isArray(data)) return json(400,false,"invalid");
   const name=clean(data.name), email=clean(data.email), message=clean(data.message), id=clean(data.id);
+  if (data.consent!==true || data.consentVersion!==consentVersion) return json(400,false,"consent");
   if (typeof data.website!=="string" || data.website.trim()) return json(400,false,"invalid");
   if (!name || name.length>100 || /[\r\n\u0000-\u001f\u007f]/.test(name) ||
       email.length>254 || !emailPattern.test(email) || email.split("@")[0].length>64 ||
@@ -45,7 +48,7 @@ export default async function contact(request) {
         to:["info@tesinversion.com"],
         reply_to:email,
         subject:"Consulta desde Arquitectura de la Inversión",
-        text:"Nombre: "+name+"\nCorreo: "+email+"\n\n"+message
+        text:"Nombre: "+name+"\nCorreo: "+email+"\nConsentimiento: "+consentText+"\nVersión: "+consentVersion+"\nReferencia: "+id+"\n\nMensaje:\n"+message
       }),
       signal:AbortSignal.timeout(10000)
     });

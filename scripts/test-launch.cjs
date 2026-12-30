@@ -147,7 +147,7 @@ let contactRequests=0,firstId;
 await page.route('**/api/contacto',async route=>{
  const body=route.request().postDataJSON();
  contactRequests++;
- if(body.name!=='Persona de prueba'||body.email!=='test@example.com'||body.message!=='Mensaje de prueba'||body.website!=='')fail('datos contacto');
+ if(body.name!=='Persona de prueba'||body.email!=='test@example.com'||body.message!=='Mensaje de prueba'||body.website!==''||body.consent!==true||body.consentVersion!=='contacto-2026-12-30-v1')fail('datos contacto');
  if(contactRequests===1){firstId=body.id;return route.fulfill({status:502,json:{ok:false,code:'delivery'}});}
  if(body.id!==firstId)fail('reintento sin idempotencia');
  return route.fulfill({status:200,json:{ok:true,code:'accepted'}});
@@ -155,12 +155,17 @@ await page.route('**/api/contacto',async route=>{
 await page.locator('#contact-name').fill('Persona de prueba');
 await page.locator('#contact-email').fill('test@example.com');
 await page.locator('#contact-message').fill('Mensaje de prueba');
+const contactConsent=page.locator('#contact-consent');
+if(await contactConsent.isChecked())fail('consentimiento premarcado');
+await page.locator('#contact-send').click();
+if(contactRequests!==0||await contactConsent.evaluate(el=>el.validity.valid))fail('envío sin consentimiento');
+await contactConsent.check();
 await page.locator('#contact-send').click();
 await page.locator('#contact-status[data-state=error]').waitFor({timeout:5000});
-if(await page.locator('#contact-message').inputValue()!=='Mensaje de prueba')fail('mensaje perdido tras error');
+if(!await contactConsent.isChecked()||await page.locator('#contact-message').inputValue()!=='Mensaje de prueba')fail('mensaje perdido tras error');
 await page.locator('#contact-send').click();
 await page.locator('#contact-status[data-state=success]').waitFor({timeout:5000});
-if(await page.locator('#contact-message').inputValue()!==''||contactRequests!==2||!page.url().endsWith('/contacto/'))fail('contacto submit');
+if(await contactConsent.isChecked()||await page.locator('#contact-message').inputValue()!==''||contactRequests!==2||!page.url().endsWith('/contacto/'))fail('contacto submit');
 await page.unroute('**/api/contacto');
 
 await page.locator('.ai-cookie-manage').first().click({timeout:3000});
