@@ -1,0 +1,16 @@
+name: Public SEC debt reconciliation
+on:
+  push:
+    branches: ['test/home-calculadoras-f06-20261209']
+    paths: ['scripts/audit-scanner-debt.cjs']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node scripts/audit-scanner-debt.cjs

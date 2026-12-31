@@ -1,0 +1,4 @@
+[build]
+  command = "node scripts/build-launch.cjs"
+  publish = "public-launch"
+  functions = "launch-functions"
