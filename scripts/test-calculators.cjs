@@ -204,3 +204,10 @@ for(let n=0;n<=5;n++){
 check('PER retorno negativo',per.potentialReturn(100,80,1).cumulative,-20);check('PER retorno cero',per.potentialReturn(100,100,2).annualized,0);
 for(const [p,v,n] of [[0,100,1],[null,100,1],[100,null,1],[100,-1,1],[100,100,-1]]){const r=per.potentialReturn(p,v,n);check('PER comparación inválida',r.cumulative,null);check('PER anualización inválida',r.annualized,null);}
 console.log('PER: rentabilidades y valoración verificadas');
+
+// PER: presentation rounds to two decimals without affecting valuation.
+check('PER EPS presentación',per.formatAmount(8.05255),'8,05');
+check('PER EPS negativo presentación',per.formatAmount(-8.05255),'-8,05');
+check('PER EPS pequeño presentación',per.formatAmount(0.000123456),'1,23e-4');
+check('PER importe grande presentación',per.formatAmount(1.23456e13),'1,23e+13');
+check('PER cálculo conserva precisión',per.evaluate(100,per.projectEPS(5,10,5),25).estimatedPrice,201.31375);

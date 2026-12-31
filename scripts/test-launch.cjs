@@ -123,7 +123,7 @@ for(const r of routes.filter(x=>/^\/calculadoras\/.+\/$/.test(x))){
  await page.locator('#eps3').fill('-1');if(await page.locator('#price-3').textContent()!=='—'||await page.locator('#forward-3').textContent()!=='—'||await page.locator('#return-3').textContent()!=='—'||await page.locator('#annual-3').textContent()!=='—')fail('PER EPS no positivo',r);
  await fillManual(page,slug);
  await page.locator('label:has(#eps-mode-growth)').click();await page.locator('#eps-growth').fill('10');
- if(await page.locator('#manual-projection').isVisible()||!(await page.locator('#growth-projection').isVisible())||await page.locator('#price-5').textContent()!=='201,31'||await page.locator('#projected-eps-5').textContent()!=='8,05255'||await page.locator('#return-5').textContent()!=='+101,31%'||await page.locator('#annual-5').textContent()!=='+15,02%')fail('PER crecimiento compuesto',r);
+ if(await page.locator('#manual-projection').isVisible()||!(await page.locator('#growth-projection').isVisible())||await page.locator('#price-5').textContent()!=='201,31'||await page.locator('#projected-eps-5').textContent()!=='8,05'||await page.locator('#return-5').textContent()!=='+101,31%'||await page.locator('#annual-5').textContent()!=='+15,02%')fail('PER crecimiento compuesto',r);
  await page.locator('label:has(#eps-mode-manual)').click();if(await page.locator('#price-5').textContent()!=='250,00')fail('PER conservar estimaciones manuales',r);
  }
  if(slug==='working-capital'&&((await page.locator('#wc').textContent())!=='24'||(await page.locator('#ratio').textContent())!=='12,00%'))fail('WC manual y ratio',r);

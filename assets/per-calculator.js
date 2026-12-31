@@ -16,15 +16,20 @@ function projectEPS(eps,rate,n){
  if(!positive(eps)||typeof rate!=='number'||!Number.isFinite(rate)||rate< -100||!Number.isInteger(n)||n<0||n>5)return null;
  const value=eps*Math.pow(1+rate/100,n);return Number.isFinite(value)?value:null;
 }
+// Presentation only: keep every evaluation on the original, unrounded inputs.
+const displayNumber=new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});
+function formatAmount(x){
+ if(typeof x!=='number'||!Number.isFinite(x))return '—';
+ return x!==0&&(Math.abs(x)<0.005||Math.abs(x)>=1e12)?x.toExponential(2).replace('.',','):displayNumber.format(x);
+}
 function mount(){
  const $=id=>document.getElementById(id),ids=['marketPrice','eps0','targetPER','eps1','eps2','eps3','eps4','eps5','eps-growth'];
  if(!$('perResult'))return;
- const read=id=>AICalcCommon.readNumber($(id)),nf=new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});
- const fmt=x=>x===null||!Number.isFinite(x)?'—':x>0&&(x<0.005||x>=1e12)?x.toExponential(4):nf.format(x);
+ const read=id=>AICalcCommon.readNumber($(id)),nf=displayNumber;
+ const fmt=formatAmount;
  const mult=x=>x===null?'—':fmt(x)+'x';
- const epsFmt=new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:6});
- const formatEPS=x=>x===null||!Number.isFinite(x)?'—':x!==0&&(Math.abs(x)<0.000001||Math.abs(x)>=1e12)?x.toExponential(6):epsFmt.format(x);
- const percent=x=>x===null?'—':(x>0?'+':'')+(Math.abs(x)>=1e9?x.toExponential(4):nf.format(x===0?0:x))+'%';
+ const formatEPS=formatAmount;
+ const percent=x=>x===null?'—':(x>0?'+':'')+(Math.abs(x)>=1e9?x.toExponential(2).replace('.',','):nf.format(x===0?0:x))+'%';
  function showReturn(id,x){
   const el=$(id);el.textContent=percent(x);
   el.classList.toggle('per-positive',x!==null&&x>0);
@@ -71,5 +76,5 @@ function mount(){
  $('clear').addEventListener('click',()=>{ids.forEach(id=>$(id).value='');calc();});
  calc();
 }
-return Object.freeze({evaluate,projectEPS,potentialReturn,mount});
+return Object.freeze({evaluate,projectEPS,potentialReturn,formatAmount,mount});
 });

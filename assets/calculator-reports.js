@@ -44,7 +44,7 @@ function snapshot(){
 
   }
   r.formulas=[config.formula,'Rent. acumulada = (precio estimado / precio actual - 1) x 100; anualizada = [(precio estimado / precio actual)^(1/n) - 1] x 100.'];
-  r.interpretation=(growth?'EPS proyectados por crecimiento compuesto anual desde el EPS actual. ':'EPS introducidos por ejercicio. ')+'Precios futuros nominales por acción. Rentabilidad potencial vs. precio actual, sin dividendos, impuestos ni comisiones. Año base: diferencia de valor, sin anualizar. PER forward: precio actual / EPS estimado.';
+  r.interpretation=(growth?'EPS proyectados por crecimiento compuesto anual desde el EPS actual. ':'EPS introducidos por ejercicio. ')+'Precios futuros nominales. Resultados a dos decimales, sin redondeo intermedio. Rentabilidad potencial respecto al precio actual, sin dividendos, impuestos ni comisiones. Año base sin anualizar. PER forward: precio actual / EPS estimado.';
  }
  if(mode==='free-cash-flow'){
   r.inputs.push([out('capex-label'),pending(out('capex-result'))],['Variación WC',pending(out('delta-result'))]);
