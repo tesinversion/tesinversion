@@ -23,6 +23,13 @@ function page(r,index,total){
  paragraph(r.company,13,'ink',3);paragraph(r.context,10,'muted',3);paragraph(r.origin,9,'muted',2);y+=10;
  const resultTop=y;rect(margin,y,content,67,'pale');text(r.primary[0],margin+16,y+11,10,true,'navy');fit(r.primary[1],content-32,29,true,margin+16,y+27,'navy');y=resultTop+80;
  if(r.metrics.length){for(const pair of r.metrics)row(pair);y+=4;}
+ if(r.perForecast){
+  const widths=[62,90,105,125,content-382],headers=['Ejercicio','PER TTM/fwd','Precio estimado','Rent. acumulada','Rent. anualizada'];
+  const tableRow=(cells,header)=>{let x=margin;for(let i=0;i<cells.length;i++){fit(cells[i],widths[i]-8,header?9:10,!header,x,y,header?'muted':'ink');x+=widths[i];}y+=16;};
+  tableRow(headers,true);line(y);y+=4;
+  for(const cells of r.perForecast)tableRow(cells,false);
+  y+=4;
+ }
  line(y);y+=15;label('CIFRAS UTILIZADAS');for(const pair of r.inputs)row(pair);y+=6;
  line(y);y+=14;label('FÓRMULA');for(const formula of r.formulas){paragraph(formula,10,'ink',3);y+=3;}
  if(r.interpretation){y+=6;label('INTERPRETACIÓN');paragraph(r.interpretation,10,'muted',4);}
@@ -34,7 +41,7 @@ function page(r,index,total){
 }
 function validReport(r){
  const str=(x,n)=>typeof x==='string'&&x.length<=n;const pair=x=>Array.isArray(x)&&x.length===2&&str(x[0],100)&&str(x[1],140);
- return r&&str(r.mode,40)&&str(r.key,500)&&str(r.title,100)&&str(r.company,120)&&str(r.context,180)&&str(r.origin,120)&&str(r.interpretation,420)&&str(r.check,420)&&pair(r.primary)&&r.primary[1]!==''&&r.primary[1]!=='—'&&Array.isArray(r.inputs)&&r.inputs.length<=(r.mode==='per'?8:7)&&r.inputs.every(pair)&&Array.isArray(r.metrics)&&r.metrics.length<=(r.mode==='per'?6:3)&&r.metrics.every(pair)&&Array.isArray(r.formulas)&&r.formulas.length<=2&&r.formulas.every(s=>str(s,350))&&Array.isArray(r.sources)&&r.sources.length<=2&&r.sources.every(s=>str(s,180)&&/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\//.test(s));
+ return r&&str(r.mode,40)&&str(r.key,500)&&str(r.title,100)&&str(r.company,120)&&str(r.context,180)&&str(r.origin,120)&&str(r.interpretation,420)&&str(r.check,420)&&pair(r.primary)&&r.primary[1]!==''&&r.primary[1]!=='—'&&(!('perForecast' in r)||(r.mode==='per'&&Array.isArray(r.perForecast)&&r.perForecast.length===6&&r.perForecast.every(row=>Array.isArray(row)&&row.length===5&&row.every(v=>str(v,32)))))&&Array.isArray(r.inputs)&&r.inputs.length<=(r.mode==='per'?8:7)&&r.inputs.every(pair)&&Array.isArray(r.metrics)&&r.metrics.length<=(r.mode==='per'?6:3)&&r.metrics.every(pair)&&Array.isArray(r.formulas)&&r.formulas.length<=2&&r.formulas.every(s=>str(s,350))&&Array.isArray(r.sources)&&r.sources.length<=2&&r.sources.every(s=>str(s,180)&&/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\//.test(s));
 }
 function makePDF(reports){
  if(!Array.isArray(reports)||!reports.length||reports.length>18||!reports.every(validReport))throw Error('Selección de informes inválida.');

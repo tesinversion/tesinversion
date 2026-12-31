@@ -4,6 +4,14 @@
 const positive=x=>typeof x==='number'&&Number.isFinite(x)&&x>0;
 const finite=x=>positive(x)?x:null;
 function evaluate(price,eps,multiple){return {marketPER:positive(price)&&positive(eps)?finite(price/eps):null,estimatedPrice:positive(eps)&&positive(multiple)?finite(eps*multiple):null};}
+// Price-only returns, always benchmarked against today's entered market price.
+function potentialReturn(price,estimated,years){
+ if(!positive(price)||!positive(estimated)||!Number.isInteger(years)||years<0||years>5)return {cumulative:null,annualized:null};
+ const ratio=estimated/price;
+ const cumulative=(ratio-1)*100;
+ const annualized=years>0?(Math.pow(ratio,1/years)-1)*100:null;
+ return {cumulative:Number.isFinite(cumulative)?cumulative:null,annualized:Number.isFinite(annualized)?annualized:null};
+}
 function projectEPS(eps,rate,n){
  if(!positive(eps)||typeof rate!=='number'||!Number.isFinite(rate)||rate< -100||!Number.isInteger(n)||n<0||n>5)return null;
  const value=eps*Math.pow(1+rate/100,n);return Number.isFinite(value)?value:null;
@@ -16,6 +24,12 @@ function mount(){
  const mult=x=>x===null?'—':fmt(x)+'x';
  const epsFmt=new Intl.NumberFormat('es-ES',{minimumFractionDigits:2,maximumFractionDigits:6});
  const formatEPS=x=>x===null||!Number.isFinite(x)?'—':x!==0&&(Math.abs(x)<0.000001||Math.abs(x)>=1e12)?x.toExponential(6):epsFmt.format(x);
+ const percent=x=>x===null?'—':(x>0?'+':'')+(Math.abs(x)>=1e9?x.toExponential(4):nf.format(x===0?0:x))+'%';
+ function showReturn(id,x){
+  const el=$(id);el.textContent=percent(x);
+  el.classList.toggle('per-positive',x!==null&&x>0);
+  el.classList.toggle('per-negative',x!==null&&x<0);
+ }
  function calc(){
   const price=read('marketPrice'),eps=read('eps0'),target=read('targetPER'),year=new Date().getFullYear(),currency=$('currency').value;
   $('year').value=String(year);$('per-base-label').textContent=String(year);
@@ -24,6 +38,10 @@ function mount(){
   const now=evaluate(price,eps,target);
   $('result-year-0').textContent=String(year);$('projected-eps-0').textContent=formatEPS(eps);$('forward-0').textContent=mult(now.marketPER);$('price-0').textContent=fmt(now.estimatedPrice);
   $('per-value').textContent=fmt(now.estimatedPrice);
+  $('per-market-display').textContent=fmt(positive(price)?price:null);
+  const gap=potentialReturn(price,now.estimatedPrice,0).cumulative;
+  showReturn('per-gap',gap);showReturn('return-0',gap);showReturn('annual-0',null);
+  $('per-context').textContent=gap===null?'Introduce el precio actual, el EPS y el PER objetivo para comparar ambos valores.':gap>0?'Según tus supuestos, el valor estimado hoy está por encima del precio actual.':gap<0?'Según tus supuestos, el valor estimado hoy está por debajo del precio actual.':'Según tus supuestos, el valor estimado hoy coincide con el precio actual.';
   $('actual-per').textContent=mult(now.marketPER);$('target-per-display').textContent=mult(positive(target)?target:null);
   $('resultCompany').textContent=$('company').value.trim().slice(0,120);$('per-unit').textContent=currency+' · por acción';
   $('f1').textContent=now.estimatedPrice===null?'':fmt(eps)+' × '+fmt(target)+' = '+fmt(now.estimatedPrice)+' '+currency;
@@ -35,6 +53,8 @@ function mount(){
    $('projected-eps-'+i).textContent=formatEPS(projected);
    const r=evaluate(price,projected,target);
    $('forward-'+i).textContent=mult(r.marketPER);$('price-'+i).textContent=fmt(r.estimatedPrice);
+   const returns=potentialReturn(price,r.estimatedPrice,i);
+   showReturn('return-'+i,returns.cumulative);showReturn('annual-'+i,returns.annualized);
   }
   const warnings=[];
   if($('marketPrice').value!==''&&!positive(price))warnings.push('Introduce un precio actual positivo.');
@@ -51,5 +71,5 @@ function mount(){
  $('clear').addEventListener('click',()=>{ids.forEach(id=>$(id).value='');calc();});
  calc();
 }
-return Object.freeze({evaluate,projectEPS,mount});
+return Object.freeze({evaluate,projectEPS,potentialReturn,mount});
 });

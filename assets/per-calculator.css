@@ -33,3 +33,21 @@ body.ai-calculator:has(#perResult){--tool-accent:#4b67be;--tool-ink:#294794;--to
 .ai-calculator .per-base-row{background:#eaf0ff}
 .ai-calculator .per-base-row th{color:var(--tool-ink)}
 @media(max-width:400px){.ai-calculator .per-forecast{padding:9px}.ai-calculator .per-forecast th,.ai-calculator .per-forecast td{font-size:11px;padding:9px 2px}.ai-calculator .per-forecast thead th{font-size:10px}}
+
+.ai-calculator .per-comparison{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px;padding-top:14px;border-top:1px solid var(--tool-tint)}
+.ai-calculator .per-comparison small{display:block;color:#52627b;font-size:12px;line-height:1.4;margin-bottom:4px}
+.ai-calculator .per-comparison strong{display:block;font-size:20px;color:var(--tool-ink);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.ai-calculator .per-context{font-size:12px;line-height:1.5;color:#46566e;margin:12px 0 0}
+.ai-calculator .per-positive{color:#17633c!important}
+.ai-calculator .per-negative{color:#a12634!important}
+.ai-calculator .per-return{font-weight:650}
+.ai-calculator .per-forecast{container-type:inline-size}
+.ai-calculator .per-forecast .per-intro{margin:7px 0 0}
+.ai-calculator .per-table-wrap{max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+.ai-calculator .per-table-wrap:focus-visible{outline:2px solid var(--tool-accent);outline-offset:2px}
+.ai-calculator .per-forecast table{min-width:480px}
+.ai-calculator .per-forecast thead th:first-child{width:13%}
+.ai-calculator .per-forecast thead th:last-child{width:18%}
+.ai-calculator .per-forecast .per-scroll-hint{display:none}
+@container (max-width:479px){.ai-calculator .per-forecast .per-scroll-hint{display:block;font-size:11px;margin-top:6px}}
+@media(min-width:1000px){body.ai-calculator:has(#perResult) .workspace{grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr)}}

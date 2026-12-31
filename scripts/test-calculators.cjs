@@ -191,3 +191,16 @@ check('FCF sin neto reportado conserva FCF',AIFCF.calculate({...fcfExample,repor
 check('FCF sin neto reportado no calcula conversión',AIFCF.calculate({...fcfExample,reportedNetIncome:null}).conversion,null);
 check('FCF con pérdida no calcula conversión',AIFCF.calculate({...fcfExample,reportedNetIncome:-10}).conversion,null);
 console.log('Beneficio neto reportado y FCF: '+passed+' pruebas');
+
+// PER: benchmark every horizon against the same market price.
+const per=require('../assets/per-calculator.js');
+for(let n=0;n<=5;n++){
+ const estimated=per.evaluate(100,per.projectEPS(6,10,n),20).estimatedPrice;
+ const result=per.potentialReturn(100,estimated,n);
+ check('PER precio '+n,estimated,120*1.1**n);
+ check('PER acumulada '+n,result.cumulative,(1.2*1.1**n-1)*100);
+ check('PER anualizada '+n,result.annualized,n?(Math.pow(1.2*1.1**n,1/n)-1)*100:null);
+}
+check('PER retorno negativo',per.potentialReturn(100,80,1).cumulative,-20);check('PER retorno cero',per.potentialReturn(100,100,2).annualized,0);
+for(const [p,v,n] of [[0,100,1],[null,100,1],[100,null,1],[100,-1,1],[100,100,-1]]){const r=per.potentialReturn(p,v,n);check('PER comparación inválida',r.cumulative,null);check('PER anualización inválida',r.annualized,null);}
+console.log('PER: rentabilidades y valoración verificadas');

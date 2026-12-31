@@ -36,14 +36,15 @@ function snapshot(){
  if(mode==='per'){
   const growth=$('eps-mode-growth')?.checked;
   if(growth)r.context+=' · Crecimiento anual '+(val('eps-growth')?inputValue('eps-growth')+'%':'pendiente');
+  r.perForecast=Array.from({length:6},(_,i)=>[out('result-year-'+i),pending(out('forward-'+i)),pending(out('price-'+i)),pending(out('return-'+i)),pending(out('annual-'+i))]);
   for(let i=1;i<=5;i++){
    const label=out('result-year-'+i);
    r.inputs[i+2][0]='EPS '+label;
    if(growth)r.inputs[i+2][1]=pending(out('projected-eps-'+i));
-   r.metrics.push([label+' · PER forward '+pending(out('forward-'+i)),pending(out('price-'+i))]);
+
   }
-  r.formulas=[config.formula,'PER forward = precio de mercado actual / EPS estimado del ejercicio'];
-  r.interpretation=(growth?'EPS proyectados por crecimiento compuesto anual desde el EPS actual. ':'EPS introducidos por ejercicio. ')+'Precios futuros nominales por acción, sin descuento a hoy. Se calcula sin redondeo intermedio.';
+  r.formulas=[config.formula,'Rent. acumulada = (precio estimado / precio actual - 1) x 100; anualizada = [(precio estimado / precio actual)^(1/n) - 1] x 100.'];
+  r.interpretation=(growth?'EPS proyectados por crecimiento compuesto anual desde el EPS actual. ':'EPS introducidos por ejercicio. ')+'Precios futuros nominales por acción. Rentabilidad potencial vs. precio actual, sin dividendos, impuestos ni comisiones. Año base: diferencia de valor, sin anualizar. PER forward: precio actual / EPS estimado.';
  }
  if(mode==='free-cash-flow'){
   r.inputs.push([out('capex-label'),pending(out('capex-result'))],['Variación WC',pending(out('delta-result'))]);
